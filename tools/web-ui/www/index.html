@@ -10,7 +10,7 @@ body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
 .card{background:#fff;border-radius:12px;padding:14px;margin:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px;align-items:start}
 .grid .card{margin:0}
 table{border-collapse:collapse;width:100%}
 th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14px;word-break:break-all}
@@ -41,7 +41,9 @@ a{color:#b45309;text-underline-offset:2px;word-break:break-all}
 a:visited{color:#b45309}
 @media(prefers-color-scheme:dark){a,a:visited{color:#fbbf24}}
 .tool-desc{margin:4px 0 8px}
-#tool-out-card{grid-column:1/-1;margin:0;border:2px solid #f59e0b}
+.tool-cell{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tool-cell>.card{margin:0}
+#tool-out-card{margin:0;border:2px solid #f59e0b}
 #tool-out-card[hidden]{display:none}
 .tool-out-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tool-out-head h3{margin:0}
@@ -324,24 +326,45 @@ function usageCard(title,avail,total){
   <div class="kv"><span>${esc(dict.available)}</span><b>${mb(avail)}</b></div>
   <div class="kv"><span>${esc(dict.total)}</span><span>${mb(total)}</span></div></div>`;
 }
-// 工具执行日志框：动态跟随被点工具，插到该工具卡片正上方，不跳页底。
-// 状态存这里，render() 重建卡片后按 tool id 恢复到原工具上方。
+// 工具执行日志框：与被点工具卡片包进同一网格格（同列、日志在上），
+// 卡片排第几还是第几，不切行、不在行尾留空，也不跳页底。
+// 状态存这里，render() 重建卡片后按 tool id 恢复到原工具同格上方。
 let toolOutState={tool:null,text:"",visible:false};
 function toolOutTitle(id){
   if(id==="tailscale")return"Tailscale";
   return dict["tool-"+id]||id||"";
 }
+function unwrapToolOut(){
+  const card=document.getElementById("tool-out-card");
+  const cell=card&&card.closest(".tool-cell");
+  if(!cell)return;
+  const anchor=cell.querySelector("[data-tool-card]");
+  if(anchor)cell.replaceWith(anchor);else cell.remove();
+  document.getElementById("page-tools").appendChild(card);
+}
+function wrapToolOut(anchor){
+  const card=document.getElementById("tool-out-card");
+  if(!anchor||!anchor.parentNode)return false;
+  if(anchor.parentNode.classList.contains("tool-cell")){
+    anchor.parentNode.insertBefore(card,anchor);return true;
+  }
+  unwrapToolOut();
+  const cell=document.createElement("div");
+  cell.className="tool-cell";
+  anchor.parentNode.insertBefore(cell,anchor);
+  cell.append(card,anchor);
+  return true;
+}
 function placeToolOut(){
   const card=document.getElementById("tool-out-card");
   if(!card)return;
-  if(!toolOutState.visible){card.hidden=true;return;}
+  if(!toolOutState.visible){unwrapToolOut();card.hidden=true;return;}
   document.getElementById("tool-out-title").textContent=toolOutTitle(toolOutState.tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
   const grid=document.getElementById("tool-cards");
   const anchor=grid&&toolOutState.tool
     ?[...grid.querySelectorAll("[data-tool-card]")].find(el=>el.dataset.toolCard===toolOutState.tool):null;
-  if(anchor)grid.insertBefore(card,anchor);
-  else if(grid)grid.appendChild(card);
+  if(!wrapToolOut(anchor)&&grid)grid.appendChild(card);
   card.hidden=false;
 }
 function showToolOut(tool,text,anchor){
@@ -349,8 +372,7 @@ function showToolOut(tool,text,anchor){
   const card=document.getElementById("tool-out-card");
   document.getElementById("tool-out-title").textContent=toolOutTitle(tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
-  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(card,anchor);
-  else placeToolOut();
+  if(!wrapToolOut(anchor))placeToolOut();
   card.hidden=false;
   return document.getElementById("tool-out");
 }
@@ -361,6 +383,7 @@ function setToolOutText(text){
 }
 document.getElementById("tool-out-close").onclick=()=>{
   toolOutState.visible=false;
+  unwrapToolOut();
   document.getElementById("tool-out-card").hidden=true;
 };
 function render(){
