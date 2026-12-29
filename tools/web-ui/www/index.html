@@ -111,7 +111,7 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
 const ZH={login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",status:"状态",
-install:"安装 Tailscale",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",badPw:"密码不对",
+install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",badPw:"密码不对",
 devices:"在线设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
@@ -195,13 +195,16 @@ function render(){
       :`<p class="muted">${esc(dict.noDevices)}</p>`;
   }
   if(lastTools){
-    const t=lastTools;
+    const t=lastTools,ts=t.tailscale||{};
+    const tsInstalled=ts.installed===true||ts.form==="native"||ts.form==="docker";
     document.getElementById("tool-cards").innerHTML=
       `<div class="card"><h3>Tailscale</h3>
-       <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText((t.tailscale||{}).form))}</b></div>
-       <button class="act" data-cmd="install">${esc(dict.install)}</button>
-       <button class="act" data-cmd="check-update">${esc(dict.checkUpdate)}</button>
-       <button class="act" data-cmd="update" data-confirm="1">${esc(dict.update)}</button></div>
+       <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText(ts.form))}</b></div>
+       ${tsInstalled?`<button class="act" data-cmd="check-update">${esc(dict.checkUpdate)}</button>
+       <button class="act" data-cmd="update">${esc(dict.update)}</button>
+       <label><input type="checkbox" id="ts-keep-config" checked> ${esc(dict.keepConfig)}</label>
+       <button class="act" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
+       :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</div>
        <div class="card"><h3>${esc(dict.sshRestore)}</h3>
        <span class="badge">${esc(t.router_ssh==="installed"?dict.installed:dict.notInstalled)}</span></div>
        <div class="card"><h3>${esc(dict.webUi)}</h3>
@@ -266,21 +269,41 @@ let cmdBusy=false;
 function bindCmds(){
   document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;
-    if(b.dataset.confirm&&!confirm(dict.confirm))return;
+    const cmd=b.dataset.cmd;
+    const keepBox=document.getElementById("ts-keep-config");
+    const keepConfig=!keepBox||keepBox.checked;
+    if(cmd==="uninstall"&&!confirm(keepConfig?dict.confirmUninstallKeep:dict.confirmUninstallClean))return;
     cmdBusy=true;
     const btns=[...document.querySelectorAll("[data-cmd]")];
     const label=b.textContent;
     btns.forEach(x=>x.disabled=true);
-    b.textContent=b.dataset.cmd==="check-update"?dict.checking:dict.runningCmd;
+    const busyText=(cmd==="check-update"||cmd==="update")?dict.checking:dict.runningCmd;
+    b.textContent=busyText;
     const outCard=document.getElementById("tool-out-card"),out=document.getElementById("tool-out");
-    outCard.hidden=false;
-    out.textContent=b.dataset.cmd==="check-update"?dict.checking:dict.runningCmd;
-    try{
-      const r=await post("tailscale",{cmd:b.dataset.cmd,...(b.dataset.confirm?{confirm:"1"}:{})});
+    outCard.hidden=false; out.textContent=busyText;
+    const run=async params=>{
+      const r=await post("tailscale",params);
       out.textContent=r.output||r.error||
-        (r.ok?"OK":(b.dataset.cmd==="check-update"?dict.checkFailed:dict.cmdFailed));
+        (r.ok?"OK":(cmd==="check-update"||cmd==="update"?dict.checkFailed:dict.cmdFailed));
+      return r;
+    };
+    try{
+      if(cmd==="update"){
+        // 直接点更新先检查：已最新接口明说；有新版弹确认再真更新
+        const r=await run({cmd});
+        if(r.needs_confirm){
+          if(confirm(r.output)){b.textContent=dict.runningCmd;out.textContent=dict.runningCmd;
+            await run({cmd,confirm:"1"});}
+          else out.textContent=dict.updateCancelled;
+        }
+      }else if(cmd==="uninstall"){
+        await run({cmd,confirm:"1",keep_config:keepConfig?"1":"0",
+          ...(keepConfig?{}:{confirm_clean:"1"})});
+      }else{
+        await run({cmd,...(b.dataset.confirm?{confirm:"1"}:{})});
+      }
     }catch(e){
-      out.textContent=b.dataset.cmd==="check-update"?dict.checkFailed:dict.cmdFailed;
+      out.textContent=(cmd==="check-update"||cmd==="update")?dict.checkFailed:dict.cmdFailed;
     }finally{
       cmdBusy=false;
       btns.forEach(x=>x.disabled=false);

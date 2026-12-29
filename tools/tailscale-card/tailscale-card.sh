@@ -196,8 +196,9 @@ cmd_status() {
     peers="$(external_peers)"
     if [ "$form" = "none" ] && [ -n "$peers" ]; then form="external"; fi
     if [ "$json" = "1" ]; then
-        printf '{"form":%s,"native_script":%s,"docker_owned":%s,"docker_foreign_report_only":%s,"native_install_blocked":%s,"external_peers":[' \
-            "$(json_str "$form")" "$(json_bool "$native")" \
+        installed=0; case "$form" in native|docker) installed=1 ;; esac
+        printf '{"form":%s,"installed":%s,"native_script":%s,"docker_owned":%s,"docker_foreign_report_only":%s,"native_install_blocked":%s,"external_peers":[' \
+            "$(json_str "$form")" "$(json_bool "$installed")" "$(json_bool "$native")" \
             "$(json_str "$owned")" "$(json_str "$foreign")" \
             "$(json_bool "$([ -n "$owned" ] && echo 1 || echo 0)")"
         first=1
@@ -295,6 +296,23 @@ cmd_update() {
         return 0
     fi
     native_present || { echo "未安装，先 install。" >&2; return 1; }
+    # 不带版本直接 update：先走一遍检查，已最新明说不重复更新，
+    # 查不到明说不硬更；带版本（显式选版/降级）或 --yes（上层已
+    # 检查并确认过）跳过预检。检查/更新逻辑仍只有脚本一份。
+    skip_check=0
+    for a in "$@"; do case "$a" in --yes|-y|v[0-9]*|[0-9]*.[0-9]*) skip_check=1 ;; esac; done
+    if [ "$skip_check" != "1" ]; then
+        chk="$(sh "$SCRIPT" check-update --json 2>/dev/null || true)"
+        st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        cur="$(printf '%s' "$chk" | sed -n 's/.*"current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        lat="$(printf '%s' "$chk" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        case "$st" in
+            up_to_date) echo "已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"; return 0 ;;
+            ahead) echo "当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"; return 0 ;;
+            update_available) echo "发现新版：${cur:-?} -> ${lat:-?}，开始更新。" ;;
+            *) echo "更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。" >&2; return 1 ;;
+        esac
+    fi
     sh "$SCRIPT" update "$@"
 }
 
@@ -315,21 +333,42 @@ cmd_uninstall() {
         "$DOCKER_BIN" rm "$name" || return 1
         if [ "$with_state" = "1" ]; then
             "$DOCKER_BIN" volume rm router-tailscale-data || true
-            echo "容器与登录状态卷已删。"
+            "$DOCKER_BIN" rmi "$IMAGE" >/dev/null 2>&1 || true
+            echo "已卸干净：容器、登录状态卷与镜像都删了。"
         else
             echo "容器已删，登录状态卷保留（重装免重新授权）。"
         fi
         return 0
     fi
-    native_present || { echo "未安装。" >&2; return 1; }
-    sh "$SCRIPT" stop || true
-    sh "$SCRIPT" persist remove || true
-    if [ "$with_state" = "1" ]; then
-        echo "原生版登录状态在脚本状态目录，请按 status --json 的 state_dir 手动删除：" >&2
-        sh "$SCRIPT" status --json || true
-    else
-        echo "已停并撤销开机自启，登录状态保留。"
+    if native_present; then
+        # 卸载逻辑只有 tailscale-start.sh 一份：停服务、撤销自启、
+        # 删二进制与脚本；默认保留登录状态/配置，卸干净连状态删。
+        if [ "$with_state" = "1" ]; then
+            sh "$SCRIPT" uninstall --with-state --confirm-delete-state --yes
+        else
+            sh "$SCRIPT" uninstall --keep-config --yes
+        fi
+        return $?
     fi
+    # 脚本已不在但二进制/状态可能残留：按已知目录兜底清理
+    cleaned=0
+    old_ifs="$IFS"; IFS=:
+    for d in $TAILSCALE_SEARCH_DIRS; do
+        IFS="$old_ifs"
+        case "$d" in *tailscale*) [ -d "$d" ] && { rm -rf "$d"; cleaned=1; } ;; esac
+        IFS=:
+    done
+    IFS="$old_ifs"
+    if [ "$with_state" = "1" ]; then
+        state_dir="${TAILSCALE_STATE_DIR:-/data/tailscale}"
+        case "$state_dir" in *tailscale*) [ -d "$state_dir" ] && { rm -rf "$state_dir"; cleaned=1; } ;; esac
+    fi
+    if [ "$cleaned" = "1" ]; then
+        echo "脚本已不在，残留二进制$([ "$with_state" = "1" ] && echo '与登录状态/配置')已清理。"
+        return 0
+    fi
+    echo "未安装。"
+    return 1
 }
 
 cmd_copy_commands() {
@@ -365,9 +404,10 @@ usage() {
   status [--json]            三形态检测与状态（原生/Docker/疑似外部节点）
   install [版本]             首次引导下载脚本并安装；同机 Docker 版时拒绝另装
                              （明确要第二节点加 --allow-second-node）
-  update [版本] [--yes]      原生转发脚本 update；Docker 拉镜像重建保留卷
-  uninstall [--with-state --confirm-delete-state]
-                             默认保留登录状态；连状态删须二次确认
+  update [版本] [--yes]      不带版本先检查：已最新明说不重复更新，有新版才更新；Docker 拉镜像重建保留卷
+  uninstall [--keep-config]  卸载：停服务、撤销自启、删二进制与脚本，默认保留登录状态/配置
+  uninstall --with-state --confirm-delete-state
+                             卸干净：连登录状态/配置（Docker 连卷与镜像）一起删，须二次确认
   annotate <节点> docker|direct|official|ignore   手动标注外部节点形态
   dismiss <节点>             疑似提示「知道了，不用管」（按节点记住）
   copy-commands [docker|direct|official]          异机一键复制命令

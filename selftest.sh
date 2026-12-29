@@ -79,6 +79,13 @@ else
 fi
 check "连状态删二次确认后执行" sh "$ROOT/tools/tailscale-card/tailscale-card.sh" \
     uninstall --with-state --confirm-delete-state
+# 原生卸载转发脚本（保留配置默认 / 卸干净二次确认），逻辑在脚本一份
+export DOCKER_BIN="$TMP/no-docker"
+out="$(sh "$ROOT/tools/tailscale-card/tailscale-card.sh" uninstall)"
+case "$out" in *"forwarded: uninstall --keep-config --yes"*) ok "原生卸载默认保留配置转发" ;; *) bad "原生卸载默认保留配置转发" ;; esac
+out="$(sh "$ROOT/tools/tailscale-card/tailscale-card.sh" uninstall --with-state --confirm-delete-state)"
+case "$out" in *"forwarded: uninstall --with-state --confirm-delete-state --yes"*) ok "原生卸干净转发" ;; *) bad "原生卸干净转发" ;; esac
+export DOCKER_BIN="$TMP/bin/docker"
 
 # --- 非自有容器只报告 ---
 cat > "$TMP/bin/docker" <<'EOS'
@@ -316,7 +323,11 @@ out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18082' \
 case "$out" in *"port=18080"*"actual_port=18082"*"running=yes"*) ok "web status 报配置与实际端口" ;; *) bad "web status 报配置与实际端口" ;; esac
 rm -f "$RUINYAN_ROUTER_WEB_STATE/web-ui.port"
 out="$(printf 'cmd=update' | cgi POST 'action=tailscale' 10 "ruinyan_session=$token")"
-case "$out" in *"400"*) ok "web 更新须确认" ;; *) bad "web 更新须确认" ;; esac
+case "$out" in *'"needs_confirm":true'*|*"已是最新版"*|*"更新前检查失败"*) ok "web 更新先检查不直接更" ;; *) bad "web 更新先检查不直接更" ;; esac
+out="$(printf 'cmd=uninstall' | cgi POST 'action=tailscale' 13 "ruinyan_session=$token")"
+case "$out" in *"400"*) ok "web 卸载须确认" ;; *) bad "web 卸载须确认" ;; esac
+out="$(printf 'cmd=uninstall&confirm=1&keep_config=0' | cgi POST 'action=tailscale' 38 "ruinyan_session=$token")"
+case "$out" in *"400"*) ok "web 卸干净须二次确认" ;; *) bad "web 卸干净须二次确认" ;; esac
 out="$(printf 'cmd=rm%%20-rf' | cgi POST 'action=tailscale' 12 "ruinyan_session=$token")"
 case "$out" in *"400"*) ok "web 拒绝自由命令" ;; *) bad "web 拒绝自由命令" ;; esac
 grep -q 'data-i18n="login"' "$ROOT/tools/web-ui/www/index.html" && ok "web 静态页中文兜底骨架" || bad "web 静态页中文兜底骨架"
@@ -343,6 +354,19 @@ grep -q 'value="zh-TW"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'zh-hant\|hant' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"checking": "檢查中…"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 繁体中文可选且跟随浏览器识别" || bad "web 繁体中文可选且跟随浏览器识别"
+# 按钮显隐：已安装隐藏安装换卸载+保留配置勾选，未安装只显示安装；
+# 更新先检查（needs_confirm 弹确认），卸载先弹确认提示
+grep -q 'tsInstalled' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="ts-keep-config" checked' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-cmd="uninstall"' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 已安装换卸载+保留配置默认勾选" || bad "web 已安装换卸载+保留配置默认勾选"
+grep -q 'confirmUninstallKeep' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'confirmUninstallClean' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'needs_confirm' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 卸载/更新有新版先弹确认" || bad "web 卸载/更新有新版先弹确认"
+grep -q '"uninstall"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && grep -q '"keepConfig"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && ok "web 卸载文案语言包齐" || bad "web 卸载文案语言包齐"
 # 接口输出为空也明说连不上/超时（假卡片无输出失败）
 cat > "$TMP/empty-card.sh" <<'EOS'
 #!/bin/sh

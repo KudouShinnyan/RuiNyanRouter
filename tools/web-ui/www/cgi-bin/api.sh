@@ -316,12 +316,53 @@ case "$action" in
             tailscale)
                 cmd="$(param cmd)"
                 case "$cmd" in
-                    install|check-update) ;;
-                    update|restart|stop)
-                        [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认" ;;
+                    install|check-update|update|uninstall|restart|stop) ;;
                     *) fail 400 "不支持的动作" ;;
                 esac
-                out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
+                needs_confirm=0
+                if [ "$cmd" = "update" ]; then
+                    # 直接点更新先走一遍检查：已最新明说不重复更新，
+                    # 有新版回 needs_confirm 让页面弹确认，确认后才真更新；
+                    # Docker 形态查不了版本，确认后拉镜像重建。
+                    form="$(sh "$CARD" status --json 2>/dev/null | sed -n 's/.*"form"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    if [ "$form" = "docker" ]; then
+                        if [ "$(param confirm)" != "1" ]; then
+                            needs_confirm=1; out="Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？"; rc=0
+                        else
+                            out="$(sh "$CARD" update 2>&1)"; rc=$?
+                        fi
+                    else
+                        chk="$(sh "$CARD" check-update --json 2>/dev/null || true)"
+                        st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                        cur="$(printf '%s' "$chk" | sed -n 's/.*"current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                        lat="$(printf '%s' "$chk" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                        case "$st" in
+                            up_to_date) out="已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"; rc=0 ;;
+                            ahead) out="当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"; rc=0 ;;
+                            update_available)
+                                if [ "$(param confirm)" != "1" ]; then
+                                    needs_confirm=1; out="发现新版：${cur:-?} -> ${lat:-?}。确认更新？更新会短暂断开 tailnet。"; rc=0
+                                else
+                                    out="$(sh "$CARD" update --yes 2>&1)"; rc=$?
+                                fi ;;
+                            *) out="更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。"; rc=1 ;;
+                        esac
+                    fi
+                elif [ "$cmd" = "uninstall" ]; then
+                    # 卸载必须确认；保留配置默认开，不勾=卸干净须再确认
+                    [ "$(param confirm)" = "1" ] || fail 400 "卸载要确认"
+                    if [ "$(param keep_config)" = "0" ]; then
+                        [ "$(param confirm_clean)" = "1" ] || fail 400 "卸干净要二次确认"
+                        out="$(sh "$CARD" uninstall --with-state --confirm-delete-state 2>&1)"; rc=$?
+                    else
+                        out="$(sh "$CARD" uninstall --keep-config 2>&1)"; rc=$?
+                    fi
+                elif [ "$cmd" = "restart" ] || [ "$cmd" = "stop" ]; then
+                    [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
+                    out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
+                else
+                    out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
+                fi
                 # 输出为空也明说原因，不让页面只剩一个「未知」
                 if [ -z "$out" ]; then
                     if [ "$cmd" = "check-update" ]; then
@@ -333,7 +374,10 @@ case "$action" in
                     fi
                 fi
                 header_json
-                printf '{"ok":%s,"output":"%s"}\n' "$([ $rc = 0 ] && echo true || echo false)" "$(json_escape "$out")"
+                printf '{"ok":%s,"needs_confirm":%s,"output":"%s"}\n' \
+                    "$([ $rc = 0 ] && echo true || echo false)" \
+                    "$([ "$needs_confirm" = "1" ] && echo true || echo false)" \
+                    "$(json_escape "$out")"
                 ;;
         esac
         ;;
