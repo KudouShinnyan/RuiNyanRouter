@@ -177,7 +177,8 @@ do_scan() {
     records="$(scan_records)" || { echo "扫不到：iw/iwinfo 都不可用或没探测到无线接口（WLAN_IFACE 可指定）" >&2; return 1; }
     [ -n "$records" ] || { echo "没扫到周边 AP。" >&2; return 1; }
     echo "周边 AP（信道 信号 SSID）："
-    printf '%s\n' "$records" | sort -k2 -nr | head -n 20 |
+    # busybox sort 不认负号（-87 排 -52 前），信号加 200 偏移再排
+    printf '%s\n' "$records" | awk '{print $2+200, $0}' | sort -k1 -nr | cut -d' ' -f2- | head -n 20 |
     while read -r ch sig ssid; do printf '  ch%-4s %sdBm %s\n' "$ch" "$sig" "$ssid"; done
     # 打分：权重=max(0,信号+95)；2.4G 相邻信道按重叠 (5-|d|)/5 摊
     scores="$(printf '%s\n' "$records" | awk '
