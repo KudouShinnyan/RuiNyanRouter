@@ -156,3 +156,5 @@ Apache-2.0，见 LICENSE。署名 Copyright © KudouShinnyan (RuiNyan / 锐喵)�
 锐喵 / RuiNyan 名字与品牌不随代码授权，代码可抄、品牌不可冒充，见 NOTICE。
 
 爱发电：afdian.com/a/RuiNyan
+
+卸载本体：`sh ruinyan-router.sh uninstall --dry-run` 先看计划，`--confirm` 执行（默认保留配置，`--purge --confirm --confirm-delete-config` 卸干净）；网页配置页底部也有卸载入口。Tailscale 本体与 SSH 自动恢复保留不动。

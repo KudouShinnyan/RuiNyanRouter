@@ -89,7 +89,9 @@ base_cmd() { # 处理 enable/disable，命中返回 0
 }
 
 IW_BIN="${IW_BIN:-iw}"
-WLAN_IFACE="${WLAN_IFACE:-wlan0}"
+IWINFO_BIN="${IWINFO_BIN:-iwinfo}"
+WLAN_IFACE="${WLAN_IFACE:-}"
+NET_DIR="${RUINYAN_NET_DIR:-/sys/class/net}"
 
 usage() {
     cat <<'EOF'
@@ -102,9 +104,45 @@ usage() {
 EOF
 }
 
+probe_ifaces() { # 探测无线接口：显式 WLAN_IFACE > iw(nl80211) > iwinfo(wl/wlan，博通/小米)
+    if [ -n "$WLAN_IFACE" ]; then echo "$WLAN_IFACE"; return; fi
+    ifs="$("$IW_BIN" dev 2>/dev/null | awk '/Interface/{print $2}')"
+    if [ -n "$ifs" ]; then printf '%s\n' "$ifs"; return; fi
+    # iwinfo 路线：每频段挑一个接口（优先有真实 ESSID 的，避开 mesh/未知 VAP）
+    picked24=""; picked5=""; fallback24=""; fallback5=""
+    for path in "$NET_DIR"/*; do
+        ifname="$(basename "$path")"
+        case "$ifname" in wl*|wlan*|ath*|ra*) ;; *) continue ;; esac
+        info="$("$IWINFO_BIN" "$ifname" info 2>/dev/null)" || continue
+        ch="$(printf '%s\n' "$info" | sed -n 's/.*Channel: \([0-9]*\).*/\1/p' | head -n 1)"
+        [ -n "$ch" ] || continue
+        essid="$(printf '%s\n' "$info" | sed -n 's/.*ESSID: //p' | head -n 1)"
+        real=1; case "$essid" in ''|unknown|MiMesh*) real=0 ;; esac
+        if [ "$ch" -le 14 ]; then
+            [ -n "$fallback24" ] || fallback24="$ifname"
+            [ "$real" = "1" ] && [ -z "$picked24" ] && picked24="$ifname"
+        else
+            [ -n "$fallback5" ] || fallback5="$ifname"
+            [ "$real" = "1" ] && [ -z "$picked5" ] && picked5="$ifname"
+        fi
+    done
+    [ -n "$picked24" ] || picked24="$fallback24"
+    [ -n "$picked5" ] || picked5="$fallback5"
+    [ -n "$picked24" ] && echo "$picked24"
+    [ -n "$picked5" ] && echo "$picked5"
+}
+
 scan_records() { # 输出: channel signal ssid
     if [ -n "${IW_SCAN_FILE:-}" ]; then raw="$(cat "$IW_SCAN_FILE")"
-    else raw="$("$IW_BIN" dev "$WLAN_IFACE" scan 2>/dev/null)"; fi
+    else
+        raw=""
+        for ifname in $(probe_ifaces); do
+            out="$("$IW_BIN" dev "$ifname" scan 2>/dev/null)"
+            [ -n "$out" ] || out="$("$IWINFO_BIN" "$ifname" scan 2>/dev/null)"
+            [ -n "$out" ] && raw="${raw}
+${out}"
+        done
+    fi
     [ -n "$raw" ] || return 1
     printf '%s\n' "$raw" | awk '
         /^BSS / { if (ch!="") print ch, sig, ssid; ch=""; sig=-100; ssid="-"; next }
@@ -113,7 +151,8 @@ scan_records() { # 输出: channel signal ssid
         /SSID:/ { sub(/.*SSID: /,""); ssid=($0==""?"-":$0); next }
         /DS Parameter set: channel/ { ch=$NF; next }
         /Cell .*Address/ { if (ch!="") print ch, sig, ssid; ch=""; sig=-100; ssid="-"; next }
-        /ESSID:/ { gsub(/.*ESSID:"|".*/,""); ssid=($0==""?"-":$0); next }
+        /ESSID:/ { sub(/.*ESSID: ?/,""); gsub(/"/,""); ssid=($0==""||$0=="unknown"?"-":$0); next }
+        /Signal:/ { sig=int($2); next }
         /Channel:/ { ch=$NF; next }
         /Signal level/ { for(i=1;i<=NF;i++) if ($i ~ /dBm/) sig=int($(i-1)); next }
         END { if (ch!="") print ch, sig, ssid }
@@ -122,13 +161,20 @@ scan_records() { # 输出: channel signal ssid
 
 current_channel() {
     if [ -n "${CURRENT_CHANNEL:-}" ]; then printf '%s\n' "$CURRENT_CHANNEL"; return; fi
-    c="$("$IW_BIN" dev "$WLAN_IFACE" info 2>/dev/null | sed -n 's/.*channel \([0-9]*\).*/\1/p' | head -n 1)"
-    [ -n "$c" ] && { printf '%s\n' "$c"; return; }
+    first=""
+    for ifname in $(probe_ifaces); do
+        c="$("$IW_BIN" dev "$ifname" info 2>/dev/null | sed -n 's/.*channel \([0-9]*\).*/\1/p' | head -n 1)"
+        [ -n "$c" ] || c="$("$IWINFO_BIN" "$ifname" info 2>/dev/null | sed -n 's/.*Channel: \([0-9]*\).*/\1/p' | head -n 1)"
+        [ -n "$c" ] || continue
+        [ -n "$first" ] || first="$c"
+        if [ "$c" -le 14 ]; then printf '%s\n' "$c"; return; fi
+    done
+    [ -n "$first" ] && { printf '%s\n' "$first"; return; }
     printf 'unknown\n'
 }
 
 do_scan() {
-    records="$(scan_records)" || { echo "扫不到：iw 不可用或接口 $WLAN_IFACE 不对（WLAN_IFACE 可改）" >&2; return 1; }
+    records="$(scan_records)" || { echo "扫不到：iw/iwinfo 都不可用或没探测到无线接口（WLAN_IFACE 可指定）" >&2; return 1; }
     [ -n "$records" ] || { echo "没扫到周边 AP。" >&2; return 1; }
     echo "周边 AP（信道 信号 SSID）："
     printf '%s\n' "$records" | sort -k2 -nr | head -n 20 |

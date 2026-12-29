@@ -250,5 +250,11 @@
  "shareLink": "直伝リンク（両方の端末で開く）",
  "copyLink": "リンクをコピー",
  "copiedLink": "コピー済み",
- "openLink": "開く"
+ "openLink": "開く",
+ "rrUninstallTitle": "RuiNyanRouter をアンインストール",
+ "rrUninstallNote": "全ツール停止、cron と hosts マウント解除、プログラム削除。Tailscale と SSH 復旧は残ります。",
+ "rrKeepConfig": "設定を残す（config/state/カスタム/バックアップ）",
+ "rrUninstallKeepDesc": "プログラムを削除し設定は残します。この画面は閉じます。",
+ "rrUninstallPurgeDesc": "設定・状態・カスタム・バックアップまで全削除。戻せません。この画面は閉じます。",
+ "rrUninstalling": "アンインストール中、画面はまもなく閉じます…"
 }

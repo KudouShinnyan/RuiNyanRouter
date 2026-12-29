@@ -132,7 +132,7 @@ run_qr() { # run_qr <svg|text|matrix>
     QR_PAYLOAD="$PAYLOAD" QR_FORMAT="$1" LC_ALL=C awk '
 function bxor(a,b,  r,p) { r=0; p=1; while (a>0 || b>0) { if ((a%2)!=(b%2)) r+=p; a=int(a/2); b=int(b/2); p*=2 } return r }
 function gf_mul(a,b) { if (a==0 || b==0) return 0; return gexp[(glog[a]+glog[b])%255] }
-function append_bits(val,len,  i) { for (i=len-1;i>=0;i--) bits=bits (int(val/(2^i))%2) }
+function append_bits(val,len,  i) { for (i=len-1;i>=0;i--) bits=bits "" (int(val/(2^i))%2) }
 function setfunc(x,y,v) { if (x>=0 && x<size && y>=0 && y<size) { mod[x","y]=v; isfunc[x","y]=1 } }
 function finder(cx,cy,  dx,dy,xx,yy,d) {
     for (dy=-4;dy<=4;dy++) for (dx=-4;dx<=4;dx++) {
@@ -162,7 +162,7 @@ function draw_format(mask,  fb,i) {
     setfunc(8,size-8,1)
 }
 BEGIN {
-    payload=ENVIRON["QR_PAYLOAD"]; fmt=ENVIRON["QR_FORMAT"]
+    payload=ENVIRON["QR_PAYLOAD"]; fmt=ENVIRON["QR_FORMAT"]; DQ=sprintf("%c",34)
     # 字节值表（LC_ALL=C 下按字节）
     chars=""; for (i=1;i<256;i++) chars=chars sprintf("%c",i)
     n=length(payload)
@@ -218,8 +218,8 @@ BEGIN {
     }
     # 交织
     final=""
-    for (i=0;i<per;i++) for (b=0;b<nb;b++) { v=dcw[b*per+i+1]; for (j=7;j>=0;j--) final=final (int(v/(2^j))%2) }
-    for (i=0;i<ec;i++) for (b=0;b<nb;b++) { v=ecw[b","i]; for (j=7;j>=0;j--) final=final (int(v/(2^j))%2) }
+    for (i=0;i<per;i++) for (b=0;b<nb;b++) { v=dcw[b*per+i+1]; for (j=7;j>=0;j--) final=final "" (int(v/(2^j))%2) }
+    for (i=0;i<ec;i++) for (b=0;b<nb;b++) { v=ecw[b","i]; for (j=7;j>=0;j--) final=final "" (int(v/(2^j))%2) }
     for (i=0;i<remb[ver];i++) final=final "0"
     # 矩阵
     size=17+4*ver
@@ -246,7 +246,7 @@ BEGIN {
     }
     draw_format(2)
     if (fmt=="matrix") {
-        for (y=0;y<size;y++) { line=""; for (x=0;x<size;x++) line=line (mod[x","y]?1:0); print line }
+        for (y=0;y<size;y++) { line=""; for (x=0;x<size;x++) line=line "" (mod[x","y]?1:0); print line }
     } else if (fmt=="text") {
         q=4
         for (y=-q;y<size+q;y+=2) {
@@ -254,16 +254,16 @@ BEGIN {
             for (x=-q;x<size+q;x++) {
                 top=(x>=0&&x<size&&y>=0&&y<size&&mod[x","y])?1:0
                 bot=(x>=0&&x<size&&y+1>=0&&y+1<size&&mod[x","(y+1)])?1:0
-                line=line ((top&&bot)?"█":(top?"▀":(bot?"▄":" ")))
+                line=line "" ((top&&bot)?"█":(top?"▀":(bot?"▄":" ")))
             }
             print line
         }
     } else {
         q=4; total=size+2*q
-        printf "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 %d %d\" width=\"320\" height=\"320\">", total, total
-        printf "<rect width=\"%d\" height=\"%d\" fill=\"#ffffff\"/><path fill=\"#000000\" d=\"", total, total
+        printf "<svg xmlns=" DQ "http://www.w3.org/2000/svg" DQ " viewBox=" DQ "0 0 %d %d" DQ " width=" DQ "320" DQ " height=" DQ "320" DQ ">", total, total
+        printf "<rect width=" DQ "%d" DQ " height=" DQ "%d" DQ " fill=" DQ "#ffffff" DQ "/><path fill=" DQ "#000000" DQ " d=" DQ, total, total
         for (y=0;y<size;y++) for (x=0;x<size;x++) if (mod[x","y]) printf "M%d %dh1v1h-1z", x+q, y+q
-        printf "\"/></svg>\n"
+        printf DQ "/></svg>\n"
     }
 }'
 }

@@ -276,7 +276,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -643,6 +643,25 @@ $cron_note"
                     notify_save)" || fail 400 "$out"
                 header_json
                 printf '{"ok":true,"message":"%s"}\n' "$(json_escape "$out")"
+                ;;
+            uninstall-router)
+                need_post
+                [ "$(param confirm)" = "1" ] || fail 400 "卸载要确认"
+                keep_cfg="$(param keep_config)"
+                if [ "$keep_cfg" != "1" ] && [ "$(param confirm_delete_config)" != "1" ]; then
+                    fail 400 "卸干净连配置全删，要二次确认"
+                fi
+                mgr=""
+                for cand in "$WEB_DIR/../../ruinyan-router.sh" "$WEB_DIR/../../../ruinyan-router.sh" \
+                            /data/ruinyan-router/ruinyan-router.sh; do
+                    [ -f "$cand" ] && { mgr="$cand"; break; }
+                done
+                [ -n "$mgr" ] || fail 500 "没找到管理器脚本，SSH 里跑 ruinyan-router.sh uninstall"
+                if [ "$keep_cfg" = "1" ]; then uargs="--keep-config --confirm"
+                else uargs="--purge --confirm --confirm-delete-config"; fi
+                # 卸载会停掉网页界面本身：延迟后台跑，先把响应发回去
+                ( sleep 1; sh "$mgr" uninstall $uargs >/tmp/ruinyan-uninstall.log 2>&1 ) &
+                header_json; printf '{"ok":true,"output":"卸载中"}\n'
                 ;;
             notify-test)
                 need_lib; need_post

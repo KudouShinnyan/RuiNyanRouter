@@ -942,6 +942,11 @@ case "$out" in *'<svg'*'</svg>'*) ok "wifi-qr SVG" ;; *) bad "wifi-qr SVG" ;; es
 check "wifi-qr html 分享页" sh "$ROOT/tools/wifi-qr/wifi-qr.sh" html --ssid ExampleWiFi --password example-password
 grep -q ExampleWiFi "$RUINYAN_ROUTER_STATE/wifi-qr.html" && ok "wifi-qr 分享页含 SSID" || bad "wifi-qr 分享页含 SSID"
 [ "$(stat -c %a "$RUINYAN_ROUTER_STATE/wifi-qr.html")" = "600" ] && ok "wifi-qr 分享页 600" || bad "wifi-qr 分享页 600"
+# busybox awk 兼容：变量后跟括号会被当函数调用，拼接须带 ""；svg 不用 \" 转义
+if grep -Eq '(bits|final|line)=[a-z]+ \(' "$ROOT/tools/wifi-qr/wifi-qr.sh"; then
+    bad "wifi-qr busybox awk 拼接兼容"
+else ok "wifi-qr busybox awk 拼接兼容"; fi
+case "$out" in *'\\"'*) bad "wifi-qr SVG 无反斜杠引号";; *) ok "wifi-qr SVG 无反斜杠引号";; esac
 lines="$(sh "$ROOT/tools/wifi-qr/wifi-qr.sh" matrix --ssid ExampleWiFi --password example-password | wc -l)"
 [ "$lines" = "33" ] && ok "wifi-qr 矩阵版本4尺寸" || bad "wifi-qr 矩阵版本4尺寸"
 if sh "$ROOT/tools/wifi-qr/wifi-qr.sh" svg --ssid "$(printf 'A%.0s' $(seq 1 80))" --password "$(printf 'B%.0s' $(seq 1 80))" >/dev/null 2>&1; then
@@ -967,6 +972,23 @@ BSS aa:bb:cc:dd:ee:03(on wlan0)
 EOF
 out="$(env IW_SCAN_FILE="$TMP/iwscan.txt" CURRENT_CHANNEL=1 sh "$ROOT/tools/channel-scan/channel-scan.sh" scan)"
 case "$out" in *"建议：2.4G 用信道 11"*"当前信道：1"*) ok "channel 扫描建议" ;; *) bad "channel 扫描建议" ;; esac
+
+# channel-scan：iw 不通（博通 nl80211 缺失）时 iwinfo 探测 wl 接口双频扫描
+mkdir -p "$TMP/netdir/wl0" "$TMP/netdir/wl1" "$TMP/netdir/wl5" "$TMP/netdir/eth0"
+cat > "$TMP/toolbin/iwinfo" <<'EOS'
+#!/bin/sh
+case "$1 $2" in
+  "wl0 info") echo "wl0 ESSID: Home5G"; echo " Mode: Master  Channel: 44 (5.220 GHz)" ;;
+  "wl1 info") echo "wl1 ESSID: Home24"; echo " Mode: Master  Channel: 7 (2.442 GHz)" ;;
+  "wl5 info") echo "wl5 ESSID: MiMesh_x"; echo " Mode: Master  Channel: 44 (5.220 GHz)" ;;
+  "wl1 scan") printf 'Cell 01 - Address: AA:BB:CC:DD:EE:01\n ESSID: NeighborA\n Mode: ax  Channel: 1\n Signal: -52  Quality: 0/0\n\nCell 02 - Address: AA:BB:CC:DD:EE:02\n ESSID: NeighborB\n Mode: n  Channel: 11\n Signal: -70  Quality: 0/0\n' ;;
+  "wl0 scan") printf 'Cell 01 - Address: AA:BB:CC:DD:EE:03\n ESSID: Neighbor5G\n Mode: ax  Channel: 36\n Signal: -60  Quality: 0/0\n' ;;
+  *) exit 1 ;;
+esac
+EOS
+chmod +x "$TMP/toolbin/iwinfo"
+out="$(env PATH="$TMP/toolbin:$PATH" IW_BIN="$TMP/toolbin/no-iw" RUINYAN_NET_DIR="$TMP/netdir" sh "$ROOT/tools/channel-scan/channel-scan.sh" scan)"
+case "$out" in *NeighborA*Neighbor5G*"当前信道：7"*) ok "channel-scan iwinfo 双频探测";; *) bad "channel-scan iwinfo 双频探测";; esac
 
 # traffic-stats：采样增量/日统计/每设备/setup 门禁
 cat > "$TMP/netdev" <<'EOF'
@@ -1113,6 +1135,40 @@ grep -q 'share-url' "$ROOT/tools/web-ui/www/index.html" && grep -q 'share-copy' 
 sh "$ROOT/tools/file-share/file-share.sh" stop >/dev/null
 [ ! -e "$TMP/share-test" ] && ok "share stop清信令目录" || bad "share stop清信令目录"
 sh "$ROOT/tools/file-share/file-share.sh" disable >/dev/null
+
+# 本体卸载：dry-run/无确认拒绝/purge 二次确认/保留配置/cron+hosts 清理
+mkdir -p "$TMP/install/tools/file-share" "$TMP/install/web-ui" "$TMP/install/config" "$TMP/install/state" "$TMP/install/custom"
+cp "$ROOT/ruinyan-router.sh" "$TMP/install/ruinyan-router.sh"
+printf '#!/bin/sh\necho disabled >> "$UNINSTALL_LOG"\n' > "$TMP/install/tools/file-share/file-share.sh"
+printf '#!/bin/sh\necho web-disabled >> "$UNINSTALL_LOG"\n' > "$TMP/install/web-ui/web-ui.sh"
+echo "keepme=1" > "$TMP/install/config/web-ui.conf"
+printf '0 3 * * * /bin/true # system\n* * * * * sh x tick # RuiNyanRouter tool:file-share\n' > "$TMP/crontab"
+cat > "$TMP/toolbin/uci" <<'EOS'
+#!/bin/sh
+echo "uci $*" >> "$UNINSTALL_LOG"
+EOS
+chmod +x "$TMP/toolbin/uci"
+export UNINSTALL_LOG="$TMP/uninstall.log"; : > "$UNINSTALL_LOG"
+out="$(env RUINYAN_INSTALL_DIR="$TMP/install" RUINYAN_CRONTAB_FILE="$TMP/crontab" UCI_BIN="$TMP/toolbin/uci" DNSMASQ_INIT=/bin/true sh "$TMP/install/ruinyan-router.sh" uninstall --dry-run)"
+case "$out" in *dry-run*) ok "uninstall dry-run";; *) bad "uninstall dry-run";; esac
+if env RUINYAN_INSTALL_DIR="$TMP/install" sh "$TMP/install/ruinyan-router.sh" uninstall >/dev/null 2>&1; then
+    bad "uninstall 无确认拒绝"; else ok "uninstall 无确认拒绝"; fi
+if env RUINYAN_INSTALL_DIR="$TMP/install" sh "$TMP/install/ruinyan-router.sh" uninstall --purge --confirm >/dev/null 2>&1; then
+    bad "uninstall purge 二次确认"; else ok "uninstall purge 二次确认"; fi
+env RUINYAN_INSTALL_DIR="$TMP/install" RUINYAN_CRONTAB_FILE="$TMP/crontab" UCI_BIN="$TMP/toolbin/uci" DNSMASQ_INIT=/bin/true \
+    sh "$TMP/install/ruinyan-router.sh" uninstall --confirm >/dev/null
+[ ! -e "$TMP/install/ruinyan-router.sh" ] && [ -f "$TMP/install/config/web-ui.conf" ] \
+    && ok "uninstall 保留配置删程序" || bad "uninstall 保留配置删程序"
+grep -q "system" "$TMP/crontab" && ! grep -q "RuiNyanRouter tool" "$TMP/crontab" \
+    && ok "uninstall cron 只摘标记行" || bad "uninstall cron 只摘标记行"
+grep -q "del_list.*addnhosts" "$UNINSTALL_LOG" && grep -q "web-disabled" "$UNINSTALL_LOG" \
+    && ok "uninstall 停服务卸 hosts" || bad "uninstall 停服务卸 hosts"
+mkdir -p "$TMP/install2/config"; cp "$ROOT/ruinyan-router.sh" "$TMP/install2/ruinyan-router.sh"
+env RUINYAN_INSTALL_DIR="$TMP/install2" RUINYAN_CRONTAB_FILE="$TMP/crontab" UCI_BIN="$TMP/toolbin/uci" DNSMASQ_INIT=/bin/true \
+    sh "$TMP/install2/ruinyan-router.sh" uninstall --purge --confirm --confirm-delete-config >/dev/null
+[ ! -e "$TMP/install2" ] && ok "uninstall purge 卸干净" || bad "uninstall purge 卸干净"
+grep -q 'rr-uninstall' "$ROOT/tools/web-ui/www/index.html" && grep -q 'uninstall-router' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && ok "uninstall 网页入口" || bad "uninstall 网页入口"
 
 # guest-portal：gen/redeem/重复兑换拒绝/apply dry-run
 code="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" gen 1 24)"

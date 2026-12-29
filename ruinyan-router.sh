@@ -33,6 +33,11 @@ usage() {
   pxe <参数...>         PXE 网络启动（实验，默认关）
   guest-ssid <参数...>  访客 SSID 定时开关（默认关）
   custom <参数...>      自定义脚本/二进制（主人专属，默认关）
+  uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
+                        卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
+                        默认保留 config/state/custom/备份，--purge 连配置全删
+                        （须再加 --confirm-delete-config）。Tailscale 本体与
+                        SSH 自动恢复保留不动。
   help                  本说明
 EOF
 }
@@ -41,6 +46,100 @@ forward() { # forward <工具目录名> <参数...>
     tool="$1"; shift
     exec sh "$SELF_DIR/tools/$tool/$tool.sh" "$@"
 }
+
+do_uninstall() {
+    keep=1; confirm=0; purge_confirm=0; dry=0
+    for a in "$@"; do
+        case "$a" in
+            --keep-config) keep=1 ;;
+            --purge) keep=0 ;;
+            --confirm) confirm=1 ;;
+            --confirm-delete-config) purge_confirm=1 ;;
+            --dry-run) dry=1 ;;
+            *) echo "未知参数：$a（用法: uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]）" >&2; return 2 ;;
+        esac
+    done
+    install_dir="${RUINYAN_INSTALL_DIR:-$SELF_DIR}"
+    case "$install_dir" in ''|/|/data|/etc|/usr|/tmp)
+        echo "安装目录异常（$install_dir），拒绝卸载。" >&2; return 2 ;; esac
+    if [ ! -f "$install_dir/ruinyan-router.sh" ] && [ ! -d "$install_dir/tools" ]; then
+        echo "$install_dir 不像 RuiNyanRouter 安装目录（没管理器/工具目录），拒绝卸载。" >&2; return 2
+    fi
+    config_dir="${RUINYAN_ROUTER_CONFIG:-$install_dir/config}"
+    crontab_file="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
+    echo "卸载 RuiNyanRouter 本体（$install_dir）："
+    echo "  1. 停全部工具服务（网页界面/快传/MQTT/禁网限速/访客/DNS过滤/PXE/流量记账等 disable 清理）"
+    echo "  2. 摘 crontab 里带 RuiNyanRouter 标记的定时行（系统行保留）"
+    echo "  3. 卸 dnsmasq hosts 挂载（我们的 hosts + DNS 过滤表）并重启 dnsmasq"
+    if [ "$keep" = "1" ]; then
+        echo "  4. 删程序文件，保留 config/state/custom/备份（重装免重新配置）"
+    else
+        echo "  4. 连配置/状态/自定义脚本/备份一起全删（卸干净，不可恢复）"
+    fi
+    echo "  Tailscale 本体与 SSH 自动恢复（/data/router-ssh）保留不动，避免断联锁门外。"
+    if [ "$dry" = "1" ]; then echo "[dry-run] 只看计划，没动任何东西。"; return 0; fi
+    if [ "$confirm" != "1" ]; then
+        echo "没带 --confirm，不卸载。确认要卸再加 --confirm。" >&2; return 2
+    fi
+    if [ "$keep" = "0" ] && [ "$purge_confirm" != "1" ]; then
+        echo "--purge 连配置全删，须再加 --confirm-delete-config 二次确认。" >&2; return 2
+    fi
+    # 脚本在安装目录里会被删，先拷到 /tmp 再执行后半段
+    if [ -z "${RUINYAN_UNINSTALL_TMP:-}" ]; then
+        tmp_script="/tmp/ruinyan-uninstall.$$.sh"
+        cp "$0" "$tmp_script" || { echo "拷卸载脚本到 /tmp 失败，没卸载。" >&2; return 1; }
+        args="--confirm"; [ "$keep" = "1" ] && args="$args --keep-config" || args="$args --purge --confirm-delete-config"
+        RUINYAN_UNINSTALL_TMP=1 RUINYAN_INSTALL_DIR="$install_dir" exec sh "$tmp_script" uninstall $args
+    fi
+    # 1. 停服务：先有网络副作用的，后普通工具，网页界面最后（卸它自己）
+    for t in file-share mqtt device-control guest-portal dns-filter pxe \
+             net-monitor device-watch config-backup power-notify temp-alert \
+             exposure-audit firmware-ssh-check channel-scan ddns speedtest \
+             guest-ssid custom-scripts traffic-stats; do
+        script="$install_dir/tools/$t/$t.sh"
+        [ -f "$script" ] || continue
+        [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
+        sh "$script" disable >/dev/null 2>&1 || true
+    done
+    for script in "$install_dir/web-ui/web-ui.sh" "$install_dir/tools/web-ui/web-ui.sh"; do
+        [ -f "$script" ] && { sh "$script" disable >/dev/null 2>&1 || true; break; }
+    done
+    echo "服务已停。"
+    # 2. cron 标记行
+    if [ -f "$crontab_file" ] && grep -qF '# RuiNyanRouter tool:' "$crontab_file" 2>/dev/null; then
+        cron_tmp="$crontab_file.ruinyan-tmp.$$"
+        grep -vF '# RuiNyanRouter tool:' "$crontab_file" > "$cron_tmp" 2>/dev/null || true
+        cat "$cron_tmp" > "$crontab_file" 2>/dev/null && echo "cron 定时行已摘。" || echo "cron 写失败，标记行需手动清。"
+        rm -f "$cron_tmp"
+    else
+        echo "cron 无 RuiNyanRouter 标记行。"
+    fi
+    # 3. hosts 挂载
+    uci_bin="${UCI_BIN:-uci}"; dnsmasq_init="${DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
+    if command -v "$uci_bin" >/dev/null 2>&1; then
+        "$uci_bin" del_list "dhcp.@dnsmasq[0].addnhosts=$config_dir/hosts" 2>/dev/null
+        "$uci_bin" del_list "dhcp.@dnsmasq[0].addnhosts=$config_dir/dns-filter.hosts" 2>/dev/null
+        "$uci_bin" commit dhcp 2>/dev/null
+        [ -x "$dnsmasq_init" ] && "$dnsmasq_init" restart >/dev/null 2>&1
+        echo "hosts 挂载已卸，dnsmasq 已重启。"
+    else
+        echo "没找到 uci，hosts 挂载没卸（文件删了挂载指向空文件不影响解析）。"
+    fi
+    # 4. 删文件
+    rm -rf /tmp/ruinyan-share /tmp/ruinyan-router
+    if [ "$keep" = "1" ]; then
+        rm -rf "$install_dir/tools" "$install_dir/web-ui" "$install_dir/tailscale-card" \
+               "$install_dir/docs" "$install_dir/ruinyan-router.sh" \
+               "$install_dir/README.md" "$install_dir/LICENSE" "$install_dir/NOTICE" \
+               "$install_dir/selftest.sh" "$install_dir/.gitignore"
+        echo "程序已删，配置保留在 $install_dir（config/state/custom/备份）。"
+    else
+        rm -rf "$install_dir"
+        echo "已卸干净：$install_dir 全部删除。"
+    fi
+    echo "卸载完成。Tailscale 与 SSH 自动恢复保留，如需一并卸走各自的卸载。"
+}
+
 
 case "${1:-help}" in
     tools)
@@ -99,6 +198,7 @@ case "${1:-help}" in
     pxe) shift; forward pxe "$@" ;;
     guest-ssid) shift; forward guest-ssid "$@" ;;
     custom) shift; forward custom-scripts "$@" ;;
+    uninstall) shift; do_uninstall "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac

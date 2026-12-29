@@ -250,5 +250,11 @@
  "shareLink": "直傳連結（兩台裝置都打開）",
  "copyLink": "複製連結",
  "copiedLink": "已複製",
- "openLink": "打開"
+ "openLink": "打開",
+ "rrUninstallTitle": "解除安裝 RuiNyanRouter",
+ "rrUninstallNote": "停全部工具服務、摘定時、卸 hosts 掛載、刪程式。Tailscale 本體與 SSH 自動恢復保留。",
+ "rrKeepConfig": "保留設定（config/state/自訂腳本/備份，重裝免重新設定）",
+ "rrUninstallKeepDesc": "解除安裝本體並保留設定，網頁介面會關閉。重裝後設定還在。",
+ "rrUninstallPurgeDesc": "卸乾淨：連設定、狀態、自訂腳本和備份一起刪，不可恢復。網頁介面會關閉。",
+ "rrUninstalling": "解除安裝中，介面即將關閉…"
 }

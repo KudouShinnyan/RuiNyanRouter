@@ -250,5 +250,11 @@
  "shareLink": "Direct link (open on both devices)",
  "copyLink": "Copy link",
  "copiedLink": "Copied",
- "openLink": "Open"
+ "openLink": "Open",
+ "rrUninstallTitle": "Uninstall RuiNyanRouter",
+ "rrUninstallNote": "Stops all tool services, removes cron entries and hosts mounts, deletes the program. Tailscale and SSH recovery stay.",
+ "rrKeepConfig": "Keep config (config/state/custom scripts/backups)",
+ "rrUninstallKeepDesc": "Uninstall the program and keep config. This web UI will close.",
+ "rrUninstallPurgeDesc": "Remove everything including config, state, custom scripts and backups. Cannot be undone. This web UI will close.",
+ "rrUninstalling": "Uninstalling, this UI is about to close…"
 }
