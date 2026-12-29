@@ -6,11 +6,21 @@
 <title>RuiNyanRouter</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
-@media(prefers-color-scheme:dark){body{background:#222;color:#eee}.card{background:#2e2e2e!important}}
+@media(prefers-color-scheme:dark){body{background:#222;color:#eee}.card{background:#2e2e2e!important}th,td{border-color:#444!important}.bar{background:#444!important}}
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
 .card{background:#fff;border-radius:12px;padding:14px;margin:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-pre{white-space:pre-wrap;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px}
+.grid .card{margin:0}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14px;word-break:break-all}
+.bar{background:#f3e5d0;border-radius:6px;height:10px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:#f59e0b}
+.kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:13px}
+button.act{margin:4px 4px 4px 0;padding:8px 14px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);border-radius:8px;padding:10px}
+.muted{opacity:.7;font-size:14px}
 </style>
 </head>
 <body>
@@ -29,25 +39,29 @@ pre{white-space:pre-wrap;word-break:break-all}
 <button data-page="tools" data-i18n="tools">工具</button>
 <button data-page="config" data-i18n="config">配置</button>
 </nav>
-<section id="page-home" class="card"><h2 data-i18n="status">状态</h2><pre id="status">…</pre></section>
-<section id="page-tools" class="card" hidden><h2 data-i18n="tools">工具</h2><pre id="tools">…</pre>
-<button data-cmd="install" data-i18n="install">安装 Tailscale</button>
-<button data-cmd="check-update" data-i18n="checkUpdate">查更新</button>
-<button data-cmd="update" data-confirm="1" data-i18n="update">更新</button>
-<pre id="tool-out"></pre></section>
-<section id="page-config" class="card" hidden><h2 data-i18n="config">配置</h2><pre id="config">…</pre></section>
+<section id="page-home"><div class="grid" id="status-cards"></div>
+<div class="card"><h3 data-i18n="devices">在线设备</h3><div id="devices"></div></div></section>
+<section id="page-tools" hidden><div class="grid" id="tool-cards"></div>
+<div class="card" id="tool-out-card" hidden><pre id="tool-out"></pre></div></section>
+<section id="page-config" class="card" hidden><h2 data-i18n="config">配置</h2><div id="config"></div></section>
 </div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
 const ZH={login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",status:"状态",
-install:"安装 Tailscale",checkUpdate:"查更新",update:"更新",confirm:"确认执行？",badPw:"密码不对"};
-let dict=ZH;
+install:"安装 Tailscale",checkUpdate:"查更新",update:"更新",confirm:"确认执行？",badPw:"密码不对",
+devices:"在线设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
+form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
+peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
+installed:"已安装",notInstalled:"未安装",running:"运行中",webUi:"网页界面",
+configNote:"配置页占位：提醒通道、hosts 编辑、设备管控后续逐个实装。",
+port:"端口",changePw:"改密码在路由器 SSH 里跑 web-ui.sh set-password。",
+days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点"};
+let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
   if(code!=="zh"){
     const cache=localStorage.getItem("rr-lang-"+code);
     if(cache){try{dict={...ZH,...JSON.parse(cache)}}catch(e){}}
-    // 按需拉取：先本地 lang/，拉不到走仓库镜像，成功后缓存
     for(const url of ["lang/"+code+".json",
       "https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/tools/web-ui/www/lang/"+code+".json",
       "https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/tools/web-ui/www/lang/"+code+".json"]){
@@ -56,11 +70,62 @@ async function loadLang(code){
     }
   }
   document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=dict[el.dataset.i18n]||ZH[el.dataset.i18n]||el.textContent});
+  render();
 }
 const saved=localStorage.getItem("rr-lang")||(navigator.language||"zh").slice(0,2);
 document.getElementById("lang").value=["zh","en","ja"].includes(saved)?saved:"zh";
 loadLang(document.getElementById("lang").value);
 document.getElementById("lang").onchange=e=>loadLang(e.target.value);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mb=kb=>kb==null?"—":(kb/1024).toFixed(kb>=10240?0:1)+" MB";
+const pct=(avail,total)=>total?Math.max(0,Math.min(100,Math.round((total-avail)/total*100))):0;
+function uptimeText(s){if(s==null)return"—";const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return (d?d+dict.days+" ":"")+(h?h+dict.hours+" ":"")+m+dict.minutes;}
+function formText(f){return dict[f]||f||dict.unknown;}
+function usageCard(title,avail,total){
+  return `<div class="card"><h3>${esc(title)}</h3>
+  <div class="bar"><i style="width:${pct(avail,total)}%"></i></div>
+  <div class="kv"><span>${esc(dict.available)}</span><b>${mb(avail)}</b></div>
+  <div class="kv"><span>${esc(dict.total)}</span><span>${mb(total)}</span></div></div>`;
+}
+function render(){
+  if(lastStatus){
+    const s=lastStatus,t=s.tailscale||{};
+    const peers=(t.external_peers||[]).map(p=>
+      `<div class="kv"><span>${esc(p.node)}</span><span class="badge">${esc(dict.suspected)}</span></div>`).join("");
+    document.getElementById("status-cards").innerHTML=
+      `<div class="card"><h3>Tailscale</h3>
+       <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText(t.form))}</b></div>${peers}
+       <div class="kv"><span>${esc(dict.uptime)}</span><span>${esc(uptimeText(s.uptime_s))}</span></div></div>`
+      +usageCard(dict.memory,s.mem_avail_kb,s.mem_total_kb)
+      +usageCard(dict.flash,s.flash_avail_kb,s.flash_total_kb);
+    const devs=s.devices||[];
+    document.getElementById("devices").innerHTML=devs.length?
+      `<table><tr><th>${esc(dict.name)}</th><th>IP</th><th>MAC</th></tr>`+
+      devs.map(d=>`<tr><td>${esc(d.name==="*"?"—":d.name)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td></tr>`).join("")+"</table>"
+      :`<p class="muted">${esc(dict.noDevices)}</p>`;
+  }
+  if(lastTools){
+    const t=lastTools;
+    document.getElementById("tool-cards").innerHTML=
+      `<div class="card"><h3>Tailscale</h3>
+       <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText((t.tailscale||{}).form))}</b></div>
+       <button class="act" data-cmd="install">${esc(dict.install)}</button>
+       <button class="act" data-cmd="check-update">${esc(dict.checkUpdate)}</button>
+       <button class="act" data-cmd="update" data-confirm="1">${esc(dict.update)}</button></div>
+       <div class="card"><h3>${esc(dict.sshRestore)}</h3>
+       <span class="badge">${esc(t.router_ssh==="installed"?dict.installed:dict.notInstalled)}</span></div>
+       <div class="card"><h3>${esc(dict.webUi)}</h3>
+       <span class="badge">${esc(dict.running)}</span></div>`;
+    bindCmds();
+  }
+  if(lastConfig){
+    document.getElementById("config").innerHTML=
+      `<p>${esc(dict.configNote)}</p>
+       <div class="kv"><span>${esc(dict.port)}</span><b>${esc(lastConfig.port)}</b></div>
+       <p class="muted">${esc(dict.changePw)}</p>`;
+  }
+}
 async function api(action,opts={}){
   const r=await fetch("cgi-bin/api.sh?action="+action,opts);
   if(r.status===401){document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;}
@@ -69,9 +134,8 @@ async function api(action,opts={}){
 async function refresh(){
   const s=await api("status"); if(!s.ok)return;
   document.getElementById("login").hidden=true;document.getElementById("app").hidden=false;
-  document.getElementById("status").textContent=JSON.stringify(s,null,2);
-  document.getElementById("tools").textContent=JSON.stringify(await api("tools"),null,2);
-  document.getElementById("config").textContent=JSON.stringify(await api("config"),null,2);
+  lastStatus=s; lastTools=await api("tools"); lastConfig=await api("config");
+  render();
 }
 document.getElementById("do-login").onclick=async()=>{
   const r=await api("login",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
@@ -81,11 +145,14 @@ document.getElementById("do-login").onclick=async()=>{
 document.getElementById("logout").onclick=async()=>{await api("logout",{method:"POST"});location.reload()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);});
-document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
-  if(b.dataset.confirm&&!confirm(dict.confirm))return;
-  const r=await api("tailscale",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:"cmd="+b.dataset.cmd+(b.dataset.confirm?"&confirm=1":"")});
-  document.getElementById("tool-out").textContent=r.output||JSON.stringify(r); refresh();});
+function bindCmds(){
+  document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
+    if(b.dataset.confirm&&!confirm(dict.confirm))return;
+    const r=await api("tailscale",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"cmd="+b.dataset.cmd+(b.dataset.confirm?"&confirm=1":"")});
+    document.getElementById("tool-out-card").hidden=false;
+    document.getElementById("tool-out").textContent=r.output||(r.ok?"OK":dict.unknown); refresh();});
+}
 refresh();
 </script>
 </body>

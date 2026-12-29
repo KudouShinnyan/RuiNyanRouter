@@ -279,6 +279,11 @@ case "$out" in *"400"*) ok "web 更新须确认" ;; *) bad "web 更新须确认"
 out="$(printf 'cmd=rm%%20-rf' | cgi POST 'action=tailscale' 12 "ruinyan_session=$token")"
 case "$out" in *"400"*) ok "web 拒绝自由命令" ;; *) bad "web 拒绝自由命令" ;; esac
 grep -q 'data-i18n="login"' "$ROOT/tools/web-ui/www/index.html" && ok "web 静态页中文兜底骨架" || bad "web 静态页中文兜底骨架"
+if grep -q 'JSON.stringify(s' "$ROOT/tools/web-ui/www/index.html"; then
+    bad "web 状态卡片排版不露 JSON"
+else
+    ok "web 状态卡片排版不露 JSON"
+fi
 python3 -c "import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))" \
     "$ROOT/tools/web-ui/www/lang/en.json" "$ROOT/tools/web-ui/www/lang/ja.json" \
     && ok "web 语言包 JSON 合法" || bad "web 语言包 JSON 合法"
