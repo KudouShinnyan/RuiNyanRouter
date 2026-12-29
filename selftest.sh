@@ -1562,5 +1562,289 @@ out="$(sh "$ROOT/ruinyan-router.sh" tools)"
 case "$out" in *udp-relay*port-forward*scheduled-reboot*log-viewer*firmware-api*) ok "管理器 tools 列新五项" ;; *) bad "管理器 tools 列新五项" ;; esac
 
 
+
+# --- 米家对照批：新工具/首页网络卡/设备类型/离线/新设备/绑IP/诊断 ---
+mkdir -p "$TMP/toolbin2"
+cat > "$TMP/toolbin2/fake-uci2" <<'EOS'
+#!/bin/sh
+# 通用假 UCI：状态行 full.key=value，show 按配置前缀打印
+[ "$1" = "-q" ] && [ "$2" = "show" ] && shift
+case "$1" in
+  show)
+    cfg="$2"
+    awk -v cfg="$cfg" 'index($0,cfg".")==1 {
+      eq=index($0,"="); printf "%s='\''%s'\''\n", substr($0,1,eq-1), substr($0,eq+1) }' "$FAKE_UCI2_STATE"
+    # 段类型行（wifi-settings status 靠它认段）
+    awk -v cfg="$cfg" 'index($0,cfg".")==1 {
+      rest=substr($0,length(cfg)+2); dot=index(rest,"."); sec=substr(rest,1,dot-1);
+      key=substr(rest,dot+1); eq=index(key,"="); key=substr(key,1,eq-1);
+      if (key=="ssid") type[sec]="wifi-iface";
+      else if (key=="channel" && !(sec in type)) type[sec]="wifi-device";
+      else if (!(sec in type)) type[sec]="section";
+      if (!(sec in seen)) { seen[sec]=1; order[++n]=sec } }
+      END { for (i=1;i<=n;i++) print cfg"."order[i]"="type[order[i]] }' "$FAKE_UCI2_STATE"
+    ;;
+  -q)
+    key="$3"
+    v="$(awk -v k="$key" 'index($0,k"=")==1 {print substr($0,length(k)+2); exit}' "$FAKE_UCI2_STATE")"
+    if [ -n "$v" ]; then echo "$v"; exit 0; fi
+    grep -q "^$key\." "$FAKE_UCI2_STATE" && { echo section; exit 0; }
+    exit 1 ;;
+  set)
+    kv="$2"; k="${kv%%=*}"; v="${kv#*=}"
+    grep -v "^$k=" "$FAKE_UCI2_STATE" > "$FAKE_UCI2_STATE.tmp" || true
+    echo "$k=$v" >> "$FAKE_UCI2_STATE.tmp"; mv "$FAKE_UCI2_STATE.tmp" "$FAKE_UCI2_STATE" ;;
+  delete)
+    grep -v "^$2[.=]" "$FAKE_UCI2_STATE" > "$FAKE_UCI2_STATE.tmp" || true
+    mv "$FAKE_UCI2_STATE.tmp" "$FAKE_UCI2_STATE" ;;
+  commit) echo "commit $2" >> "$FAKE_UCI2_LOG" ;;
+esac
+EOS
+cat > "$TMP/toolbin2/fake-reload" <<'EOS'
+#!/bin/sh
+echo reload >> "$FAKE_UCI2_LOG"
+EOS
+cat > "$TMP/toolbin2/fake-df" <<'EOS'
+#!/bin/sh
+echo "Filesystem 1K-blocks Used Available Use% Mounted on"
+echo "/dev/sda1 1000000 400000 600000 40% $2"
+EOS
+cat > "$TMP/toolbin2/fake-ping" <<'EOS'
+#!/bin/sh
+exit 0
+EOS
+cat > "$TMP/toolbin2/fake-ip" <<'EOS'
+#!/bin/sh
+echo "default via 192.168.1.1 dev eth0"
+EOS
+chmod +x "$TMP/toolbin2/"*
+cat > "$TMP/fake-uci2.state" <<'EOF'
+wireless.radio0.channel=6
+wireless.radio0.htmode=HE40
+wireless.radio0.band=2g
+wireless.lan_2g.network=lan
+wireless.lan_2g.ssid=ExampleWiFi
+wireless.lan_2g.encryption=psk2
+wireless.lan_2g.key=example-secret-key
+wireless.lan_2g.device=radio0
+wireless.lan_2g.disabled=0
+wireless.guest_2g.network=guest
+wireless.guest_2g.ssid=GuestWiFi
+wireless.guest_2g.encryption=psk2
+wireless.guest_2g.device=radio0
+network.wan.proto=dhcp
+network.lan.proto=static
+network.lan.ipaddr=192.168.1.1
+dhcp.lan.start=100
+dhcp.lan.limit=150
+dhcp.lan.leasetime=12h
+EOF
+: > "$TMP/fake-uci2.log"
+export UCI_BIN="$TMP/toolbin2/fake-uci2" WIFI_RELOAD_CMD="$TMP/toolbin2/fake-reload" \
+    FAKE_UCI2_STATE="$TMP/fake-uci2.state" FAKE_UCI2_LOG="$TMP/fake-uci2.log"
+
+# wifi-schedule：认 lan 段/窗口/手动覆盖
+out="$(sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" status)"
+case "$out" in *"sections=lan_2g"*) ok "wifi-schedule 认 lan 段";; *) bad "wifi-schedule 认 lan 段";; esac
+sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" set on 07:00 >/dev/null
+sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" set off 23:00 >/dev/null
+out="$(env WIFI_SCHED_NOW_HM=23:30 WIFI_SCHED_NOW_DOW=3 sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" status)"
+case "$out" in *"desired_now=0"*) ok "wifi-schedule 夜间应关";; *) bad "wifi-schedule 夜间应关";; esac
+out="$(env WIFI_SCHED_NOW_HM=23:30 sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" apply --dry-run)"
+case "$out" in *"[dry-run]"*"lan_2g.disabled='1'"*) ok "wifi-schedule apply dry-run";; *) bad "wifi-schedule apply dry-run";; esac
+out="$(env WIFI_SCHED_NOW_HM=23:30 sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" apply)"
+case "$out" in *"主 WiFi 已关"*) ok "wifi-schedule apply 关";; *) bad "wifi-schedule apply 关";; esac
+out="$(sh "$ROOT/tools/wifi-schedule/wifi-schedule.sh" on 30)"
+case "$out" in *"手动覆盖"*) ok "wifi-schedule 手动开覆盖";; *) bad "wifi-schedule 手动开覆盖";; esac
+grep -q '^wireless.lan_2g.disabled=0$' "$TMP/fake-uci2.state" \
+    && ok "wifi-schedule 手动开落盘" || bad "wifi-schedule 手动开落盘"
+
+# led-control：假 LED 夜间关/恢复/无 LED
+mkdir -p "$TMP/leds/led1"
+echo 255 > "$TMP/leds/led1/brightness"; echo 255 > "$TMP/leds/led1/max_brightness"
+echo "none [timer] heartbeat" > "$TMP/leds/led1/trigger"
+sh "$ROOT/tools/led-control/led-control.sh" set off 23:00 >/dev/null
+sh "$ROOT/tools/led-control/led-control.sh" set on 07:00 >/dev/null
+env LED_DIR="$TMP/leds" LED_NOW_HM=23:30 LED_NOW_DOW=3 \
+    sh "$ROOT/tools/led-control/led-control.sh" apply >/dev/null
+[ "$(cat "$TMP/leds/led1/brightness")" = "0" ] \
+    && ok "led-control 夜间关灯" || bad "led-control 夜间关灯"
+out="$(env LED_DIR="$TMP/leds" LED_NOW_HM=23:40 LED_NOW_DOW=3 \
+    sh "$ROOT/tools/led-control/led-control.sh" apply)"
+case "$out" in *"定时未变"*) ok "led-control 不重复写";; *) bad "led-control 不重复写";; esac
+env LED_DIR="$TMP/leds" LED_NOW_HM=08:00 LED_NOW_DOW=4 \
+    sh "$ROOT/tools/led-control/led-control.sh" apply >/dev/null
+[ "$(cat "$TMP/leds/led1/trigger")" = "timer" ] \
+    && ok "led-control 早上恢复触发器" || bad "led-control 早上恢复触发器"
+out="$(env LED_DIR="$TMP/no-leds" sh "$ROOT/tools/led-control/led-control.sh" status)"
+case "$out" in *"无可控 LED"*) ok "led-control 无 LED 明说";; *) bad "led-control 无 LED 明说";; esac
+
+# wifi-settings：默认关/须确认/密码不回显/双频同名
+out="$(sh "$ROOT/tools/wifi-settings/wifi-settings.sh" status)"
+case "$out" in *example-secret-key*) bad "wifi-settings status 不回显密码";; *ExampleWiFi*) ok "wifi-settings status 不回显密码";; *) bad "wifi-settings status 不回显密码";; esac
+if sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-ssid lan_2g NewName --confirm >/dev/null 2>&1; then
+    bad "wifi-settings 默认关拒绝改"; else ok "wifi-settings 默认关拒绝改"; fi
+sh "$ROOT/tools/wifi-settings/wifi-settings.sh" enable >/dev/null
+if sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-ssid lan_2g NewName >/dev/null 2>&1; then
+    bad "wifi-settings 无确认拒绝"; else ok "wifi-settings 无确认拒绝"; fi
+out="$(sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-ssid lan_2g NewName --confirm)"
+case "$out" in *"未生效"*) ok "wifi-settings 改 SSID 只写 UCI";; *) bad "wifi-settings 改 SSID 只写 UCI";; esac
+if sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-key lan_2g short --confirm >/dev/null 2>&1; then
+    bad "wifi-settings 短密码拒绝"; else ok "wifi-settings 短密码拒绝"; fi
+out="$(sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-channel radio0 11 --confirm)"
+case "$out" in *"信道已写"*) ok "wifi-settings 改信道";; *) bad "wifi-settings 改信道";; esac
+out="$(sh "$ROOT/tools/wifi-settings/wifi-settings.sh" set-same-ssid SameName --confirm)"
+case "$out" in *"伪双频合一"*) ok "wifi-settings 双频同名明说伪";; *) bad "wifi-settings 双频同名明说伪";; esac
+sh "$ROOT/tools/wifi-settings/wifi-settings.sh" disable >/dev/null
+
+# network-settings：DHCP/LAN 私网护栏/DMZ/UPnP 缺失/中继计划/远程说明
+sh "$ROOT/tools/network-settings/network-settings.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" set-dhcp 100 150 12h --confirm)"
+case "$out" in *"DHCP 池已写"*) ok "network-settings 改 DHCP 池";; *) bad "network-settings 改 DHCP 池";; esac
+if sh "$ROOT/tools/network-settings/network-settings.sh" set-lan-ip 8.8.8.8 --confirm >/dev/null 2>&1; then
+    bad "network-settings LAN 公网 IP 拒绝"; else ok "network-settings LAN 公网 IP 拒绝"; fi
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" set-lan-ip 192.168.2.1 --confirm)"
+case "$out" in *"没重启"*) ok "network-settings 改 LAN 只写 UCI";; *) bad "network-settings 改 LAN 只写 UCI";; esac
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" dmz 192.168.1.10 --confirm)"
+case "$out" in *"DMZ 已写"*) ok "network-settings DMZ";; *) bad "network-settings DMZ";; esac
+if sh "$ROOT/tools/network-settings/network-settings.sh" upnp on --confirm >/dev/null 2>&1; then
+    bad "network-settings 无 miniupnpd 明说"; else ok "network-settings 无 miniupnpd 明说"; fi
+echo "upnpd.config.enabled=0" >> "$TMP/fake-uci2.state"
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" upnp on --confirm)"
+case "$out" in *"UPnP=on"*) ok "network-settings UPnP 开关";; *) bad "network-settings UPnP 开关";; esac
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" set-mode repeater)"
+case "$out" in *"不自动改"*) ok "network-settings 中继只给计划";; *) bad "network-settings 中继只给计划";; esac
+out="$(sh "$ROOT/tools/network-settings/network-settings.sh" remote)"
+case "$out" in *"公网远程管理不做"*) ok "network-settings 远程管理明说";; *) bad "network-settings 远程管理明说";; esac
+sh "$ROOT/tools/network-settings/network-settings.sh" disable >/dev/null
+
+# parental-control / mac-filter / qos
+out="$(sh "$ROOT/tools/parental-control/parental-control.sh" add aa:bb:cc:dd:ee:ff 22:00 07:00 daily block)"
+case "$out" in *"已登记"*) ok "parental-control 加规则";; *) bad "parental-control 加规则";; esac
+out="$(env PARENTAL_NOW_HM=23:00 PARENTAL_NOW_DOW=3 sh "$ROOT/tools/parental-control/parental-control.sh" apply --dry-run)"
+case "$out" in *"RUINYAN_PARENT"*"DROP"*) ok "parental-control 时段内 dry-run 断网";; *) bad "parental-control 时段内 dry-run 断网";; esac
+out="$(env PARENTAL_NOW_HM=12:00 PARENTAL_NOW_DOW=3 sh "$ROOT/tools/parental-control/parental-control.sh" apply --dry-run)"
+case "$out" in *"--mac-source aa:bb"*) bad "parental-control 时段外不拦";; *) ok "parental-control 时段外不拦";; esac
+if sh "$ROOT/tools/parental-control/parental-control.sh" add bogus 22:00 07:00 >/dev/null 2>&1; then
+    bad "parental-control 非法目标拒绝"; else ok "parental-control 非法目标拒绝"; fi
+sh "$ROOT/tools/mac-filter/mac-filter.sh" set mode whitelist >/dev/null
+if sh "$ROOT/tools/mac-filter/mac-filter.sh" apply --dry-run >/dev/null 2>&1; then
+    bad "mac-filter 白名单无主人拒绝"; else ok "mac-filter 白名单无主人拒绝"; fi
+sh "$ROOT/tools/mac-filter/mac-filter.sh" set owner aa:bb:cc:dd:ee:01 >/dev/null
+sh "$ROOT/tools/mac-filter/mac-filter.sh" add aa:bb:cc:dd:ee:02 >/dev/null
+out="$(sh "$ROOT/tools/mac-filter/mac-filter.sh" apply --dry-run)"
+case "$out" in *"wl+"*"DROP"*) ok "mac-filter 白名单 dry-run";; *) bad "mac-filter 白名单 dry-run";; esac
+sh "$ROOT/tools/qos/qos.sh" set down 50000 >/dev/null
+out="$(sh "$ROOT/tools/qos/qos.sh" apply --dry-run)"
+case "$out" in *"htb rate 50000kbit"*) ok "qos 总限速 dry-run";; *) bad "qos 总限速 dry-run";; esac
+
+# usb-share / vpn-client / firmware-update
+printf '/dev/sda1 /mnt/usb1 vfat rw 0 0\n' > "$TMP/mounts"
+out="$(env MOUNTS_FILE="$TMP/mounts" DF_BIN="$TMP/toolbin2/fake-df" \
+    SAMBA_INIT=/nonexistent FTP_INIT=/nonexistent sh "$ROOT/tools/usb-share/usb-share.sh" status)"
+case "$out" in *"/mnt/usb1"*"samba=not-installed"*) ok "usb-share 挂载容量+无服务明说";; *) bad "usb-share 挂载容量+无服务明说";; esac
+out="$(env OPENVPN_INIT=/nonexistent sh "$ROOT/tools/vpn-client/vpn-client.sh" status)"
+case "$out" in *"openvpn=not-installed"*) ok "vpn-client 状态";; *) bad "vpn-client 状态";; esac
+if sh "$ROOT/tools/vpn-client/vpn-client.sh" up wgclient --confirm >/dev/null 2>&1; then
+    bad "vpn-client 默认关拒绝拉起"; else ok "vpn-client 默认关拒绝拉起"; fi
+printf "DISTRIB_RELEASE='1.2.3'\nDISTRIB_TARGET='example/router'\n" > "$TMP/openwrt_release"
+printf 'Example Router X1' > "$TMP/model"
+out="$(env OPENWRT_RELEASE_FILE="$TMP/openwrt_release" DEVICE_TREE_MODEL="$TMP/model" \
+    sh "$ROOT/tools/firmware-update/firmware-update.sh" status)"
+case "$out" in *"model=Example Router X1"*"current=1.2.3"*) ok "firmware-update 型号版本";; *) bad "firmware-update 型号版本";; esac
+if env OPENWRT_RELEASE_FILE="$TMP/openwrt_release" sh "$ROOT/tools/firmware-update/firmware-update.sh" upgrade >/dev/null 2>&1; then
+    bad "firmware-update 不自动升级"; else ok "firmware-update 不自动升级"; fi
+
+# device-watch 注册表/新设备提醒/离线历史
+mkdir -p "$TMP/dw2cfg" "$TMP/dw2state"
+printf '#!/bin/sh\necho "$2" >> "%s/notify.log"\n' "$TMP" > "$TMP/toolbin2/fake-notify"
+chmod +x "$TMP/toolbin2/fake-notify"
+printf '9999999999 aa:bb:cc:dd:ee:01 192.168.1.10 phone-1 *\n' > "$TMP/dw2.leases"
+printf 'IP HW Flags MAC Mask Dev\n192.168.1.10 0x1 0x2 aa:bb:cc:dd:ee:01 * br-lan\n' > "$TMP/dw2.arp"
+dw2() { env RUINYAN_ROUTER_CONFIG="$TMP/dw2cfg" RUINYAN_ROUTER_STATE="$TMP/dw2state" \
+    DHCP_LEASES="$TMP/dw2.leases" PROC_NET_ARP="$TMP/dw2.arp" \
+    RUINYAN_NOTIFY_CMD="$TMP/toolbin2/fake-notify" \
+    sh "$ROOT/tools/device-watch/device-watch.sh" "$@"; }
+rm -f "$TMP/notify.log"
+dw2 enable >/dev/null
+dw2 check >/dev/null
+[ ! -f "$TMP/notify.log" ] && ok "device-watch 首次建表不通知" || bad "device-watch 首次建表不通知"
+[ "$(stat -c %a "$TMP/dw2state/device-watch.registry")" = "600" ] \
+    && ok "device-watch 注册表 600" || bad "device-watch 注册表 600"
+printf '9999999999 aa:bb:cc:dd:ee:01 192.168.1.10 phone-1 *\n9999999999 aa:bb:cc:dd:ee:09 192.168.1.19 stranger *\n' > "$TMP/dw2.leases"
+printf 'IP HW Flags MAC Mask Dev\n192.168.1.10 0x1 0x2 aa:bb:cc:dd:ee:01 * br-lan\n192.168.1.19 0x1 0x2 aa:bb:cc:dd:ee:09 * br-lan\n' > "$TMP/dw2.arp"
+out="$(dw2 check)"
+case "$out" in *"新设备接入"*"stranger"*) ok "device-watch 新设备单独报";; *) bad "device-watch 新设备单独报";; esac
+grep -q '新设备接入' "$TMP/notify.log" \
+    && ok "device-watch 新设备通知发出" || bad "device-watch 新设备通知发出"
+out="$(dw2 known)"
+case "$out" in *stranger*) ok "device-watch known 注册表";; *) bad "device-watch known 注册表";; esac
+dw2 set new-device-notify off >/dev/null
+printf '9999999999 aa:bb:cc:dd:ee:10 192.168.1.20 another *\n' >> "$TMP/dw2.leases"
+printf '192.168.1.20 0x1 0x2 aa:bb:cc:dd:ee:10 * br-lan\n' >> "$TMP/dw2.arp"
+: > "$TMP/notify.log"
+dw2 check >/dev/null
+if grep -q '新设备接入' "$TMP/notify.log"; then
+    bad "device-watch 新设备提醒可关"; else ok "device-watch 新设备提醒可关"; fi
+
+# 首页 status 网络卡/类型/离线/USB + 绑IP + 诊断（走 CGI）
+printf 'aa:bb:cc:dd:ee:77\t192.168.1.77\told-tv\t1700000000\t1700003600\n' > "$TMP/registry"
+mkdir -p "$TMP/thermal/thermal_zone0"; echo 55000 > "$TMP/thermal/thermal_zone0/temp"
+printf '0.10 0.20 0.30 1/100 123\n' > "$TMP/loadavg"
+printf 'nameserver 223.5.5.5\n' > "$TMP/resolv.conf"
+export RUINYAN_ROUTER_CONFIG="$TMP/webconfig"
+printf 'block 3c:07:54:11:22:33 0\nlimit 192.168.1.50 512\n' > "$RUINYAN_ROUTER_CONFIG/device-control.rules"
+printf 'selftest-session\n' > "$TMP/webstate/web-session"
+token="$(cat "$TMP/webstate/web-session")"
+export OPENWRT_RELEASE_FILE="$TMP/openwrt_release" DEVICE_TREE_MODEL="$TMP/model" \
+    PROC_LOADAVG="$TMP/loadavg" THERMAL_DIR="$TMP/thermal" RESOLV_CONF="$TMP/resolv.conf" \
+    MOUNTS_FILE="$TMP/mounts" DF_BIN="$TMP/toolbin2/fake-df" DEVICE_REGISTRY="$TMP/registry" \
+    IP_BIN="$TMP/toolbin2/fake-ip" PING_BIN="$TMP/toolbin2/fake-ping" \
+    NSLOOKUP_BIN="$TMP/toolbin2/fake-ping" DNSMASQ_INIT="$TMP/toolbin2/fake-reload" \
+    UBUS_BIN=/nonexistent-ubus
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
+case "$out" in *'"model":"Example Router X1"'*'"firmware":"1.2.3"'*) ok "web 首页网络卡型号固件";; *) bad "web 首页网络卡型号固件";; esac
+case "$out" in *'"gateway":"192.168.1.1"'*'"223.5.5.5"'*) ok "web 首页网关 DNS";; *) bad "web 首页网关 DNS";; esac
+case "$out" in *'"temp_c":55.0'*) ok "web 首页温度";; *) bad "web 首页温度";; esac
+case "$out" in *'"ssid":"SameName"'*) ok "web 首页 WiFi 概览";; *) bad "web 首页 WiFi 概览";; esac
+case "$out" in *example-secret-key*) bad "web 首页不回显 WiFi 密码";; *) ok "web 首页不回显 WiFi 密码";; esac
+case "$out" in *'"mount":"/mnt/usb1"'*) ok "web 首页 USB 存储";; *) bad "web 首页 USB 存储";; esac
+case "$out" in *'"type":"phone"'*) ok "web 设备类型识别";; *) bad "web 设备类型识别";; esac
+case "$out" in *'"blocked":true'*'"limit_kbps":512'*) ok "web 设备拉黑限速状态";; *) bad "web 设备拉黑限速状态";; esac
+case "$out" in *'"offline_devices":[{"mac":"aa:bb:cc:dd:ee:77"'*'"name":"old-tv"'*) ok "web 离线设备历史";; *) bad "web 离线设备历史";; esac
+_body='mac=3c%3A07%3A54%3A11%3A22%3A33&ip=192.168.1.50&confirm=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-static-bind' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'dnsmasq 已重启'*) ok "web 绑静态 IP";; *) bad "web 绑静态 IP";; esac
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
+case "$out" in *'"static_ip":"192.168.1.50","static_ours":true'*) ok "web 静态绑定状态";; *) bad "web 静态绑定状态";; esac
+_body='mac=64%3A09%3A80%3A77%3A88%3A99&ip=192.168.1.50&confirm=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-static-bind' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'400'*'已绑给'*) ok "web 绑 IP 冲突拒绝";; *) bad "web 绑 IP 冲突拒绝";; esac
+_body='mac=3c%3A07%3A54%3A11%3A22%3A33&confirm=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-static-unbind' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'已解绑'*) ok "web 解绑静态 IP";; *) bad "web 解绑静态 IP";; esac
+out="$(printf '%s' "$_body" | cgi POST 'action=device-static-unbind' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'400'*) ok "web 重复解绑拒绝";; *) bad "web 重复解绑拒绝";; esac
+out="$(printf '' | cgi POST 'action=diagnose' 0 "ruinyan_session=$token")"
+case "$out" in *'ok 网关'*'ok DNS'*'ok 互联网'*'ok WiFi'*) ok "web 一键诊断逐项";; *) bad "web 一键诊断逐项";; esac
+out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
+for _tid in wifi-schedule led-control wifi-settings network-settings parental-control \
+    mac-filter qos usb-share vpn-client firmware-update; do
+    case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
+done
+ok "web 工具页含本批十个新工具"
+grep -q '"tool-wifi-schedule"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"netInfo"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"offlineDevices"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && grep -q 'data-bind' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'do-diagnose' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 本批四语与首页按钮齐" || bad "web 本批四语与首页按钮齐"
+out="$(sh "$ROOT/ruinyan-router.sh" tools)"
+case "$out" in *wifi-schedule*led-control*wifi-settings*network-settings*parental-control*mac-filter*qos*usb-share*vpn-client*firmware-update*) ok "管理器 tools 列本批十项";; *) bad "管理器 tools 列本批十项";; esac
+unset UCI_BIN WIFI_RELOAD_CMD FAKE_UCI2_STATE FAKE_UCI2_LOG OPENWRT_RELEASE_FILE \
+    DEVICE_TREE_MODEL PROC_LOADAVG THERMAL_DIR RESOLV_CONF MOUNTS_FILE DF_BIN \
+    DEVICE_REGISTRY IP_BIN PING_BIN NSLOOKUP_BIN DNSMASQ_INIT UBUS_BIN
+
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

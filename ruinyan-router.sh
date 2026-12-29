@@ -38,6 +38,16 @@ usage() {
   reboot <参数...>      定时重启（默认关）
   logs <参数...>        日志查看（默认关，只读）
   fw-api <参数...>      固件API/兼容模式（默认关，auto跟固件选）
+  wifi-sched <参数...>  主 WiFi 定时开关（默认关）
+  led <参数...>         指示灯夜间关灯（默认关）
+  wifi-set <参数...>    WiFi 设置 SSID/密码/信道等（默认关，须确认）
+  net-set <参数...>     网络设置 DHCP/LAN/IPv6/DMZ/UPnP/AP（默认关，须确认）
+  parental <参数...>    家长控制时段断网/限速（默认关）
+  mac-filter <参数...>  MAC 黑白名单防蹭网（实验，默认关）
+  qos <参数...>         QoS 总带宽封顶（实验，默认关）
+  usb <参数...>         USB 存储/Samba/FTP 启停（默认关）
+  vpn <参数...>         VPN 客户端已有配置启停（默认关）
+  fw-update <参数...>   固件版本检查（默认关，不自动升级）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
                         默认保留 config/state/custom/备份，--purge 连配置全删
@@ -100,7 +110,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -178,6 +188,16 @@ case "${1:-help}" in
         echo "scheduled-reboot  已实装（默认关，定时重启）"
         echo "log-viewer        已实装（默认关，日志查看只读）"
         echo "firmware-api      已实装（默认关，固件API/兼容可切换）"
+        echo "wifi-schedule     已实装（默认关，主 WiFi 定时开关）"
+        echo "led-control       已实装（默认关，指示灯夜间关灯）"
+        echo "wifi-settings     已实装（默认关，WiFi 设置须确认）"
+        echo "network-settings  已实装（默认关，网络设置须确认）"
+        echo "parental-control  已实装（默认关，家长控制）"
+        echo "mac-filter        实验（默认关，MAC 黑白名单）"
+        echo "qos               实验（默认关，总带宽封顶）"
+        echo "usb-share         已实装（默认关，USB/Samba/FTP）"
+        echo "vpn-client        已实装（默认关，VPN 已有配置启停）"
+        echo "firmware-update   已实装（默认关，固件版本检查）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -212,7 +232,17 @@ case "${1:-help}" in
     forward) shift; forward port-forward "$@" ;;
     reboot) shift; forward scheduled-reboot "$@" ;;
     logs) shift; forward log-viewer "$@" ;;
-    fw-api) shift; forward firmware-api "$@" ;;
+    fw-api) shift; forward firmware-api "$@";;
+    wifi-sched) shift; forward wifi-schedule "$@";;
+    led) shift; forward led-control "$@";;
+    wifi-set) shift; forward wifi-settings "$@";;
+    net-set) shift; forward network-settings "$@";;
+    parental) shift; forward parental-control "$@";;
+    mac-filter) shift; forward mac-filter "$@";;
+    qos) shift; forward qos "$@";;
+    usb) shift; forward usb-share "$@";;
+    vpn) shift; forward vpn-client "$@";;
+    fw-update) shift; forward firmware-update "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;

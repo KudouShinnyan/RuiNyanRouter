@@ -45,8 +45,14 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
 ## 有什么
 
-- 首页状态：Tailscale 连接/版本/节点（调卡片 `status --json`）、
-  RAM/闪存、在线设备（DHCP 租约 + ARP 并入静态 IP 设备）。
+- 首页状态：网络信息卡（型号/固件/WAN IP/网关/DNS/连接方式/
+  CPU 负载/温度/WiFi 概览/USB 存储，只读，密码不回显）、
+  Tailscale 连接/版本/节点（调卡片 `status --json`）、
+  RAM/闪存、在线设备（DHCP 租约 + ARP 并入静态 IP 设备）、
+  一键诊断（只读逐项报网关/DNS/互联网/WiFi/余量）。
+  设备表带类型标签（手机/电脑/电视/游戏机/NAS/打印机/路由器/
+  IoT/未知）、静态 IP 绑/解绑、拉黑/限速快捷操作与已拉黑/
+  已限速状态；下方折叠离线设备历史（device-watch 注册表）。
   设备列表参考米家呈现自研：名字按用户别名（页面改名，落
   `config/device-names.conf` 600）> UCI 静态租约名 > /etc/ethers >
   DHCP 主机名 > hosts 对应名 > 厂商/随机 MAC/未知兜底；带在线
@@ -55,7 +61,7 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   没报主机名的设备（多是手机随机 MAC，本地无其他名字来源：
   小米 devicelist 只有时间戳、无 mDNS）按「未知设备（随机
   MAC）」/OUI 厂商/「未知设备」兜底显示，不留空。
-- 工具页：全部 23 个工具都露面，没启用也显示。开关类工具
+- 工具页：全部工具都露面，没启用也显示。开关类工具
   （断网监测、设备检测、备份、管控、DDNS、DNS 过滤、测速、
   快传、访客、MQTT、PXE 等）未启用只显示「启用」按钮，已启用
   显示状态详情、定时是否已挂和各自操作（检查/列表/应用/设置等，

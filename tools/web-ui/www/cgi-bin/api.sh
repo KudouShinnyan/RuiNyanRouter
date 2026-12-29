@@ -26,6 +26,18 @@ IWINFO_BIN="${IWINFO_BIN:-iwinfo}"
 ARP_FILE="${ARP_FILE:-/proc/net/arp}"
 PROC_MEMINFO="${PROC_MEMINFO:-/proc/meminfo}"
 DATA_DIR="${RUINYAN_DATA_DIR:-/data}"
+OPENWRT_RELEASE="${OPENWRT_RELEASE_FILE:-/etc/openwrt_release}"
+DEVICE_TREE_MODEL="${DEVICE_TREE_MODEL:-/proc/device-tree/model}"
+PROC_LOADAVG="${PROC_LOADAVG:-/proc/loadavg}"
+THERMAL_DIR="${THERMAL_DIR:-/sys/class/thermal}"
+RESOLV_CONF="${RESOLV_CONF:-/etc/resolv.conf}"
+MOUNTS_FILE="${MOUNTS_FILE:-/proc/mounts}"
+UBUS_BIN="${UBUS_BIN:-ubus}"
+IP_BIN="${IP_BIN:-ip}"
+PING_BIN="${PING_BIN:-ping}"
+NSLOOKUP_BIN="${NSLOOKUP_BIN:-nslookup}"
+DNSMASQ_INIT="${DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
+DEVICE_REGISTRY="${DEVICE_REGISTRY:-${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}/device-watch.registry}"
 
 # 配置页逻辑与 web-ui.sh 共用 config-lib.sh；找不到时状态/登录照常，
 # 配置类动作明确报错，不半瘫。
@@ -143,7 +155,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -166,8 +178,9 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot) echo '* * * * *' ;;
-        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay) echo '*/5 * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control) echo '* * * * *' ;;
+        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos) echo '*/5 * * * *' ;;
+        firmware-update) echo '41 4 * * 1' ;;
         ddns) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
         guest-portal) echo '7 * * * *' ;;
@@ -325,6 +338,19 @@ $_uci"
         [ -n "$_eth" ] && _names="$_names
 $_eth"
     fi
+    _static=""
+    if command -v "$UCI_BIN" >/dev/null 2>&1; then
+        _static="$("$UCI_BIN" -q show dhcp 2>/dev/null | awk '
+            function unq(v){ gsub(/^'\''|'\''$/,"",v); return v }
+            /\.mac=/ { sec=$0; sub(/\.mac=.*/,"",sec); sub(/^dhcp\./,"",sec);
+                mac[sec]=tolower(unq(substr($0,index($0,"=")+1))) }
+            /\.ip=/ { sec=$0; sub(/\.ip=.*/,"",sec); sub(/^dhcp\./,"",sec);
+                ip[sec]=unq(substr($0,index($0,"=")+1)) }
+            END { for (k in mac) if (ip[k]!="")
+                printf "%s\t%s\t%s\n", mac[k], ip[k], (k ~ /^ruinyan_/ ? "1" : "0") }')"
+    fi
+    _control=""
+    [ -f "$CONFIG_DIR/device-control.rules" ] && _control="$(cat "$CONFIG_DIR/device-control.rules")"
     _hosts=""
     for _hf in "$HOSTS_SYS_FILE" "$CONFIG_DIR/hosts"; do
         [ -f "$_hf" ] || continue
@@ -348,13 +374,24 @@ $_w"
         done
     fi
     awk -v leases="$DHCP_LEASES" -v arp="$ARP_FILE" \
-        -v names="$_names" -v hosts="$_hosts" -v wifi="$_wifi" -v hidden="$_hidden" '
+        -v names="$_names" -v hosts="$_hosts" -v wifi="$_wifi" -v hidden="$_hidden" \
+        -v static="$_static" -v control="$_control" '
         function vendor(mac,   oui) {
             oui=toupper(substr(mac,1,8))
             if (oui in V) return V[oui]
             return "" }
         function esc(t) { gsub(/\\/,"\\\\",t); gsub(/"/,"\\\"",t); return t }
-        function emit(mac, ip, host, source, expires,   kind, disp, vend, conn, sig, on) {
+        function devtype(t) { t=tolower(t)
+            if (t ~ /(iphone|ipad|android|phone|redmi|honor|galaxy|pixel|oneplus|oppo|vivo|realme|huawei|小米手机|手机|平板|tablet)/) return "phone"
+            if (t ~ /(macbook|laptop|desktop|notebook|thinkpad|imac|pc-|-pc|电脑|笔记本|主机)/) return "computer"
+            if (t ~ /(tv|television|bravia|appletv|chromecast|电视|盒子|投影)/) return "tv"
+            if (t ~ /(playstation|ps[45]|xbox|nintendo|switch|steamdeck|游戏机)/) return "game"
+            if (t ~ /(nas|synology|qnap|群晖|威联通|存储)/) return "nas"
+            if (t ~ /(printer|print|打印机|epson|canon|brother)/) return "printer"
+            if (t ~ /(router|gateway|路由器|openwrt|网关)/) return "router"
+            if (t ~ /(esp|iot|sensor|bulb|plug|switchbot|aqara|yeelight|智能|插座|灯|摄像头|camera|空调|冰箱|洗衣)/) return "iot"
+            return "unknown" }
+        function emit(mac, ip, host, source, expires,   kind, disp, vend, conn, sig, on, dtype) {
             mac=tolower(mac); vend=vendor(mac)
             if (mac in alias) { kind=alias_kind[mac]; disp=alias[mac] }
             else if (host!="" && host!="*") { kind="hostname"; disp=host }
@@ -363,18 +400,23 @@ $_w"
             else if (vend!="") { kind="vendor"; disp=vend " 设备" }
             else { kind="unknown"; disp="未知设备" }
             conn="unknown"; sig="null"; on="false"
+            dtype=devtype(disp " " host " " vend)
             if (mac in wband) { conn=wband[mac]; on="true";
                 if (wsig[mac] ~ /^-?[0-9]+$/) sig=wsig[mac] }
             else if (mac in arp_iface) { on="true";
                 if (arp_iface[mac] ~ /^eth/) conn="wired";
                 else if (arp_iface[mac] ~ /^wl/) conn="wifi" }
-            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\",\"online\":%s,\"hidden\":%s,\"connection\":\"%s\",\"signal_dbm\":%s,\"rx_rate\":%s,\"tx_rate\":%s,\"conn_s\":%s,\"lease_expires\":%s}",
-                (count++?",":""), mac, ip, esc(disp), kind, vend, source, on,
+            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"type\":\"%s\",\"source\":\"%s\",\"online\":%s,\"hidden\":%s,\"connection\":\"%s\",\"signal_dbm\":%s,\"rx_rate\":%s,\"tx_rate\":%s,\"conn_s\":%s,\"lease_expires\":%s,\"static_ip\":%s,\"static_ours\":%s,\"blocked\":%s,\"limit_kbps\":%s}",
+                (count++?",":""), mac, ip, esc(disp), kind, vend, dtype, source, on,
                 (mac in hidden_set ? "true" : "false"), conn, sig,
                 (wrx[mac] ~ /^[0-9.]+$/ ? wrx[mac] : "null"),
                 (wtx[mac] ~ /^[0-9.]+$/ ? wtx[mac] : "null"),
                 (wconn[mac] ~ /^[0-9]+$/ ? wconn[mac] : "null"),
-                (expires ~ /^[0-9]+$/ ? expires : "null") }
+                (expires ~ /^[0-9]+$/ ? expires : "null"),
+                (mac in static_ip ? "\"" static_ip[mac] "\"" : "null"),
+                (static_ours[mac]=="1" ? "true" : "false"),
+                ((mac in blocked_set || ip in blocked_set) ? "true" : "false"),
+                (ip in limit_kbps ? limit_kbps[ip] : "null") }
         BEGIN {
             split("00:03:93 Apple|00:0A:27 Apple|3C:07:54 Apple|AC:DE:48 Apple|F0:18:98 Apple|" \
               "00:12:47 Samsung|5C:3C:27 Samsung|8C:77:12 Samsung|00:E0:FC Huawei|48:DB:50 Huawei|F4:DC:F9 Honor|" \
@@ -385,6 +427,13 @@ $_w"
               "00:15:5D Microsoft|7C:1E:52 Microsoft|00:14:22 Dell|F8:BC:12 Dell|54:EE:75 Lenovo|" \
               "1C:87:2C ASUSTek|00:0C:76 Foxconn|00:15:AF AzureWave|00:04:4B NVIDIA|00:1D:0F TP-Link", pairs, "|")
             for (i in pairs) { split(pairs[i], kv, " "); V[kv[1]]=substr(pairs[i],10) }
+            nn=split(static, lines, "\n")
+            for (i=1;i<=nn;i++) { if (split(lines[i], f, "\t")>=3) {
+                static_ip[f[1]]=f[2]; static_ours[f[1]]=f[3] } }
+            nn=split(control, lines, "\n")
+            for (i=1;i<=nn;i++) { split(lines[i], f, " ")
+                if (f[1]=="block") blocked_set[tolower(f[2])]=1
+                else if (f[1]=="limit" && f[3] ~ /^[0-9]+$/) limit_kbps[f[2]]=f[3] }
             nn=split(hidden, lines, "\n")
             for (i=1;i<=nn;i++) if (lines[i]!="") hidden_set[lines[i]]=1
             nn=split(names, lines, "\n")
@@ -412,6 +461,107 @@ $_w"
                 if (!(m in seen)) { seen[m]=1; emit(m, arp_ip[m], "*", "arp", "") } }
         }' 2>/dev/null
 }
+
+
+# --- 首页网络信息卡（只读）：型号/固件/WAN/网关/DNS/负载/温度/WiFi 概览 ---
+# 通用来源：/etc/openwrt_release、device-tree、ubus network.interface.wan，
+# 兜底 UCI/ip route/resolv.conf。查不到明说 unknown/空，不编造。WiFi 密码不回显。
+router_model() {
+    _m="$(tr -d '\0' < "$DEVICE_TREE_MODEL" 2>/dev/null)"
+    [ -n "$_m" ] || _m="$(sed -n "s/^DISTRIB_TARGET=['\"]\?\([^'\"]*\).*/\1/p" "$OPENWRT_RELEASE" 2>/dev/null | head -n 1)"
+    printf '%s' "${_m:-unknown}"
+}
+firmware_version() {
+    _v="$(sed -n "s/^DISTRIB_RELEASE=['\"]\?\([^'\"]*\).*/\1/p" "$OPENWRT_RELEASE" 2>/dev/null | head -n 1)"
+    [ -n "$_v" ] || _v="$(sed -n "s/^DISTRIB_DESCRIPTION=['\"]\?\([^'\"]*\).*/\1/p" "$OPENWRT_RELEASE" 2>/dev/null | head -n 1)"
+    printf '%s' "${_v:-unknown}"
+}
+cpu_temp_c() {
+    for _z in "$THERMAL_DIR"/thermal_zone*/temp; do
+        [ -r "$_z" ] || continue
+        _t="$(cat "$_z" 2>/dev/null)"
+        case "$_t" in ''|*[!0-9-]*) continue ;; esac
+        if [ "$_t" -gt 1000 ]; then awk -v t="$_t" 'BEGIN{printf "%.1f", t/1000}'
+        else printf '%s' "$_t"; fi
+        return
+    done
+    printf 'null'
+}
+wifi_overview_json() {
+    command -v "$UCI_BIN" >/dev/null 2>&1 || { printf ''; return; }
+    "$UCI_BIN" show wireless 2>/dev/null | awk '
+        function unq(v){ gsub(/^'\''|'\''$/,"",v); return v }
+        function esc(t){ gsub(/\\/,"\\\\",t); gsub(/"/,"\\\"",t); return t }
+        /^wireless\.[^.=]+=wifi-device/ { sec=$0; sub(/^wireless\./,"",sec); sub(/=.*/,"",sec); dev[sec]=1 }
+        /^wireless\.[^.=]+=wifi-iface/ { sec=$0; sub(/^wireless\./,"",sec); sub(/=.*/,"",sec); iface[++ni]=sec }
+        { line=$0; sub(/^wireless\./,"",line); eq=index(line,"="); kv=substr(line,1,eq-1)
+          dot=index(kv,"."); if (dot==0) next; sec=substr(kv,1,dot-1); key=substr(kv,dot+1)
+          if (key=="key" || key=="password") next
+          val[sec SUBSEP key]=unq(substr(line,eq+1)) }
+        END { for (i=1;i<=ni;i++) { s=iface[i]; d=val[s SUBSEP "device"]
+            printf "%s{\"section\":\"%s\",\"ssid\":\"%s\",\"network\":\"%s\",\"encryption\":\"%s\",\"channel\":\"%s\",\"band\":\"%s\",\"htmode\":\"%s\",\"hidden\":%s,\"disabled\":%s}",
+              (c++?",":""), esc(s), esc(val[s SUBSEP "ssid"]), esc(val[s SUBSEP "network"]),
+              esc(val[s SUBSEP "encryption"]), esc(val[d SUBSEP "channel"]),
+              esc(val[d SUBSEP "band"]), esc(val[d SUBSEP "htmode"]),
+              (val[s SUBSEP "hidden"]=="1"?"true":"false"),
+              (val[s SUBSEP "disabled"]=="1"?"true":"false") } }'
+}
+usb_storage_json() {
+    [ -f "$MOUNTS_FILE" ] || { printf ''; return; }
+    awk '$2 ~ /^\/(mnt|media|usb)(\/|$)/ || $1 ~ /^\/dev\/sd/ {print $1, $2}' \
+        "$MOUNTS_FILE" 2>/dev/null | sort -u | while read -r _dev _mp; do
+        "${DF_BIN:-df}" -k "$_mp" 2>/dev/null | awk -v dev="$_dev" -v mp="$_mp" 'NR==2{
+            printf "{\"device\":\"%s\",\"mount\":\"%s\",\"total_kb\":%s,\"used_kb\":%s,\"avail_kb\":%s}\n",
+            dev, mp, $2, $3, $4}'
+    done | awk '{printf "%s%s", (NR>1?",":""), $0}'
+}
+network_json() {
+    _wan_ip=""; _gw=""; _proto=""; _dns=""
+    if command -v "$UBUS_BIN" >/dev/null 2>&1; then
+        _ub="$("$UBUS_BIN" call network.interface.wan status 2>/dev/null)"
+        if [ -n "$_ub" ]; then
+            _proto="$(printf '%s' "$_ub" | sed -n 's/.*"proto": *"\([^"]*\)".*/\1/p' | head -n 1)"
+            _wan_ip="$(printf '%s' "$_ub" | sed -n 's/.*"address": *"\([0-9.]*\)".*/\1/p' | head -n 1)"
+            _gw="$(printf '%s' "$_ub" | sed -n 's/.*"nexthop": *"\([0-9.]*\)".*/\1/p' | head -n 1)"
+            _dns="$(printf '%s' "$_ub" | awk '/"dns-server"/{f=1} f&&/"[0-9]+\.[0-9.]+"/{gsub(/[" ,]/,""); print} /\]/{if(f)exit}')"
+        fi
+    fi
+    if command -v "$UCI_BIN" >/dev/null 2>&1; then
+        [ -n "$_proto" ] || _proto="$("$UCI_BIN" -q get network.wan.proto 2>/dev/null)"
+        [ -n "$_wan_ip" ] || _wan_ip="$("$UCI_BIN" -q get network.wan.ipaddr 2>/dev/null)"
+        [ -n "$_gw" ] || _gw="$("$UCI_BIN" -q get network.wan.gateway 2>/dev/null)"
+        [ -n "$_dns" ] || _dns="$("$UCI_BIN" -q get network.wan.dns 2>/dev/null | tr ' ' '\n')"
+    fi
+    [ -n "$_gw" ] || _gw="$("$IP_BIN" route 2>/dev/null | awk '/^default/{print $3; exit}')"
+    _dns="$(printf '%s\n' "$_dns" | awk '/^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/')"
+    if [ -z "$_dns" ]; then
+        for _rf in "${RESOLV_AUTO:-/tmp/resolv.conf.auto}" "$RESOLV_CONF"; do
+            [ -f "$_rf" ] && _dns="$_dns
+$(awk '$1=="nameserver" && $2 ~ /^[0-9]+\./{print $2}' "$_rf" 2>/dev/null)"
+        done
+        _dns="$(printf '%s\n' "$_dns" | sort -u | sed '/^$/d')"
+    fi
+    _dns_json="$(printf '%s\n' "$_dns" | awk '/^[0-9a-fA-F.:]+$/{printf "%s\"%s\"", (c++?",":""), $0}')"
+    _load="$(awk '{printf "%s %s %s", $1, $2, $3}' "$PROC_LOADAVG" 2>/dev/null)"
+    printf '{"model":"%s","firmware":"%s","wan_ip":"%s","gateway":"%s","wan_proto":"%s","dns":[%s],"load":"%s","temp_c":%s,"wifi":[%s],"usb":[%s]}' \
+        "$(json_escape "$(router_model)")" "$(json_escape "$(firmware_version)")" \
+        "$_wan_ip" "$_gw" "$(json_escape "$_proto")" "$_dns_json" "$_load" \
+        "$(cpu_temp_c)" "$(wifi_overview_json)" "$(usb_storage_json)"
+}
+# 离线设备历史：device-watch 注册表里不在当前 ARP 在线集的
+offline_devices_json() {
+    [ -f "$DEVICE_REGISTRY" ] || { printf ''; return; }
+    _online=""
+    [ -f "$ARP_FILE" ] && _online="$(awk 'NR>1 && $3=="0x2" {print tolower($4)}' "$ARP_FILE" 2>/dev/null)"
+    awk -F'\t' -v online="$_online" '
+        function esc(t){ gsub(/\\/,"\\\\",t); gsub(/"/,"\\\"",t); return t }
+        BEGIN { n=split(online, a, "\n"); for (i=1;i<=n;i++) on[a[i]]=1 }
+        NF>=5 && !($1 in on) {
+            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"first_seen\":%s,\"last_seen\":%s}",
+            (c++?",":""), $1, $2, esc($3), $4, $5 }' "$DEVICE_REGISTRY" 2>/dev/null
+}
+valid_ipv4() { printf '%s' "$1" | awk -F. 'NF==4{for(i=1;i<=4;i++){if($i!~/^[0-9]+$/||$i<0||$i>255)exit 1}exit 0}{exit 1}'; }
+valid_mac() { case "$1" in [0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]) return 0;; *) return 1;; esac; }
 
 # --- 日志框终端：默认关，开启须确认（前端弹确认 + 接口要 confirm=1）---
 # 开启后登录会话可在日志框输入任意 shell 命令（root），等同 SSH 权限，
@@ -470,7 +620,7 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -482,9 +632,10 @@ case "$action" in
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
                 devices="$(devices_json)"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"devices":[%s]}\n' \
+                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s]}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
-                    "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" "$devices"
+                    "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" \
+                    "$(network_json)" "$devices" "$(offline_devices_json)"
                 ;;
             tools)
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
@@ -520,6 +671,14 @@ case "$action" in
                     scheduled-reboot:enable|scheduled-reboot:reboot-now|\
                     dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
                     config-backup:restore-confirm|file-share:stop|\
+                    wifi-schedule:enable|wifi-schedule:disable|wifi-schedule:apply|wifi-schedule:on|wifi-schedule:off|\
+                    led-control:enable|led-control:off|\
+                    wifi-settings:enable|wifi-settings:set-ssid|wifi-settings:set-key|wifi-settings:set-channel|wifi-settings:set-htmode|wifi-settings:set-txpower|wifi-settings:set-hidden|wifi-settings:set-roaming|wifi-settings:set-same-ssid|wifi-settings:apply|\
+                    network-settings:enable|network-settings:set-dhcp|network-settings:set-lan-ip|network-settings:set-ipv6|network-settings:dmz|network-settings:upnp|network-settings:set-mode|network-settings:apply|\
+                    parental-control:enable|parental-control:disable|mac-filter:enable|mac-filter:disable|\
+                    qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
+                    vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
+                    device-control:limit|device-control:unblock|\
                     router-ssh:install)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
@@ -623,6 +782,67 @@ case "$action" in
                     log-viewer:search) set -- search "$a1" "$a2" ;;
                     firmware-api:enable|firmware-api:disable|firmware-api:check) set -- "$top" ;;
                     firmware-api:set-mode) set -- set mode "$a1" ;;
+                    device-watch:new-notify-on) set -- set new-device-notify on ;;
+                    device-watch:new-notify-off) set -- set new-device-notify off ;;
+                    device-watch:known) set -- known ;;
+                    wifi-schedule:enable|wifi-schedule:disable|wifi-schedule:auto) set -- "$top" ;;
+                    wifi-schedule:set-on) set -- set on "$a1" ;;
+                    wifi-schedule:set-off) set -- set off "$a1" ;;
+                    wifi-schedule:set-days) set -- set days "$a1" ;;
+                    wifi-schedule:apply-dry) set -- apply --dry-run ;;
+                    wifi-schedule:apply) set -- apply ;;
+                    wifi-schedule:on) set -- on "${a1:-60}" ;;
+                    wifi-schedule:off) set -- off "${a1:-60}" ;;
+                    led-control:enable|led-control:disable|led-control:list|led-control:on|led-control:off) set -- "$top" ;;
+                    led-control:set-off) set -- set off "$a1" ;;
+                    led-control:set-on) set -- set on "$a1" ;;
+                    led-control:set-days) set -- set days "$a1" ;;
+                    led-control:apply-dry) set -- apply --dry-run ;;
+                    led-control:apply) set -- apply ;;
+                    wifi-settings:enable|wifi-settings:disable) set -- "$top" ;;
+                    wifi-settings:set-ssid) set -- set-ssid "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-key) set -- set-key "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-channel) set -- set-channel "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-htmode) set -- set-htmode "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-txpower) set -- set-txpower "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-hidden) set -- set-hidden "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-roaming) set -- set-roaming "$a1" "$a2" --confirm ;;
+                    wifi-settings:set-same-ssid) set -- set-same-ssid "$a1" --confirm ;;
+                    wifi-settings:apply) set -- apply --confirm ;;
+                    network-settings:enable|network-settings:disable|network-settings:remote) set -- "$top" ;;
+                    network-settings:set-dhcp) set -- set-dhcp "$a1" "$a2" "$a3" --confirm ;;
+                    network-settings:set-lan-ip) set -- set-lan-ip "$a1" --confirm ;;
+                    network-settings:set-ipv6) set -- set-ipv6 "$a1" --confirm ;;
+                    network-settings:dmz) set -- dmz "$a1" --confirm ;;
+                    network-settings:upnp) set -- upnp "$a1" --confirm ;;
+                    network-settings:set-mode) set -- set-mode "$a1" --confirm ;;
+                    network-settings:apply) set -- apply --confirm ;;
+                    parental-control:enable|parental-control:disable|parental-control:list) set -- "$top" ;;
+                    parental-control:add) set -- add "$a1" "$a2" "$a3" "${a4:-daily}" "${a5:-block}" ;;
+                    parental-control:remove) set -- remove "$a1" ;;
+                    parental-control:apply-dry) set -- apply --dry-run ;;
+                    parental-control:apply) set -- apply ;;
+                    mac-filter:enable|mac-filter:disable|mac-filter:list) set -- "$top" ;;
+                    mac-filter:set-mode) set -- set mode "$a1" ;;
+                    mac-filter:set-owner) set -- set owner "$a1" ;;
+                    mac-filter:add) set -- add "$a1" ;;
+                    mac-filter:remove) set -- remove "$a1" ;;
+                    mac-filter:apply-dry) set -- apply --dry-run ;;
+                    mac-filter:apply) set -- apply ;;
+                    qos:enable|qos:disable) set -- "$top" ;;
+                    qos:set-down) set -- set down "$a1" ;;
+                    qos:set-up) set -- set up "$a1" ;;
+                    qos:apply-dry) set -- apply --dry-run ;;
+                    qos:apply) set -- apply ;;
+                    usb-share:enable|usb-share:disable|usb-share:list) set -- "$top" ;;
+                    usb-share:samba) set -- samba "$a1" --confirm ;;
+                    usb-share:ftp) set -- ftp "$a1" --confirm ;;
+                    vpn-client:enable|vpn-client:disable) set -- "$top" ;;
+                    vpn-client:up) set -- up "$a1" --confirm ;;
+                    vpn-client:down) set -- down "$a1" --confirm ;;
+                    vpn-client:openvpn) set -- openvpn "$a1" --confirm ;;
+                    firmware-update:enable|firmware-update:disable|firmware-update:check) set -- "$top" ;;
+                    firmware-update:set-url) set -- set url "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;
@@ -707,6 +927,84 @@ $cron_note"
                 chmod 600 "$_tmp"; mv "$_tmp" "$DEVICE_HIDDEN_CONF"; chmod 600 "$DEVICE_HIDDEN_CONF"
                 header_json
                 printf '{"ok":true,"mac":"%s","hidden":%s}\n' "$_mac" "$([ "$_hid" = "1" ] && echo true || echo false)"
+                ;;
+
+            device-static-bind|device-static-unbind)
+                need_post
+                [ "$(param confirm)" = "1" ] || fail 400 "绑/解绑静态 IP 要确认"
+                _mac="$(param mac | tr 'A-Z' 'a-z')"
+                valid_mac "$_mac" || fail 400 "MAC 不对"
+                command -v "$UCI_BIN" >/dev/null 2>&1 || fail 400 "没找到 uci，静态 IP 绑定不可用（固件无 UCI）"
+                _sec="ruinyan_$(printf '%s' "$_mac" | tr -d ':')"
+                if [ "$action" = "device-static-bind" ]; then
+                    _ip="$(param ip)"
+                    valid_ipv4 "$_ip" || fail 400 "IP 格式不对"
+                    # 同 IP 已绑给别的 MAC 就拒绝（只查 UCI 静态段）
+                    _conflict="$("$UCI_BIN" -q show dhcp 2>/dev/null | awk -v ip="$_ip" -v mac="$_mac" '
+                        function unq(v){ gsub(/^'\''|'\''$/,"",v); return v }
+                        /\.mac=/ { sec=$0; sub(/\.mac=.*/,"",sec); m[sec]=tolower(unq(substr($0,index($0,"=")+1))) }
+                        /\.ip=/ { sec=$0; sub(/\.ip=.*/,"",sec); i[sec]=unq(substr($0,index($0,"=")+1)) }
+                        END { for (k in m) if (i[k]==ip && m[k]!=mac) { print m[k]; exit } }')"
+                    [ -z "$_conflict" ] || fail 400 "IP $_ip 已绑给 $_conflict，先解绑它再绑"
+                    "$UCI_BIN" set "dhcp.$_sec=host" || fail 500 "写 UCI 失败"
+                    "$UCI_BIN" set "dhcp.$_sec.mac=$_mac"
+                    "$UCI_BIN" set "dhcp.$_sec.ip=$_ip"
+                    _nm="$(param name)"
+                    case "$_nm" in ''|*[!A-Za-z0-9_-]*) ;; *) "$UCI_BIN" set "dhcp.$_sec.name=$_nm" ;; esac
+                    "$UCI_BIN" commit dhcp || fail 500 "UCI commit 失败"
+                    _msg="已绑 $_mac -> $_ip（UCI 段 dhcp.$_sec）。"
+                else
+                    _cur="$("$UCI_BIN" -q get "dhcp.$_sec.mac" 2>/dev/null | tr 'A-Z' 'a-z')"
+                    if [ "$_cur" != "$_mac" ]; then
+                        fail 400 "这个设备的静态绑定不是我们绑的（或没绑），不在网页里动它；去官方后台处理"
+                    fi
+                    "$UCI_BIN" delete "dhcp.$_sec" || fail 500 "删 UCI 段失败"
+                    "$UCI_BIN" commit dhcp || fail 500 "UCI commit 失败"
+                    _msg="已解绑 $_mac。"
+                fi
+                if [ -x "$DNSMASQ_INIT" ]; then
+                    "$DNSMASQ_INIT" restart >/dev/null 2>&1 \
+                        && _msg="$_msg dnsmasq 已重启，设备重连/续租后拿新地址。" \
+                        || _msg="$_msg dnsmasq 重启失败，重启路由器后生效。"
+                else
+                    _msg="$_msg 没找到 dnsmasq 服务脚本，重启路由器后生效。"
+                fi
+                header_json
+                printf '{"ok":true,"message":"%s"}\n' "$(json_escape "$_msg")"
+                ;;
+            diagnose)
+                # 一键诊断（只读）：网关/DNS/互联网/WiFi/余量，逐项 ok/失败
+                _gw="$("$IP_BIN" route 2>/dev/null | awk '/^default/{print $3; exit}')"
+                [ -n "$_gw" ] || _gw="$("$UCI_BIN" -q get network.wan.gateway 2>/dev/null)"
+                _dns1="$(awk '$1=="nameserver"{print $2; exit}' "$RESOLV_CONF" 2>/dev/null)"
+                _out=""
+                if [ -n "$_gw" ] && run_with_timeout 5 "$PING_BIN" -c 1 -W 2 "$_gw" >/dev/null 2>&1; then
+                    _out="${_out}ok 网关 $_gw 可达
+"
+                else _out="${_out}fail 网关 ${_gw:-未知} ping 不通（WAN 没接好或网关不回 ping）
+"; fi
+                if run_with_timeout 8 "$NSLOOKUP_BIN" example.com ${_dns1:+"$_dns1"} >/dev/null 2>&1; then
+                    _out="${_out}ok DNS 解析正常（${_dns1:-系统默认}）
+"
+                else _out="${_out}fail DNS 解析失败（${_dns1:-无 DNS 配置}）
+"; fi
+                if run_with_timeout 5 "$PING_BIN" -c 1 -W 2 223.5.5.5 >/dev/null 2>&1; then
+                    _out="${_out}ok 互联网可达（223.5.5.5）
+"
+                else _out="${_out}fail 互联网 ping 不通（断网或上游拦 ping，结合上面两项看）
+"; fi
+                _wifi_n="$(wifi_overview_json | grep -o '"ssid"' | grep -c . || true)"
+                if [ "${_wifi_n:-0}" -gt 0 ]; then
+                    _out="${_out}ok WiFi 段 $_wifi_n 个（详情看首页网络卡）
+"
+                else _out="${_out}fail 没读到 WiFi 段（UCI wireless 为空或无 UCI）
+"; fi
+                _flash="$(df -k "$DATA_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
+                _mem="$(awk '/^MemAvailable:/{print $2}' "$PROC_MEMINFO" 2>/dev/null)"
+                _out="${_out}info 闪存可用 ${_flash:-?} KB，内存可用 ${_mem:-?} KB，负载 $(awk '{print $1}' "$PROC_LOADAVG" 2>/dev/null)，温度 $(cpu_temp_c) C
+"
+                header_json
+                printf '{"ok":true,"output":"%s"}\n' "$(json_escape_text "$_out")"
                 ;;
             terminal-state)
                 header_json

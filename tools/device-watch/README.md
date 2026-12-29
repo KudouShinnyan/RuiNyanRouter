@@ -14,3 +14,9 @@ sh tools/device-watch/device-watch.sh enable
 提醒带主机名/IP（不只 MAC）。通知走网页配置页的统一提醒通道
 （`notify.conf` 里开了的 Webhook/Telegram/PushPlus），也兼容
 本工具配置里的 `webhook_url` 与 `RUINYAN_NOTIFY_CMD`。
+
+已知设备注册表（`state/device-watch.registry`，600）记每台设备
+首次/最近在线时间，首页离线设备历史靠它；`known` 命令可列。
+首次见到的新 MAC 单独通知「新设备接入」（防蹭网，与上下线
+区分），首次建表不报；`set new-device-notify off` 可关
+（工具本身仍默认关）。

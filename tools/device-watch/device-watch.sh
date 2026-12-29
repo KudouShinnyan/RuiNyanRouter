@@ -146,6 +146,9 @@ usage() {
   enable|disable    开关上下线通知（默认关）
   list              列已知设备（MAC IP 主机名 在线/离线）
   check             对比上次快照，报新上线/离线（已 enable 才通知）
+  known             列已知设备注册表（首次/最近在线，离线历史）
+  set new-device-notify on|off  新设备接入单独提醒开关（默认开，
+                    但工具本身默认关；首次建注册表不报）
   tick              cron 用：已 enable 才 check
 EOF
 }
@@ -179,12 +182,39 @@ snapshot() {
     fi
 }
 
+REGISTRY="$STATE_DIR/device-watch.registry"
+# 已知设备注册表：mac<TAB>ip<TAB>名<TAB>首次epoch<TAB>最近在线epoch（600）。
+# update_registry <cur快照>：更新在线设备，打印首次见到的在线 MAC（每行一个）；
+# 注册表文件原先不存在=首次建表，打印空（基线不报新设备）。
+update_registry() {
+    mkdir -p "$STATE_DIR"
+    _existed=0; [ -f "$REGISTRY" ] && _existed=1
+    _now="$(now_epoch)"
+    _tmp="$REGISTRY.tmp.$$"
+    awk -F'\t' -v now="$_now" -v existed="$_existed" -v reg="$REGISTRY" '
+        BEGIN { while ((getline line < reg) > 0) {
+            n=split(line, f, "\t"); if (n>=5) { ip[f[1]]=f[2]; nm[f[1]]=f[3];
+                first[f[1]]=f[4]; last[f[1]]=f[5]; order[++cnt]=f[1] } } }
+        $4==1 { if (!($1 in first)) { first[$1]=now; order[++cnt]=$1;
+                    if (existed) print "NEW\t" $1 > "/dev/stderr" }
+                ip[$1]=$2; if ($3!="-" && $3!="") nm[$1]=$3; last[$1]=now }
+        END { for (i=1;i<=cnt;i++) { m=order[i];
+            printf "%s\t%s\t%s\t%s\t%s\n", m, ip[m], (nm[m]==""?"-":nm[m]), first[m], last[m] } }
+    ' > "$_tmp" 2>"$_tmp.new" <<EOF
+$1
+EOF
+    chmod 600 "$_tmp"; mv "$_tmp" "$REGISTRY"; chmod 600 "$REGISTRY"
+    sed -n 's/^NEW\t//p' "$_tmp.new" 2>/dev/null; rm -f "$_tmp.new"
+}
+new_notify_on() { [ "$(cfg_get new_device_notify 1)" != "0" ]; }
+
 do_check() {
     mkdir -p "$STATE_DIR"
     snap_file="$STATE_DIR/device-watch.snapshot"
     cur="$(snapshot | sort)"
     online_macs="$(printf '%s\n' "$cur" | awk -F'\t' '$4==1 {print $1}' | sort -u)"
     state_set last_check "$(now_str)"
+    new_macs="$(update_registry "$cur")"
     if [ ! -f "$snap_file" ]; then
         printf '%s\n' "$cur" > "$snap_file"; chmod 600 "$snap_file"
         state_set last_result baseline
@@ -201,6 +231,16 @@ do_check() {
     done
     prev_snap="$(cat "$snap_file" 2>/dev/null)"
     printf '%s\n' "$cur" > "$snap_file"; chmod 600 "$snap_file"
+    if [ -n "$new_macs" ]; then
+        nmsg=""
+        for m in $new_macs; do
+            line="$(printf '%s\n' "$cur" | awk -F'\t' -v m="$m" '$1==m {print; exit}')"
+            nmsg="${nmsg} $(printf '%s' "$line" | cut -f3)($(printf '%s' "$line" | cut -f2) $m)"
+        done
+        log_msg "new-device$nmsg"
+        echo "新设备接入:$nmsg"
+        if is_enabled && new_notify_on; then notify "新设备接入（防蹭网）:$nmsg"; fi
+    fi
     if [ -z "$joined$left" ]; then
         state_set last_result no-change
         echo "无变化（在线 $(printf '%s' "$online_macs" | grep -c . || true) 台）。"
@@ -227,7 +267,8 @@ do_check() {
 }
 
 case "${1:-status}" in
-    status) base_status ;;
+    status) base_status; echo "new_device_notify=$(cfg_get new_device_notify 1)"
+        echo "known_devices=$([ -f "$STATE_DIR/device-watch.registry" ] && grep -c . "$STATE_DIR/device-watch.registry" || echo 0)" ;;
     enable|disable) base_cmd "$1" ;;
     list)
         printf '%-18s %-16s %-20s %s\n' MAC IP 主机名 状态
@@ -235,6 +276,26 @@ case "${1:-status}" in
             [ "$online" = "1" ] && st=在线 || st=离线
             printf '%-18s %-16s %-20s %s\n' "$mac" "$ip" "$host" "$st"
         done ;;
+    known)
+        if [ -f "$STATE_DIR/device-watch.registry" ]; then
+            printf '%-18s %-16s %-20s %s %s\n' MAC IP 主机名 首次 最近在线
+            sort -t "$(printf '\t')" -k5 -nr "$STATE_DIR/device-watch.registry" |
+            while IFS="$(printf '\t')" read -r mac ip host first last; do
+                printf '%-18s %-16s %-20s %s %s\n' "$mac" "$ip" "$host" \
+                    "$(date -d "@$first" '+%m-%d %H:%M' 2>/dev/null || echo "$first")" \
+                    "$(date -d "@$last" '+%m-%d %H:%M' 2>/dev/null || echo "$last")"
+            done
+        else echo "注册表还没建：先 check/tick 跑一轮（首次建表不通知）。"; fi ;;
+    set)
+        case "${2:-}" in
+            new-device-notify)
+                case "${3:-}" in
+                    on) cfg_set new_device_notify 1; echo "新设备接入提醒已开（工具 enable 后生效）。" ;;
+                    off) cfg_set new_device_notify 0; echo "新设备接入提醒已关（上下线提醒不受影响）。" ;;
+                    *) echo "用法: set new-device-notify on|off" >&2; exit 2 ;;
+                esac ;;
+            *) echo "set 只认 new-device-notify" >&2; exit 2 ;;
+        esac ;;
     check) do_check ;;
     tick) tick_gate && do_check ;;
     help|-h|--help) usage ;;

@@ -37,6 +37,18 @@
 | 定时重启 | 已实装<br>默认关 | `tools/scheduled-reboot/`，星期/时刻，开机不满10分钟跳过、同日只一次，真机待验 |
 | 日志查看 | 已实装<br>默认关 | `tools/log-viewer/`，只读白名单来源，行数上限+敏感串打码 |
 | 固件API/兼容模式 | 已实装<br>默认关 | `tools/firmware-api/`，六项功能逐项探固件API路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto（默认跟固件自动选）/api/compat 可切换，真机待验 |
+| 首页网络信息/诊断 | 已实装（只读） | web-ui status 扩展 network（型号/固件/WAN/网关/DNS/负载/温度/WiFi 概览/USB 存储），一键诊断只读逐项报；设备类型标签、离线历史、绑 IP/拉黑/限速快捷操作在设备表 |
+| 新设备提醒/离线历史 | 已实装<br>默认关 | `tools/device-watch/` 注册表（首次/最近在线，600），新 MAC 单独通知（可关），首次建表不报 |
+| WiFi 定时开关 | 已实装<br>默认关 | `tools/wifi-schedule/`，主 WiFi 时段/星期/跨午夜/手动覆盖，只在变化时重载，真机未真关验 |
+| 指示灯 | 已实装<br>默认关 | `tools/led-control/`，sysfs 列/开关/夜间关灯，无 LED 明说，真机未真关验 |
+| WiFi 设置 | 已实装<br>默认关 | `tools/wifi-settings/`，SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI+apply，真机未真改验 |
+| 网络设置 | 已实装<br>默认关 | `tools/network-settings/`，DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，真机未真改验 |
+| 家长控制 | 已实装<br>默认关 | `tools/parental-control/`，时段断网（自有链）/限速转交 device-control，真机待验 |
+| MAC 过滤 | 实验<br>默认关 | `tools/mac-filter/`，黑/白名单只拦无线转发，白名单须主人 MAC，真机待验 |
+| QoS 总限速 | 实验<br>默认关 | `tools/qos/`，tc HTB 总封顶非智能 QoS，与每设备限速二选一，真机待验 |
+| USB/Samba/FTP | 已实装<br>默认关 | `tools/usb-share/`，挂载容量只读，Samba/FTP 只启停已装服务不装包 |
+| VPN 客户端 | 已实装<br>默认关 | `tools/vpn-client/`，已有 WG/OpenVPN 接口启停，凭证不经网页 |
+| 固件版本检查 | 已实装<br>默认关 | `tools/firmware-update/`，自备 https 检查源，不接厂商云不自动升级 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；
