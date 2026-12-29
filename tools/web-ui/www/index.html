@@ -25,6 +25,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 .warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
 label{display:block;margin:8px 0 4px;font-size:14px}
 input[type=text],input[type=password],input[type=url]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+#pw{width:220px;max-width:100%}
 textarea{width:100%;min-height:180px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-family:ui-monospace,monospace}
 code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-break:break-all}
 </style>
@@ -38,9 +39,7 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
   <input id="pw" type="password" autocomplete="current-password">
   <button id="do-login" data-i18n="login">登录</button>
   <p id="login-err"></p>
-  <p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 进路由器跑</span>
-  <code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code>
-  <span data-i18n="forgotPw2">一键重置回默认密码 ruinyan，登录后到配置页改掉。</span></p>
+  <p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 跑</span> <code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code> <span data-i18n="forgotPw2">重置。</span></p>
 </div>
 <div id="app" hidden>
 <nav>
@@ -55,7 +54,7 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 <section id="page-config" hidden>
 <div class="card"><h2 data-i18n="config">配置</h2>
 <div class="kv"><span data-i18n="port">端口</span><b id="cfg-port">—</b></div>
-<p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码 ruinyan，建议下面改掉。</p>
+<p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码，建议下面改掉。</p>
 </div>
 
 <div class="card"><h3 data-i18n="changePassword">改密码</h3>
@@ -67,9 +66,7 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 <input id="pw-new2" type="password" autocomplete="new-password">
 <p><button class="act" id="do-change-pw" data-i18n="changePassword">改密码</button></p>
 <p id="pw-msg"></p>
-<p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 进路由器跑</span>
-<code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code>
-<span data-i18n="forgotPw2">一键重置回默认密码 ruinyan，登录后到配置页改掉。</span></p>
+<p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 跑</span> <code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code> <span data-i18n="forgotPw2">重置。</span></p>
 </div>
 
 <div class="card"><h3>hosts</h3>
@@ -115,8 +112,8 @@ form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节�
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
 installed:"已安装",notInstalled:"未安装",running:"运行中",webUi:"网页界面",
 port:"端口",days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点",
-forgotPw:"忘了密码？SSH 进路由器跑",forgotPw2:"一键重置回默认密码 ruinyan，登录后到配置页改掉。",
-defaultPwWarn:"还在用默认密码 ruinyan，建议下面改掉。",
+forgotPw:"忘了密码？SSH 跑",forgotPw2:"重置。",
+defaultPwWarn:"还在用默认密码，建议下面改掉。",
 changePassword:"改密码",oldPassword:"旧密码",newPassword:"新密码（至少 6 位）",
 confirmPassword:"再输一次新密码",pwMismatch:"两次新密码不一致",
 hostsNote:"一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。",

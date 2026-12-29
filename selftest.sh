@@ -413,6 +413,12 @@ out="$(printf 'password=ruinyan' | cgi POST 'action=login' 16)"
 case "$out" in *'"ok":true'*) ok "web 重置后默认密码能登录" ;; *) bad "web 重置后默认密码能登录" ;; esac
 grep -q 'reset-password' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 页面写明 SSH 重置密码" || bad "web 页面写明 SSH 重置密码"
+# 登录页不写默认密码值（仓 README 可写，页面只给 SSH 重置路）
+if grep -rq '默认密码 ruinyan\|default password ruinyan\|default ruinyan\|初期パスワード ruinyan\|初期値 ruinyan' "$ROOT/tools/web-ui/www"; then
+    bad "web 登录页不显示默认密码值"
+else
+    ok "web 登录页不显示默认密码值"
+fi
 
 
 # --- 纯 shell 工具批：默认关/监测/唤醒/备份/提醒/审计/二维码/信道/流量 ---
