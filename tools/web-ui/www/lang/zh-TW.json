@@ -409,5 +409,8 @@
  "tool-vpn-client": "VPN 用戶端",
  "desc-vpn-client": "已有 WireGuard/OpenVPN 配置啟停，憑證走 SSH 自備。",
  "tool-firmware-update": "韌體版本檢查",
- "desc-firmware-update": "報版本、可自備檢查源；不接廠商雲、不自動升級。"
+ "desc-firmware-update": "報版本、可自備檢查源；不接廠商雲、不自動升級。",
+ "openTerminal": "打開終端",
+ "terminalEntryHint": "日誌框終端（預設關，開啟須確認，命令有審計）",
+ "saveNothing": "先填要改的欄位再儲存（空欄位不會動）。"
 }

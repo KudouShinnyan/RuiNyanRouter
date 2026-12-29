@@ -416,5 +416,8 @@
  "tool-vpn-client": "VPN client",
  "desc-vpn-client": "Start/stop existing WireGuard/OpenVPN; credentials via SSH.",
  "tool-firmware-update": "Firmware check",
- "desc-firmware-update": "Version check with your own source; no vendor cloud, no auto upgrade."
+ "desc-firmware-update": "Version check with your own source; no vendor cloud, no auto upgrade.",
+ "openTerminal": "Open terminal",
+ "terminalEntryHint": "Log terminal (off by default, confirm to enable, commands audited)",
+ "saveNothing": "Fill in a field first (empty fields are left untouched)."
 }

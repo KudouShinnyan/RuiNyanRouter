@@ -1846,5 +1846,27 @@ unset UCI_BIN WIFI_RELOAD_CMD FAKE_UCI2_STATE FAKE_UCI2_LOG OPENWRT_RELEASE_FILE
     DEVICE_REGISTRY IP_BIN PING_BIN NSLOOKUP_BIN DNSMASQ_INIT UBUS_BIN
 
 
+
+# 终端独立入口 + 每卡只留一个保存设置
+grep -q 'id="terminal-entry"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="terminal-entry-home"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'openTerminalEntry' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-tool-card="terminal-entry"' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 终端独立入口工具页+首页" || bad "web 终端独立入口工具页+首页"
+grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'confirm(dict.terminalConfirm)' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 终端入口未开启走确认+四语" || bad "web 终端入口未开启走确认+四语"
+[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "1" ] \
+    && grep -q 'data-save-all' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 每卡最多一个保存设置按钮" || bad "web 每卡最多一个保存设置按钮"
+grep -q 'filter(j=>j.args.some' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"saveNothing"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && ok "web 保存全部跳过空字段" || bad "web 保存全部跳过空字段"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

@@ -101,10 +101,15 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <section id="page-home"><div class="grid" id="status-cards"></div>
 <div class="card"><h3 data-i18n="diagnose">一键诊断</h3>
 <button class="act" id="do-diagnose" data-i18n="diagnose">一键诊断</button>
+<button class="act ghost" id="terminal-entry-home" data-i18n="openTerminal">打开终端</button>
 <pre id="diagnose-out" hidden></pre></div>
 <div class="card"><h3 data-i18n="devices">在线设备</h3><div id="devices"></div>
 <div id="offline-devices"></div></div></section>
-<section id="page-tools" hidden><div class="grid" id="tool-cards"></div>
+<section id="page-tools" hidden>
+<div class="card" data-tool-card="terminal-entry" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+<span class="muted" data-i18n="terminalEntryHint">日志框终端（默认关，开启须确认，命令有审计）</span>
+<button class="act" id="terminal-entry" data-i18n="openTerminal">打开终端</button></div>
+<div class="grid" id="tool-cards"></div>
 <div class="card" id="tool-out-card" hidden><div class="tool-out-head"><h3 id="tool-out-title"></h3><span class="tool-out-btns"><button class="act ghost" id="tool-out-term" type="button">终端：关</button><button class="act ghost" id="tool-out-close" type="button" aria-label="关闭">×</button></span></div><pre id="tool-out"></pre><div class="term-row" id="term-row" hidden><span class="prompt">$</span><input id="term-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入命令，回车执行（30 秒超时）"><button class="act" id="term-run" type="button">执行</button></div></div></section>
 <section id="page-config" hidden>
 <div class="card"><h2 data-i18n="config">配置</h2>
@@ -298,7 +303,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
 "tool-firmware-api":"固件API/兼容","desc-firmware-api":"固件API与兼容模式两种路子探测，auto跟固件自动选，可强制切换。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
-"tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。"};
+"tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。","openTerminal":"打开终端","terminalEntryHint":"日志框终端（默认关，开启须确认，命令有审计）","saveNothing":"先填要改的字段再保存（空字段不会动）。","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
@@ -353,12 +358,12 @@ function usageCard(title,avail,total){
 let toolOutState={tool:null,text:"",visible:false,pos:null};
 function toolOutTitle(id){
   if(id==="tailscale")return"Tailscale";
+  if(id==="terminal-entry")return dict.terminal;
   return dict["tool-"+id]||id||"";
 }
 function findToolAnchor(){
-  const grid=document.getElementById("tool-cards");
-  if(!grid||!toolOutState.tool)return null;
-  return [...grid.querySelectorAll("[data-tool-card]")]
+  if(!toolOutState.tool)return null;
+  return [...document.querySelectorAll("[data-tool-card]")]
     .find(el=>el.dataset.toolCard===toolOutState.tool)||null;
 }
 function positionToolOut(anchor){
@@ -468,13 +473,38 @@ async function loadTermState(){
   termEnabled=!!(r&&r.enabled);
   renderTerm();
 }
+async function setTerminal(on){
+  const r=await post("terminal-set",{enabled:on?"1":"0",confirm:"1"});
+  if(r&&r.ok){termEnabled=!!r.enabled;renderTerm();return true;}
+  appendToolOut((r&&r.error)||dict.cmdFailed);return false;
+}
 document.getElementById("tool-out-term").onclick=async()=>{
   if(!termEnabled&&!confirm(dict.terminalConfirm))return;
-  const r=await post("terminal-set",{enabled:termEnabled?"0":"1",confirm:"1"});
-  if(r&&r.ok){termEnabled=!!r.enabled;renderTerm();
-    if(termEnabled)document.getElementById("term-input").focus();}
-  else appendToolOut((r&&r.error)||dict.cmdFailed);
+  if(await setTerminal(!termEnabled)&&termEnabled)
+    document.getElementById("term-input").focus();
 };
+// 独立终端入口：不用先执行工具，点开同一个可拖动日志框；
+// 未开启先走确认开启流程（默认关/审计不变），首页入口先切工具页。
+async function openTerminalEntry(){
+  const toolsPage=document.getElementById("page-tools");
+  if(toolsPage.hidden){
+    document.querySelector('nav button[data-page="tools"]').click();
+    await refresh();
+  }
+  await loadTermState();
+  const anchor=document.querySelector('[data-tool-card="terminal-entry"]');
+  if(!termEnabled){
+    showToolOut("terminal-entry",dict.terminalOffHint,anchor);
+    if(!confirm(dict.terminalConfirm))return;
+    if(!await setTerminal(true))return;
+  }else if(!toolOutState.visible||toolOutState.tool!=="terminal-entry"){
+    showToolOut("terminal-entry",toolOutState.text||dict.terminalPlaceholder,anchor);
+  }else placeToolOut();
+  renderTerm();
+  document.getElementById("term-input").focus();
+}
+document.getElementById("terminal-entry").onclick=openTerminalEntry;
+document.getElementById("terminal-entry-home").onclick=openTerminalEntry;
 function appendToolOut(text){
   toolOutState.text=(toolOutState.text?toolOutState.text.replace(/\n+$/,"")+"\n":"")+text;
   const out=document.getElementById("tool-out");
@@ -733,6 +763,7 @@ function askUninstall(){
 // 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
 // 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
 const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","wifi-settings","network-settings","parental-control","mac-filter","qos","usb-share","vpn-client"];
+const SAVE_OPS={};
 const TOOL_META={
 "net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
  ops:[["check","checkNow"],["set-targets","saveSetting",0,["targets"]],["set-threshold","saveSetting",0,["threshold"]]]},
@@ -919,8 +950,17 @@ function toolCard(it){
     if(meta.fields&&meta.fields.length)
       body+=`<div class="tool-fields">`+meta.fields.map(f=>
         `<input id="f-${esc(it.id)}-${esc(f[0])}" type="${esc(f[2])}" placeholder="${esc(dict[f[1]]||f[1])}${f[3]?"（"+esc(f[3])+"）":""}" aria-label="${esc(dict[f[1]]||f[1])}">`).join("")+"</div>";
-    body+=(meta.ops||[]).map(o=>
-      `<button class="act" data-tool="${esc(it.id)}" data-op="${esc(o[0])}" data-confirm="${o[2]?1:0}" data-args="${esc((o[3]||[]).join(","))}">${esc(dict[o[1]]||o[1])}</button>`).join("");
+    // 同卡多个「保存设置」合并成一个：一次保存全部已填字段
+    SAVE_OPS[it.id]=(meta.ops||[]).filter(o=>o[1]==="saveSetting");
+    let saveRendered=false;
+    body+=(meta.ops||[]).map(o=>{
+      if(o[1]==="saveSetting"){
+        if(saveRendered)return "";
+        saveRendered=true;
+        return `<button class="act" data-save-all="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
+      }
+      return `<button class="act" data-tool="${esc(it.id)}" data-op="${esc(o[0])}" data-confirm="${o[2]?1:0}" data-args="${esc((o[3]||[]).join(","))}">${esc(dict[o[1]]||o[1])}</button>`;
+    }).join("");
     if(it.id==="web-ui")
       body+=`<button class="act" id="tool-go-config">${esc(dict.goConfig)}</button>`;
     if(it.kind==="switch"&&it.enabled)
@@ -949,6 +989,39 @@ function bindToolOps(){
   });
   const go=document.getElementById("tool-go-config");
   if(go)go.onclick=()=>document.querySelector('nav button[data-page="config"]').click();
+  document.querySelectorAll("[data-save-all]").forEach(b=>b.onclick=async()=>{
+    if(cmdBusy)return;
+    const tid=b.dataset.saveAll;
+    const jobs=(SAVE_OPS[tid]||[]).map(o=>{
+      const args=(o[3]||[]).map(name=>{
+        const el=document.getElementById("f-"+tid+"-"+name);
+        return el?el.value.trim():"";});
+      return {op:o[0],args};
+    }).filter(j=>j.args.some(a=>a!==""));
+    const anchor=b.closest("[data-tool-card]");
+    if(!jobs.length){showToolOut(tid,dict.saveNothing,anchor);return;}
+    cmdBusy=true;
+    const btns=[...document.querySelectorAll("[data-tool],[data-cmd],[data-save-all]")];
+    btns.forEach(x=>x.disabled=true);
+    const label=b.textContent; b.textContent=dict.runningCmd;
+    showToolOut(tid,dict.runningCmd,anchor);
+    const lines=[];
+    try{
+      for(const j of jobs){
+        const params={tool:tid,op:j.op};
+        j.args.forEach((a,i)=>params["arg"+(i+1)]=a);
+        const r=await post("tool",params);
+        lines.push((r.output||r.error||dict.cmdFailed).trim());
+      }
+      setToolOutText(lines.join("\n"));
+    }catch(e){setToolOutText(dict.cmdFailed);}
+    finally{
+      cmdBusy=false;
+      btns.forEach(x=>x.disabled=false);
+      b.textContent=label;
+      await refresh();
+    }
+  });
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;
     const tid=b.dataset.tool,op=b.dataset.op;

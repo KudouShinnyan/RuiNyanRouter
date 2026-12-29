@@ -409,5 +409,8 @@
  "tool-vpn-client": "VPNクライアント",
  "desc-vpn-client": "既存VPNの開始/停止。",
  "tool-firmware-update": "ファームウェア確認",
- "desc-firmware-update": "バージョン確認のみ。"
+ "desc-firmware-update": "バージョン確認のみ。",
+ "openTerminal": "ターミナルを開く",
+ "terminalEntryHint": "ログターミナル（デフォルトオフ、確認が必要、監査あり）",
+ "saveNothing": "変更する項目を入力してください（空欄は変更されません）。"
 }
