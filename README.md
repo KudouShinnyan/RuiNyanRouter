@@ -13,7 +13,18 @@
 固件接口），以路由器原生形态交付。router-tailscale 的 Docker 版
 给 NAS/服务器/软路由，见该仓说明。
 
-## 先拿到 SSH（小米实测例子，自包含）
+## 第一版有什么
+
+| 工具 | 状态 | 说明 |
+|---|---|---|
+| Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
+| SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
+| 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
+| 监测/设备/唤醒/hosts 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
+
+## 快速开始
+
+### 1. 先拿到 SSH（小米实测例子）
 
 本仓工具都跑在路由器 SSH 里，先得有 root SSH。通用条件：路由器
 能开 SSH（原厂或类 OpenWrt 底子，不是所有原厂固件都行）、有
@@ -35,16 +46,7 @@
 （authorized_keys、主机密钥会被冲），公钥登录配本仓
 `tools/router-ssh/` 开机恢复。开 SSH 的风险自担。
 
-## 第一版有什么
-
-| 工具 | 状态 | 说明 |
-|---|---|---|
-| Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
-| SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
-| 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
-| 监测/设备/唤醒/hosts 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
-
-## 快速开始（路由器 SSH 里）
+### 2. 拉管理器（路由器 SSH 里）
 
 ```sh
 curl -L -o /data/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh
