@@ -10,12 +10,13 @@ tailnet 地址（不绑 0.0.0.0、不映射公网）；要登录；端口默认
 
 ```sh
 sh tools/web-ui/web-ui.sh enable
-sh tools/web-ui/web-ui.sh set-password
 sh tools/web-ui/web-ui.sh start
 sh tools/web-ui/web-ui.sh status
 ```
 
-浏览器打开 `http://<路由器局域网IP>:18080/` 或 tailnet 地址同端口。
+浏览器打开 `http://<路由器局域网IP>:18080/` 或 tailnet 地址同端口，
+默认密码 `ruinyan`。按需修改：
+`sh tools/web-ui/web-ui.sh set-password`。
 关掉：`sh tools/web-ui/web-ui.sh disable`。
 
 ## 有什么

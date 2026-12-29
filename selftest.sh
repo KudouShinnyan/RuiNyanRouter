@@ -244,6 +244,10 @@ else
     ok "web 默认关拒绝启动"
 fi
 check "web enable" sh "$ROOT/tools/web-ui/web-ui.sh" enable
+# 没设密码 start 时落默认密码 ruinyan（绑公网被拒也已落盘）
+env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1 || true
+grep -q "^password_sha256=$(printf 'ruinyan' | sha256sum | awk '{print $1}')$" "$RUINYAN_ROUTER_CONFIG/web-ui.conf" \
+    && ok "web 默认密码 ruinyan" || bad "web 默认密码 ruinyan"
 check "web set-password" env WEB_UI_PASSWORD=testpass sh "$ROOT/tools/web-ui/web-ui.sh" set-password
 # 公网地址拒绝绑定
 if env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then

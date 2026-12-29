@@ -92,13 +92,13 @@ sh tools/tailscale-card/tailscale-card.sh update
 
 ```sh
 sh tools/web-ui/web-ui.sh enable
-sh tools/web-ui/web-ui.sh set-password
 sh tools/web-ui/web-ui.sh start
 sh tools/web-ui/web-ui.sh status
 ```
 
-浏览器打开 `http://<路由器局域网IP>:18080/`。只绑局域网与
-tailnet、要登录，与官方界面不同端口。细节见 `tools/web-ui/README.md`。
+浏览器打开 `http://<路由器局域网IP>:18080/`，默认密码 `ruinyan`，
+按需 `sh tools/web-ui/web-ui.sh set-password` 修改。只绑局域网与
+tailnet，与官方界面不同端口。细节见 `tools/web-ui/README.md`。
 
 ### 5. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）
 

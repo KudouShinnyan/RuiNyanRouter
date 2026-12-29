@@ -1,8 +1,8 @@
 #!/bin/sh
 # RuiNyanRouter 网页管理界面：轻量静态页 + busybox httpd CGI 小接口。
 # 默认关：没启用不启动；只绑局域网与 tailnet 地址，不绑 0.0.0.0；
-# 要登录（先 set-password）；端口默认 18080，与官方管理界面不打架。
-# 真机部署前先在 SSH 里 enable + set-password，再 start。
+# 要登录，默认密码 ruinyan（set-password 按需修改）；端口默认
+# 18080，与官方管理界面不打架。SSH 里 enable 后 start 即可。
 set -u
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
@@ -54,7 +54,7 @@ usage() {
   status          状态（启用/端口/绑定/是否在跑）
   enable          启用（默认关，启用后才能 start）
   disable         关闭并停掉
-  set-password    设置登录密码（交互输入，或 WEB_UI_PASSWORD 环境变量）
+  set-password    修改登录密码（默认 ruinyan；交互输入，或 WEB_UI_PASSWORD 环境变量）
   start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT）
   stop            停掉
 EOF
@@ -69,7 +69,7 @@ case "${1:-status}" in
             echo "running=yes"
         else echo "running=no"; fi
         ;;
-    enable) cfg_set enabled 1; echo "已启用。先 set-password，再 start。" ;;
+    enable) cfg_set enabled 1; echo "已启用。start 后用默认密码 ruinyan 登录，按需 set-password 修改。" ;;
     disable)
         cfg_set enabled 0
         "$0" stop >/dev/null 2>&1 || true
@@ -87,7 +87,10 @@ case "${1:-status}" in
         ;;
     start)
         [ "$(cfg_get enabled 0)" = "1" ] || { echo "网页界面默认关，没启用不启动。先 enable。" >&2; exit 1; }
-        [ -n "$(cfg_get password_sha256 '')" ] || { echo "还没设登录密码，先 set-password。" >&2; exit 1; }
+        if [ -z "$(cfg_get password_sha256 '')" ]; then
+            cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
+            echo "登录密码用默认 ruinyan，按需 set-password 修改。"
+        fi
         # 小米原厂 busybox 常没 httpd applet，OpenWrt 系有 uhttpd；优先 uhttpd
         if command -v uhttpd >/dev/null 2>&1; then server=uhttpd
         elif command -v busybox >/dev/null 2>&1; then server="busybox httpd"
@@ -106,6 +109,9 @@ case "${1:-status}" in
         # tailscaled 转发到本机回环；多绑 127.0.0.1 tailnet 才进得来
         binds="$binds -p 127.0.0.1:$port"
         mkdir -p "$STATE_DIR"
+        # uhttpd 降权到 nobody 读文件：www 及其父目录都要可穿越/可读，
+        # 部署拷贝常把权限带成 2770/660，只 chmod www 漏父目录照样 403
+        chmod a+rx "$SELF_DIR" 2>/dev/null || true
         chmod -R a+rX "$SELF_DIR/www" 2>/dev/null || true
         # uhttpd 不默认认 index.html，显式 -I；busybox httpd 不认 -I
         index_opt=""; [ "$server" = uhttpd ] && index_opt="-I index.html"
@@ -118,8 +124,11 @@ case "${1:-status}" in
     stop)
         port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port $PORT_DEFAULT)"
         # 只杀监听本端口的 httpd，不误杀官方界面
-        for pid in $(netstat -tlnp 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {sub(/\/.*/,"",$7); print $7}' | sort -u); do
-            [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+        # busybox netstat 列数与桌面版不同，PID 在最后一列；取 $7 会拿到 0，
+        # kill 0 是杀整个进程组（真机实测把 SSH 会话一起断了）
+        for pid in $(netstat -tlnp 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {v=$NF; sub(/\/.*/,"",v); print v}' | sort -u); do
+            case "$pid" in ''|*[!0-9]*|0|1) continue ;; esac
+            kill "$pid" 2>/dev/null || true
         done
         rm -f "$PID_FILE" "$STATE_DIR/web-ui.port" "$STATE_DIR/web-session"
         echo "已停。"
