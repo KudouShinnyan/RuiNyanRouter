@@ -379,6 +379,9 @@ core_arch(){ case "$(uname -m)" in
     armv7*|armhf) echo armv7 ;;
     x86_64|amd64) echo amd64 ;;
     *) echo "" ;; esac; }
+sha256_of(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}';
+  else echo ""; fi; }
 fetch_one(){ # fetch_one <url> <输出>；短超时，失败返回非0
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL --connect-timeout 6 --max-time 120 -o "$2" "$1" 2>/dev/null
@@ -433,7 +436,7 @@ do_install_core(){ confirm=0; to="flash"
   if ! fetch_mirrored "$base/$asset.sha256" "$tmpd/$asset.sha256" ||      ! fetch_mirrored "$base/$asset" "$tmpd/$asset"; then
     rm -rf "$tmpd"; echo "拉取失败：镜像站和直连都试过了，连不上或资产还没发布，稍后再试。" >&2; return 1; fi
   want="$(awk '{print $1}' "$tmpd/$asset.sha256" | head -n 1)"
-  got="$(sha256sum "$tmpd/$asset" 2>/dev/null | awk '{print $1}')"
+  got="$(sha256_of "$tmpd/$asset")"
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     rm -rf "$tmpd"; echo "sha256 校验不过，没安装（期望 $want 实际 $got）。" >&2; return 1; fi
   echo "sha256 校验通过。"

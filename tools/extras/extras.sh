@@ -45,6 +45,9 @@ usage() { cat <<EOF
 装到 $EXTRAS_DIR/<组件>/，本卡不自动启动组件。
 EOF
 }
+sha256_of(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}';
+  else echo ""; fi; }
 fetch_one() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --connect-timeout 6 --max-time 180 -o "$2" "$1" 2>/dev/null
@@ -108,7 +111,7 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     if ! fetch_mirrored "$urlbase/$asset" "$tmpd/$asset"; then
         rm -rf "$tmpd"; echo "拉取失败（镜像+直连都试过），没装。" >&2; return 1; fi
     want="$(awk '{print $1}' "$tmpd/$asset.sha256" | head -n 1)"
-    got="$(sha256sum "$tmpd/$asset" 2>/dev/null | awk '{print $1}')"
+    got="$(sha256_of "$tmpd/$asset")"
     if [ -z "$want" ] || [ "$want" != "$got" ]; then
         rm -rf "$tmpd"; echo "sha256 校验不过，没安装。" >&2; return 1; fi
     dest="$base/$comp"; mkdir -p "$dest"
