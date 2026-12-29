@@ -98,7 +98,7 @@ usage(){ cat <<'EOF'
   set mode rule|global|direct  切换模式（API 可达即时生效，否则改配置重启生效）
   set bin <路径>         指定自备内核路径（mihomo/clash）
   set allow-lan on|off   代理口绑局域网（默认 off 只绑回环；on 明说风险）
-  set core mihomo-slim   选内核（默认 mihomo 精简；sing-box 等未做会明说）
+  set core mihomo-slim|sing-box-slim  选内核（代理卡：mihomo / sing-box 都按需选用）
   install-core --confirm [--to flash|memory|external:<目录>]
                          从 RuiNyanRouter-Extras Releases 按需拉精简内核
                          （镜像站优先直连兜底，sha256 校验后装）
@@ -347,6 +347,28 @@ do_update_sub(){ url="$(cfg_get subscription '')"
   build_config quiet
   state_set last_update "$(now_str)"; state_set last_result ok
   echo "订阅已更新，配置已生成（控制器回环+secret，订阅端口已剥，手动节点已合并同组）。" ; }
+json_esc(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+build_singbox_config(){
+  mkdir -p "$WORK"; out="$WORK/sing-box.json"; first=1; tags=""
+  { printf '{"log":{"level":"info"},"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"%s","listen_port":%s}],"outbounds":[' \
+      "$([ "$(cfg_get allow_lan 0)" = 1 ] && echo 0.0.0.0 || echo 127.0.0.1)" "$(cfg_get mixed_port 7890)"
+    while IFS='|' read -r n t srv port sec extra; do
+      [ -n "$n" ] || continue
+      [ "$first" = 1 ] || printf ','; first=0
+      tags="$tags\"$n\","
+      case "$t" in
+        ss) cipher="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^cipher=//p')"
+          printf '{"type":"shadowsocks","tag":"%s","server":"%s","server_port":%s,"method":"%s","password":"%s"}' "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "${cipher:-aes-128-gcm}" "$(json_esc "$sec")" ;;
+        vmess|vless) printf '{"type":"%s","tag":"%s","server":"%s","server_port":%s,"uuid":"%s"}' "$t" "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")" ;;
+        trojan|hysteria2) printf '{"type":"%s","tag":"%s","server":"%s","server_port":%s,"password":"%s","tls":{"enabled":true}}' "$t" "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")" ;;
+        tuic) uuid="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^uuid=//p')"
+          printf '{"type":"tuic","tag":"%s","server":"%s","server_port":%s,"uuid":"%s","password":"%s","tls":{"enabled":true}}' "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$uuid")" "$(json_esc "$sec")" ;;
+        *) printf '{"type":"direct","tag":"%s"}' "$(json_esc "$n")" ;;
+      esac
+    done < "$NODES_FILE"
+    printf ',{"type":"selector","tag":"PROXY","outbounds":[%s]},{"type":"direct","tag":"direct"}],"route":{"final":"PROXY"},"experimental":{"clash_api":{"external_controller":"127.0.0.1:%s","secret":"%s"}}}' \
+      "${tags%,}" "$(cfg_get controller_port 9090)" "$(ensure_ctl_key)"
+  } > "$out.tmp.$$" && mv "$out.tmp.$$" "$out" && chmod 600 "$out"; }
 do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动代理内核）。" >&2; return 2; }
   is_enabled || { echo "clash-card 默认关，先 enable。" >&2; return 1; }
   b="$(find_bin)"; [ -n "$b" ] || { echo "未安装内核：install-core --confirm 按需拉精简版，或自备完整版 set bin。" >&2; return 1; }
@@ -357,12 +379,18 @@ do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动�
   [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 262144 ] \
     && mv "$LOG_FILE" "$LOG_FILE.1" 2>/dev/null
   ensure_ctl_key >/dev/null
-  nohup "$b" -d "$WORK" -f "$CFG_YAML" >> "$LOG_FILE" 2>&1 &
+  if [ "$(cfg_get core mihomo-slim)" = "sing-box-slim" ]; then
+    [ -s "$NODES_FILE" ] || { echo "sing-box 不吃 Clash 订阅 YAML：先加单节点（add-link/add-node）再 start，或切回 mihomo 用订阅。" >&2; return 1; }
+    build_singbox_config || return 1
+    nohup "$b" run -c "$WORK/sing-box.json" >> "$LOG_FILE" 2>&1 &
+  else
+    nohup "$b" -d "$WORK" -f "$CFG_YAML" >> "$LOG_FILE" 2>&1 &
+  fi
   echo $! > "$WORK/core.pid"; sleep 1
-  if [ -n "$(core_pid)" ]; then echo "Clash 内核已启动 pid=$(core_pid)（代理口 $([ "$(cfg_get allow_lan 0)" = 1 ] && echo 局域网 || echo 回环)，控制器 127.0.0.1:$(cfg_get controller_port 9090)）。"
+  if [ -n "$(core_pid)" ]; then echo "代理内核已启动 pid=$(core_pid)（代理口 $([ "$(cfg_get allow_lan 0)" = 1 ] && echo 局域网 || echo 回环)，控制器 127.0.0.1:$(cfg_get controller_port 9090)）。"
   else echo "内核启动失败，看 logs。" >&2; return 1; fi; }
 do_stop(){ p="$(core_pid)"; [ -n "$p" ] || { echo "内核没在运行。"; return 0; }
-  kill "$p" 2>/dev/null; rm -f "$WORK/core.pid"; echo "Clash 内核已停（pid=$p）。"; }
+  kill "$p" 2>/dev/null; rm -f "$WORK/core.pid"; echo "代理内核已停（pid=$p）。"; }
 do_mode(){ m="$1"; case "$m" in rule|global|direct) ;; *) echo "mode 只认 rule/global/direct" >&2; return 2;; esac
   cfg_set mode "$m"
   if [ -n "$(core_pid)" ] && api_ok; then
@@ -408,14 +436,18 @@ do_install_core(){ confirm=0; to="flash"
     --confirm) confirm=1 ;;
     --to) ;;
     flash|memory|external:*) to="$a" ;;
-    mihomo-slim) ;;
-    sing-box|adguardhome) echo "$a 精简组件还没做（Extras 仓只有预留说明），现在只有 mihomo-slim。" >&2; return 2 ;;
+    mihomo-slim|sing-box-slim) cfg_set core "$a" ;;
+    adguardhome) echo "$a 不是代理内核，去 Extras 组件卡装。" >&2; return 2 ;;
     *) echo "install-core 不认参数：$a" >&2; return 2 ;;
   esac; done
   # --to 的值是下一个参数时上面已按 flash/memory/external:* 认到
   [ "$confirm" = 1 ] || { echo "install-core 要 --confirm（下载并安装精简内核）。" >&2; return 2; }
   arch="$(core_arch)"; [ -n "$arch" ] || { echo "认不出架构 $(uname -m)，精简内核只有 arm64/armv7/amd64/i386/mips，自备完整版 set bin。" >&2; return 1; }
-  ver="$(cfg_get core_version "$CORE_VERSION_DEFAULT")"
+  core_sel="$(cfg_get core mihomo-slim)"
+  case "$core_sel" in
+    sing-box-slim) slug="sing-box"; binname="sing-box"; ver="$(cfg_get core_version_singbox v1.14.12)" ;;
+    *) slug="clash-mihomo"; binname="mihomo"; ver="$(cfg_get core_version "$CORE_VERSION_DEFAULT")" ;;
+  esac
   case "$to" in
     flash) dir="${CLASH_CORE_DIR:-/data/clash-bin}" ;;
     memory) dir="/tmp/clash-bin"; echo "装到内存 /tmp/clash-bin：重启就没，要用再拉。" ;;
@@ -428,8 +460,8 @@ do_install_core(){ confirm=0; to="flash"
     echo "闪存只剩 ${avail_kb}KB，不够装精简内核（预留 10MB），没硬塞。" >&2
     echo "可选：install-core --confirm --to memory（装内存，重启没）或 --to external:<已挂载目录>。" >&2
     return 1; fi
-  asset="clash-mihomo-slim-$arch-$ver.gz"
-  base="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/clash-mihomo-slim-$ver"
+  asset="$slug-slim-$arch-$ver.gz"
+  base="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$slug-slim-$ver"
   tmpd="$(mktemp -d 2>/dev/null || echo /tmp/clash-core.$$)"
   mkdir -p "$tmpd"
   echo "拉精简内核 $asset（Extras Releases，镜像优先）…"
@@ -440,18 +472,18 @@ do_install_core(){ confirm=0; to="flash"
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     rm -rf "$tmpd"; echo "sha256 校验不过，没安装（期望 $want 实际 $got）。" >&2; return 1; fi
   echo "sha256 校验通过。"
-  if ! gzip -dc "$tmpd/$asset" > "$tmpd/mihomo" 2>/dev/null || [ ! -s "$tmpd/mihomo" ]; then
+  if ! gzip -dc "$tmpd/$asset" > "$tmpd/$binname" 2>/dev/null || [ ! -s "$tmpd/$binname" ]; then
     rm -rf "$tmpd"; echo "解压失败，没安装。" >&2; return 1; fi
-  chmod +x "$tmpd/mihomo"
-  if ! "$tmpd/mihomo" -v >/dev/null 2>&1; then
+  chmod +x "$tmpd/$binname"
+  if ! { "$tmpd/$binname" -v || "$tmpd/$binname" version; } >/dev/null 2>&1; then
     rm -rf "$tmpd"; echo "内核跑不起来（架构不匹配或资产损坏），没安装。" >&2; return 1; fi
   [ -n "$(core_pid)" ] && do_stop >/dev/null
-  mv "$tmpd/mihomo" "$dir/mihomo"; chmod +x "$dir/mihomo"; rm -rf "$tmpd"
-  cfg_set core mihomo-slim; cfg_set core_version "$ver"
-  cfg_set core_arch "$arch"; cfg_set core_dir "$dir"; cfg_set bin "$dir/mihomo"
-  kb=$(( $(wc -c < "$dir/mihomo") / 1024 ))
-  echo "精简内核已装：mihomo-slim $ver $arch ${kb}KB -> $dir/mihomo（默认关，enable 后 start --confirm 才启动）。"
-  log_msg "install-core mihomo-slim $ver $arch ${kb}KB"; }
+  mv "$tmpd/$binname" "$dir/$binname"; chmod +x "$dir/$binname"; rm -rf "$tmpd"
+  cfg_set core "$core_sel"; if [ "$core_sel" = sing-box-slim ]; then cfg_set core_version_singbox "$ver"; else cfg_set core_version "$ver"; fi
+  cfg_set core_arch "$arch"; cfg_set core_dir "$dir"; cfg_set bin "$dir/$binname"
+  kb=$(( $(wc -c < "$dir/$binname") / 1024 ))
+  echo "精简内核已装：$core_sel $ver $arch ${kb}KB -> $dir/$binname（默认关，enable 后 start --confirm 才启动）。"
+  log_msg "install-core $core_sel $ver $arch ${kb}KB"; }
 do_uninstall_core(){ confirm=0; purge=0; purge_confirm=0
   for a in "$@"; do case "$a" in
     --confirm) confirm=1 ;;
@@ -465,7 +497,7 @@ do_uninstall_core(){ confirm=0; purge=0; purge_confirm=0
   [ -n "$(core_pid)" ] && do_stop >/dev/null
   dir="$(cfg_get core_dir /data/clash-bin)"
   removed=0
-  for f in "$dir/mihomo" /data/clash-bin/mihomo /tmp/clash-bin/mihomo; do
+  for f in "$dir/mihomo" "$dir/sing-box" /data/clash-bin/mihomo /data/clash-bin/sing-box /tmp/clash-bin/mihomo /tmp/clash-bin/sing-box; do
     if [ -f "$f" ]; then rm -f "$f"; removed=1; echo "已删内核 $f"; fi
   done
   cfg_set bin ""; cfg_set core ""; cfg_set core_arch ""
@@ -505,7 +537,7 @@ case "${1:-status}" in
       mode) do_mode "${3:-}" ;;
       bin) cfg_set bin "${3:-}"; echo "内核路径已设（自备二进制，来源校验自己核）。" ;;
       core) case "${3:-}" in
-          mihomo-slim) cfg_set core mihomo-slim; echo "内核选 mihomo-slim（install-core --confirm 拉取）。" ;;
+          mihomo-slim|sing-box-slim) cfg_set core "${3:-}"; echo "内核选 ${3:-}（install-core --confirm 拉取，订阅+单节点交互统一）。" ;;
           sing-box|adguardhome) echo "${3} 精简组件还没做（Extras 仓只有预留说明），现在只有 mihomo-slim。" >&2; exit 2 ;;
           *) echo "core 只认 mihomo-slim" >&2; exit 2 ;; esac ;;
       core-version) cfg_set core_version "${3:-}"; echo "精简内核版本已设 ${3:-}（install-core 时拉这个版本）。" ;;
