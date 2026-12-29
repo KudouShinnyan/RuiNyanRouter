@@ -20,6 +20,7 @@
 | Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
 | SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
 | 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
+| 网页管理界面 | 已实装第一版，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080 |
 | 监测/设备/唤醒/hosts 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
 
 ## 快速开始
@@ -87,7 +88,19 @@ sh tools/tailscale-card/tailscale-card.sh install
 sh tools/tailscale-card/tailscale-card.sh update
 ```
 
-### 4. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）
+### 4. 网页管理界面（默认关）
+
+```sh
+sh tools/web-ui/web-ui.sh enable
+sh tools/web-ui/web-ui.sh set-password
+sh tools/web-ui/web-ui.sh start
+sh tools/web-ui/web-ui.sh status
+```
+
+浏览器打开 `http://<路由器局域网IP>:18080/`。只绑局域网与
+tailnet、要登录，与官方界面不同端口。细节见 `tools/web-ui/README.md`。
+
+### 5. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）
 
 ```sh
 sh tools/router-ssh/install-router-ssh.sh --dry-run

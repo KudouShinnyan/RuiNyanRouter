@@ -1,0 +1,120 @@
+#!/bin/sh
+# RuiNyanRouter 网页管理界面：轻量静态页 + busybox httpd CGI 小接口。
+# 默认关：没启用不启动；只绑局域网与 tailnet 地址，不绑 0.0.0.0；
+# 要登录（先 set-password）；端口默认 18080，与官方管理界面不打架。
+# 真机部署前先在 SSH 里 enable + set-password，再 start。
+set -u
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
+CONFIG="$CONFIG_DIR/web-ui.conf"
+STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
+PID_FILE="$STATE_DIR/web-ui.pid"
+PORT_DEFAULT=18080
+
+cfg_get() { # cfg_get <键> <默认>
+    if [ -f "$CONFIG" ]; then
+        v="$(sed -n "s/^$1=//p" "$CONFIG" | tail -n 1)"
+        [ -n "$v" ] && { printf '%s\n' "$v"; return; }
+    fi
+    printf '%s\n' "$2"
+}
+cfg_set() { # cfg_set <键> <值>
+    mkdir -p "$CONFIG_DIR" || return 1
+    tmp="$CONFIG.tmp.$$"
+    if [ -f "$CONFIG" ]; then grep -v "^$1=" "$CONFIG" > "$tmp" || true; else : > "$tmp"; fi
+    printf '%s=%s\n' "$1" "$2" >> "$tmp"
+    chmod 600 "$tmp"; mv "$tmp" "$CONFIG"; chmod 600 "$CONFIG"
+}
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | awk '{print $1}';
+    elif command -v openssl >/dev/null 2>&1; then printf '%s' "$1" | openssl dgst -sha256 | awk '{print $NF}';
+    else echo "缺 sha256sum/openssl，没法存密码哈希" >&2; return 1; fi
+}
+# 只许私网/tailnet 地址：10/8、172.16/12、192.168/16、100.64/10
+is_private_ip() {
+    case "$1" in
+        10.*|192.168.*) return 0 ;;
+        172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+        100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+detect_lan_ip() {
+    ip="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
+    [ -n "$ip" ] && { printf '%s\n' "$ip"; return; }
+    ip route 2>/dev/null | awk '/default/{print $3; exit}'
+}
+detect_tailnet_ip() {
+    ip -4 addr 2>/dev/null | awk '/inet 100\./{sub(/\/.*/,"",$2); print $2; exit}'
+}
+
+usage() {
+    cat <<EOF
+用法: web-ui.sh <命令>
+  status          状态（启用/端口/绑定/是否在跑）
+  enable          启用（默认关，启用后才能 start）
+  disable         关闭并停掉
+  set-password    设置登录密码（交互输入，或 WEB_UI_PASSWORD 环境变量）
+  start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT）
+  stop            停掉
+EOF
+}
+
+case "${1:-status}" in
+    status)
+        echo "enabled=$(cfg_get enabled 0)"
+        echo "port=$(cfg_get port $PORT_DEFAULT)"
+        echo "password_set=$([ -n "$(cfg_get password_sha256 '')" ] && echo yes || echo no)"
+        if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+            echo "running=yes pid=$(cat "$PID_FILE")"
+        else echo "running=no"; fi
+        ;;
+    enable) cfg_set enabled 1; echo "已启用。先 set-password，再 start。" ;;
+    disable)
+        cfg_set enabled 0
+        "$0" stop >/dev/null 2>&1 || true
+        echo "已关闭。"
+        ;;
+    set-password)
+        pw="${WEB_UI_PASSWORD:-}"
+        if [ -z "$pw" ]; then
+            printf '输入登录密码: ' >&2; stty -echo 2>/dev/null || true
+            IFS= read -r pw; stty echo 2>/dev/null || true; echo >&2
+        fi
+        [ -n "$pw" ] || { echo "密码不能为空" >&2; exit 1; }
+        cfg_set password_sha256 "$(sha256_of "$pw")" || exit 1
+        echo "密码已设置（只存哈希，配置 600）。"
+        ;;
+    start)
+        [ "$(cfg_get enabled 0)" = "1" ] || { echo "网页界面默认关，没启用不启动。先 enable。" >&2; exit 1; }
+        [ -n "$(cfg_get password_sha256 '')" ] || { echo "还没设登录密码，先 set-password。" >&2; exit 1; }
+        command -v busybox >/dev/null 2>&1 || { echo "缺 busybox httpd，没法启动" >&2; exit 1; }
+        port="$(cfg_get port $PORT_DEFAULT)"
+        lan="${WEB_UI_LAN_IP:-$(detect_lan_ip)}"
+        tailnet="${WEB_UI_TAILNET_IP:-$(detect_tailnet_ip)}"
+        binds=""
+        for ip in $lan $tailnet; do
+            [ -n "$ip" ] || continue
+            is_private_ip "$ip" || { echo "拒绝绑定非私网地址: $ip" >&2; exit 1; }
+            binds="$binds -p $ip:$port"
+        done
+        [ -n "$binds" ] || { echo "没检测到局域网/tailnet 地址，不启动（不绑 0.0.0.0）" >&2; exit 1; }
+        mkdir -p "$STATE_DIR"
+        # shellcheck disable=SC2086
+        busybox httpd -h "$SELF_DIR/www" $binds
+        # busybox httpd 自后台；记监听端口供 stop 按端口找
+        echo "$port" > "$STATE_DIR/web-ui.port"
+        echo "已启动: $binds（官方界面端口不受影响）"
+        ;;
+    stop)
+        port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port $PORT_DEFAULT)"
+        # 只杀监听本端口的 httpd，不误杀官方界面
+        for pid in $(netstat -tlnp 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {sub(/\/.*/,"",$7); print $7}' | sort -u); do
+            [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+        done
+        rm -f "$PID_FILE" "$STATE_DIR/web-ui.port" "$STATE_DIR/web-session"
+        echo "已停。"
+        ;;
+    help|-h|--help) usage ;;
+    *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
+esac

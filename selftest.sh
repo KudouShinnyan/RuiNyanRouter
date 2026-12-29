@@ -233,5 +233,52 @@ check "restore-ssh 恢复" env ROUTER_SSH_DIR="$TMP/data/router-ssh" \
 [ -f "$TMP/etc/dropbear/authorized_keys" ] && ok "公钥已恢复" || bad "公钥已恢复"
 [ -f "$TMP/etc/dropbear/dropbear_rsa_host_key" ] && ok "主机密钥已恢复" || bad "主机密钥已恢复"
 
+# --- 网页管理界面：默认关/登录/接口（离线 CGI 直跑）---
+export RUINYAN_ROUTER_CONFIG="$TMP/webconfig"
+export RUINYAN_ROUTER_WEB_STATE="$TMP/webstate"
+check "web 示例 status" sh "$ROOT/tools/web-ui/web-ui.sh" status
+check "管理器 web status" sh "$ROOT/ruinyan-router.sh" web status
+if sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then
+    bad "web 默认关拒绝启动"
+else
+    ok "web 默认关拒绝启动"
+fi
+check "web enable" sh "$ROOT/tools/web-ui/web-ui.sh" enable
+check "web set-password" env WEB_UI_PASSWORD=testpass sh "$ROOT/tools/web-ui/web-ui.sh" set-password
+# 公网地址拒绝绑定
+if env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then
+    bad "web 拒绝绑公网地址"
+else
+    ok "web 拒绝绑公网地址"
+fi
+API="$ROOT/tools/web-ui/www/cgi-bin/api.sh"
+printf 'MemTotal: 262144 kB\nMemAvailable: 131072 kB\n' > "$TMP/meminfo"
+printf '1700000000 aa:bb:cc:dd:ee:ff 192.168.1.50 phone-1 01:aa\n' > "$TMP/dhcp.leases"
+cgi() { env REQUEST_METHOD="${1:-GET}" QUERY_STRING="${2:-}" CONTENT_LENGTH="${3:-0}" \
+    HTTP_COOKIE="${4:-}" PROC_MEMINFO="$TMP/meminfo" DHCP_LEASES="$TMP/dhcp.leases" \
+    RUINYAN_DATA_DIR="$TMP" sh "$API"; }
+out="$(cgi GET 'action=status')"
+case "$out" in *"401"*) ok "web 未登录 401" ;; *) bad "web 未登录 401" ;; esac
+out="$(printf 'password=wrong' | cgi POST 'action=login' 14)"
+case "$out" in *"401"*) ok "web 错密码 401" ;; *) bad "web 错密码 401" ;; esac
+out="$(printf 'password=testpass' | cgi POST 'action=login' 17)"
+case "$out" in *"ruinyan_session="*'"ok":true'*) ok "web 登录成功发 cookie" ;; *) bad "web 登录成功发 cookie" ;; esac
+token="$(cat "$TMP/webstate/web-session")"
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
+case "$out" in *'"mem_total_kb":262144'*'phone-1'*) ok "web 状态含内存与在线设备" ;; *) bad "web 状态含内存与在线设备" ;; esac
+out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
+case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具页接口" ;; esac
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+case "$out" in *'"placeholder":true'*) ok "web 配置页占位" ;; *) bad "web 配置页占位" ;; esac
+out="$(printf 'cmd=update' | cgi POST 'action=tailscale' 10 "ruinyan_session=$token")"
+case "$out" in *"400"*) ok "web 更新须确认" ;; *) bad "web 更新须确认" ;; esac
+out="$(printf 'cmd=rm%%20-rf' | cgi POST 'action=tailscale' 12 "ruinyan_session=$token")"
+case "$out" in *"400"*) ok "web 拒绝自由命令" ;; *) bad "web 拒绝自由命令" ;; esac
+grep -q 'data-i18n="login"' "$ROOT/tools/web-ui/www/index.html" && ok "web 静态页中文兜底骨架" || bad "web 静态页中文兜底骨架"
+python3 -c "import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))" \
+    "$ROOT/tools/web-ui/www/lang/en.json" "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && ok "web 语言包 JSON 合法" || bad "web 语言包 JSON 合法"
+
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
