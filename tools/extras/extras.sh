@@ -31,7 +31,7 @@ is_enabled() { [ "$(cfg_get enabled 0)" = "1" ]; }
 known() { case " $COMPONENTS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 arch() { case "$(uname -m)" in
     aarch64|arm64) echo arm64 ;; armv7*|armhf) echo armv7 ;;
-    x86_64|amd64) echo amd64 ;; *) echo "" ;; esac; }
+    x86_64|amd64) echo amd64 ;; i386|i686) echo i386 ;; mips|mipsel) echo mips ;; *) echo "" ;; esac; }
 usage() { cat <<EOF
 用法: extras.sh <命令>
   status                 状态（默认关、已装组件与体积）
@@ -86,7 +86,7 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
         *) echo "install 不认参数：$a" >&2; return 2 ;;
     esac; done
     [ "$confirm" = 1 ] || { echo "install 要 --confirm（下载并安装 $comp）。" >&2; return 2; }
-    a="$(arch)"; [ -n "$a" ] || { echo "认不出架构 $(uname -m)，精简组件只有 arm64/armv7/amd64。" >&2; return 1; }
+    a="$(arch)"; [ -n "$a" ] || { echo "认不出架构 $(uname -m)，精简组件只有 arm64/armv7/amd64/i386/mips。" >&2; return 1; }
     ver="$(latest_version "$comp")" || { echo "$comp 还没出包或查不到 Extras Releases（上游跟随构建中/未做，看 Extras 仓状态表），没装。" >&2; return 1; }
     case "$to" in
         flash) base="$EXTRAS_DIR" ;;

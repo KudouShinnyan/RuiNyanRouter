@@ -1864,9 +1864,9 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 每卡最多一个保存设置按钮" || bad "web 每卡最多一个保存设置按钮"
-grep -q '已实装&nbsp;&nbsp;<br>默认关' "$ROOT/README.md" \
-    && grep -q '已实装&nbsp;&nbsp;<br>默认关' "$ROOT/docs/tools-status.md" \
-    && grep -q '状态&nbsp;&nbsp;&nbsp;&nbsp;' "$ROOT/README.md" \
+grep -q '已⁠实⁠装<br>默⁠认⁠关' "$ROOT/README.md" \
+    && grep -q '已⁠实⁠装<br>默⁠认⁠关' "$ROOT/docs/tools-status.md" \
+    && grep -q '状态&#8195;&#8195;&#8195;&#8195;&#8195;&#8195;' "$ROOT/README.md" \
     && ok "README 状态列两行稍加宽不挤字" || bad "README 状态列两行稍加宽不挤字"
 grep -q 'filter(j=>j.args.some' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"saveNothing"' "$ROOT/tools/web-ui/www/lang/en.json" \

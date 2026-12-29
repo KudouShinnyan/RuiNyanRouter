@@ -377,7 +377,7 @@ CORE_VERSION_DEFAULT="v1.19.36"
 core_arch(){ case "$(uname -m)" in
     aarch64|arm64) echo arm64 ;;
     armv7*|armhf) echo armv7 ;;
-    x86_64|amd64) echo amd64 ;;
+    x86_64|amd64) echo amd64 ;; i386|i686) echo i386 ;; mips|mipsel) echo mips ;;
     *) echo "" ;; esac; }
 sha256_of(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
   elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}';
@@ -414,7 +414,7 @@ do_install_core(){ confirm=0; to="flash"
   esac; done
   # --to 的值是下一个参数时上面已按 flash/memory/external:* 认到
   [ "$confirm" = 1 ] || { echo "install-core 要 --confirm（下载并安装精简内核）。" >&2; return 2; }
-  arch="$(core_arch)"; [ -n "$arch" ] || { echo "认不出架构 $(uname -m)，精简内核只有 arm64/armv7/amd64，自备完整版 set bin。" >&2; return 1; }
+  arch="$(core_arch)"; [ -n "$arch" ] || { echo "认不出架构 $(uname -m)，精简内核只有 arm64/armv7/amd64/i386/mips，自备完整版 set bin。" >&2; return 1; }
   ver="$(cfg_get core_version "$CORE_VERSION_DEFAULT")"
   case "$to" in
     flash) dir="${CLASH_CORE_DIR:-/data/clash-bin}" ;;
