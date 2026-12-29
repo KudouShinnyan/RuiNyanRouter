@@ -493,18 +493,15 @@ out="$(post_cgi hosts-rollback 'confirm=1')"
 case "$out" in *'"ok":true'*'已回滚到'*) ok "hosts 手动回滚备份" ;; *) bad "hosts 手动回滚备份" ;; esac
 # 米家 hosts：没有该文件时只读区隐藏（exists=false）不报错，保存照常
 out="$(cgi GET 'action=hosts' 0 "ruinyan_session=$token")"
-case "$out" in *'"system":{"exists":false'*) ok "hosts 无米家文件隐藏只读区" ;; *) bad "hosts 无米家文件隐藏只读区" ;; esac
-out="$(post_cgi hosts-system-search 'q=nas')"
-case "$out" in *'"ok":true'*'"exists":false'*'"total":0'*) ok "hosts 无米家文件搜索不报错" ;; *) bad "hosts 无米家文件搜索不报错" ;; esac
-# 假米家 custom_hosts：只读展示条数+搜索，保存以它为基准去重/冲突
+case "$out" in *'"system":{"exists":false'*'"content":""'*) ok "hosts 无米家文件隐藏只读区" ;; *) bad "hosts 无米家文件隐藏只读区" ;; esac
+# 假米家 custom_hosts：只读框展示条数+全文，保存以它为基准去重/冲突
 printf '192.168.1.10 nas.lan\n192.168.1.20 tv.lan\n# 注释\n10.0.0.5 box.lan extra.lan\n' \
     > "$TMP/custom_hosts"
 export SYSTEM_HOSTS_FILE="$TMP/custom_hosts"
 out="$(cgi GET 'action=hosts' 0 "ruinyan_session=$token")"
 case "$out" in *'"system":{"exists":true'*'"entries":3'*) ok "hosts 米家只读区条数" ;; *) bad "hosts 米家只读区条数" ;; esac
+case "$out" in *'"content":"192.168.1.10 nas.lan\n192.168.1.20 tv.lan\n# 注释\n10.0.0.5 box.lan extra.lan"'*) ok "hosts 米家只读框全文" ;; *) bad "hosts 米家只读框全文" ;; esac
 base_hash="$(printf '%s' "$out" | sed -n 's/.*"base_hash":"\([^"]*\)".*/\1/p')"
-out="$(post_cgi hosts-system-search 'q=TV.LAN')"
-case "$out" in *'"total":1'*'192.168.1.20 tv.lan'*) ok "hosts 米家只读搜索" ;; *) bad "hosts 米家只读搜索" ;; esac
 # 同域名同 IP 重复：预览报 duplicates 且差异不含重复条，保存自动去掉
 hosts_dup='192.168.1.10 nas.lan
 192.168.1.30 cam.lan'
@@ -549,6 +546,8 @@ grep -q '192.168.1.99 tv.lan' "$RUINYAN_ROUTER_CONFIG/hosts" \
     && ok "hosts keep 后增量有冲突条" || bad "hosts keep 后增量有冲突条"
 grep -q 'id="hosts-system"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '<details id="hosts-system-details">' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '<textarea id="hosts-system-content" readonly' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'hosts-system-search\|hosts-system-q' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'hosts-system.*hidden=!sys.exists' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"hostsSystemTitle"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q '"hostsConflictDrop"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \

@@ -175,19 +175,6 @@ hosts_entry_count() { # 有效条目行数（IP+域名）
     awk '{ line=$0; sub(/#.*/, "", line); n=split(line, f, /[ \t]+/)
            if (f[1]=="") n--; if (n>=2) c++ } END { print c+0 }' "$1"
 }
-# 米家 hosts 只读搜索：固定字符串、不分大小写，最多回 100 行；
-# 第一行回总数（匹配行数），其后是匹配行原文。无文件/空查询回 0。
-hosts_system_search() { # hosts_system_search <关键词>
-    sys="$(system_hosts_path)"
-    q="$1"
-    if [ -z "$sys" ] || [ -z "$q" ]; then printf '0\n'; return; fi
-    # 关键词只当固定字符串查，截断防超长；换行已由参数解析去掉大半
-    q="$(printf '%s' "$q" | tr -d '\r\n' | cut -c 1-100)"
-    [ -n "$q" ] || { printf '0\n'; return; }
-    grep -i -F -- "$q" "$sys" 2>/dev/null | awk '
-        { total++; if (total<=100) lines[total]=$0 }
-        END { print total+0; for (i=1;i<=total && i<=100;i++) print lines[i] }'
-}
 # 以米家为基准比对新内容并生成实际保存版：
 # hosts_prepare_save <新文件> <输出文件> <冲突选择 keep|drop|空>
 # 同域名同 IP 的重复条目自动去掉（不重复存）；同域名不同 IP 是冲突，

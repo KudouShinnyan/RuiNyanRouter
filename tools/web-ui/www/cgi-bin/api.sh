@@ -2,7 +2,7 @@
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
 # action=status|tools|config|set-port|login|logout|tailscale|change-password|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
-#        hosts-system-search|home-host|
+#        home-host|
 #        notify|notify-save|notify-test
 set -u
 WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -90,14 +90,19 @@ authed() {
     case "; ${HTTP_COOKIE:-}" in *"; ruinyan_session=$sess"*) return 0 ;; *) return 1 ;; esac
 }
 bool_json() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
-# 米家 hosts 只读区信息；没有该文件 exists=false，前端隐藏不报错
+# 米家 hosts 只读区信息；没有该文件 exists=false，前端隐藏不报错。
+# 带参数 1 时附全文 content（只读框展开直接看列表），预览等动作
+# 不带全文，免得每次回几十 KB。
 system_hosts_json() {
     sys="$(system_hosts_path)"
     if [ -n "$sys" ]; then
-        printf '{"exists":true,"path":"%s","entries":%s}' \
-            "$(json_escape "$sys")" "$(hosts_entry_count "$sys")"
+        sys_content=""
+        [ "${1:-}" = "1" ] && sys_content="$(cat "$sys" 2>/dev/null)"
+        printf '{"exists":true,"path":"%s","entries":%s,"content":"%s"}' \
+            "$(json_escape "$sys")" "$(hosts_entry_count "$sys")" \
+            "$(json_escape "$sys_content")"
     else
-        printf '{"exists":false,"path":"","entries":0}'
+        printf '{"exists":false,"path":"","entries":0,"content":""}'
     fi
 }
 # ruinyan.home 映射信息：局域网地址 + Tailscale 侧 MagicDNS/tailnet IP
@@ -148,7 +153,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|hosts-system-search|home-host|notify|notify-save|notify-test)
+    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -263,20 +268,8 @@ case "$action" in
                     "$(hosts_applied && echo true || echo false)" \
                     "$(file_sha256 "$HOSTS_FILE")" \
                     "$(json_escape "$content")" "$backups" \
-                    "$(system_hosts_json)" \
+                    "$(system_hosts_json 1)" \
                     "$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
-                ;;
-            hosts-system-search)
-                need_lib
-                sys="$(system_hosts_path)"
-                result="$(hosts_system_search "$(param q)")"
-                total="$(printf '%s\n' "$result" | head -n 1)"
-                matches="$(printf '%s\n' "$result" | tail -n +2 | while IFS= read -r l; do
-                    [ -n "$l" ] || continue
-                    printf '"%s",' "$(json_escape "$l")"; done | sed 's/,$//')"
-                header_json
-                printf '{"ok":true,"system":%s,"total":%s,"matches":[%s]}\n' \
-                    "$(system_hosts_json)" "${total:-0}" "$matches"
                 ;;
             hosts-preview|hosts-save)
                 need_lib; need_post

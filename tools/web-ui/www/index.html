@@ -25,7 +25,6 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 .warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
 label{display:block;margin:8px 0 4px;font-size:14px}
 input[type=text],input[type=password],input[type=url],input[type=search]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
-#hosts-system-q{width:260px;max-width:100%}
 #hosts-system-details{margin-top:10px}
 #hosts-system-details summary{cursor:pointer;padding:6px 0}
 #pw{width:220px;max-width:100%}
@@ -111,9 +110,7 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 <summary><b data-i18n="hostsSystemTitle">米家 hosts（只读）</b> · <b id="hosts-system-entries">—</b> <span data-i18n="hostsEntries">条数</span></summary>
 <p class="muted" data-i18n="hostsSystemNote">固件/米家那份不改，只读查看；保存我们的增量时以它为基准去重，冲突会提示选。</p>
 <div class="kv"><span data-i18n="hostsPath">文件</span><code id="hosts-system-path">—</code></div>
-<p><input id="hosts-system-q" type="search" data-i18n-ph="hostsSystemSearchPh" placeholder="搜域名或 IP">
-<button class="act" id="hosts-system-search" data-i18n="search">搜索</button></p>
-<pre id="hosts-system-results" hidden></pre>
+<textarea id="hosts-system-content" readonly spellcheck="false"></textarea>
 </details>
 </div>
 </div>
@@ -165,12 +162,11 @@ hostsNote:"一行一条：IP 域名。保存前先预览差异确认；旧版自
 hostsPath:"文件",hostsApplied:"dnsmasq 挂载",applied:"已挂载",notApplied:"未挂载",mountHosts:"挂载到 dnsmasq",mounting:"挂载中…",confirmMount:"挂载 hosts 到 dnsmasq？会重启 dnsmasq，解析短暂中断。",
 previewDiff:"预览差异",confirmSave:"确认保存",rollback:"回滚上一版",
 hostsSystemTitle:"米家 hosts（只读）",hostsSystemNote:"固件/米家那份不改，只读查看；保存我们的增量时以它为基准去重，冲突会提示选。",
-hostsEntries:"条数",search:"搜索",hostsSystemSearchPh:"搜域名或 IP",
+hostsEntries:"条数",
 hostsDupNote:"与米家 hosts 重复（同域名同 IP），保存时自动去掉：",
 hostsConflictNote:"与米家 hosts 冲突（同域名不同 IP），选一种再保存：",
 hostsConflictKeep:"保留我们的条目",hostsConflictDrop:"去掉冲突条目，用米家的",
 hostsConflictPick:"先选冲突怎么处理",
-hostsSystemNoMatch:"没搜到匹配条目。",hostsSystemMatches:"匹配 {n} 条",hostsSystemTruncated:"（只显示前 100 条）",
 noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
 notify:"提醒通道",
 notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。",
@@ -325,6 +321,7 @@ async function loadConfigPage(){
     if(sys.exists){
       document.getElementById("hosts-system-path").textContent=sys.path;
       document.getElementById("hosts-system-entries").textContent=sys.entries;
+      document.getElementById("hosts-system-content").value=sys.content||"";
     }
   }
   const n=await api("notify");
@@ -558,20 +555,6 @@ document.getElementById("hosts-save").onclick=async()=>{
   document.getElementById("hosts-msg").textContent=r.message||r.error||dict.requestFailed;
   if(r.ok)loadConfigPage();
 };
-document.getElementById("hosts-system-search").onclick=async()=>{
-  const q=document.getElementById("hosts-system-q").value.trim();
-  const pre=document.getElementById("hosts-system-results");
-  if(!q){pre.hidden=true;return;}
-  const r=await post("hosts-system-search",{q});
-  pre.hidden=false;
-  if(!r.ok){pre.textContent=r.error||dict.requestFailed;return;}
-  if(!r.matches||!r.matches.length){pre.textContent=dict.hostsSystemNoMatch;return;}
-  pre.textContent=dict.hostsSystemMatches.replace("{n}",r.total)
-    +(r.total>r.matches.length?" "+dict.hostsSystemTruncated:"")
-    +"\n"+r.matches.join("\n");
-};
-document.getElementById("hosts-system-q").addEventListener("keydown",e=>{
-  if(e.key==="Enter")document.getElementById("hosts-system-search").click();});
 document.getElementById("hosts-rollback").onclick=async()=>{
   if(!confirm(dict.confirm))return;
   const r=await post("hosts-rollback",{confirm:"1"});
