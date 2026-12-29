@@ -1085,25 +1085,25 @@ out="$(env PATH="$TMP/toolbin:$PATH" FILE_SHARE_IP=192.168.1.1 sh "$ROOT/tools/f
 case "$out" in *"只牵线不存文件"*) ok "share start 直传说明";; *) bad "share start 直传说明";; esac
 tok="$(ls "$TMP/share-test/www")"
 grep -q RTCPeerConnection "$TMP/share-test/www/$tok/index.html" \
-    && grep -q 'signal.cgi' "$TMP/share-test/www/$tok/index.html" \
+    && grep -q 'cgi-bin/signal.cgi' "$TMP/share-test/www/$tok/index.html" \
     && ok "share 页面 WebRTC 直传" || bad "share 页面 WebRTC 直传"
-[ ! -e "$TMP/share-test/www/$tok/upload.cgi" ] && [ ! -d "$TMP/share-test/files" ] \
+[ ! -e "$TMP/share-test/www/$tok/upload.cgi" ] && [ -x "$TMP/share-test/www/$tok/cgi-bin/signal.cgi" ] && [ ! -d "$TMP/share-test/files" ] \
     && ok "share 无暂存上传/目录" || bad "share 无暂存上传/目录"
 # 信令 CGI：offer 存取、ICE 追加、非法 kind 拒绝、超大拒绝
 printf '{"sdp":"offer-x"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=offer' CONTENT_LENGTH=17 \
-    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
-out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=offer' sh "$TMP/share-test/www/$tok/signal.cgi")"
+    sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi" >/dev/null
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=offer' sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi")"
 case "$out" in *offer-x*) ok "share 信令 offer 存取";; *) bad "share 信令 offer 存取";; esac
 printf '{"candidate":"c1"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=ice-a' CONTENT_LENGTH=18 \
-    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
+    sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi" >/dev/null
 printf '{"candidate":"c2"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=ice-a' CONTENT_LENGTH=18 \
-    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
-out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=ice-a' sh "$TMP/share-test/www/$tok/signal.cgi")"
+    sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi" >/dev/null
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=ice-a' sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi")"
 case "$out" in *c1*c2*) ok "share 信令 ICE 追加";; *) bad "share 信令 ICE 追加";; esac
-out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=evil' sh "$TMP/share-test/www/$tok/signal.cgi")"
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=evil' sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi")"
 case "$out" in *"400"*) ok "share 信令非法 kind 拒绝";; *) bad "share 信令非法 kind 拒绝";; esac
 out="$(printf 'x' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=offer' CONTENT_LENGTH=999999 \
-    sh "$TMP/share-test/www/$tok/signal.cgi")"
+    sh "$TMP/share-test/www/$tok/cgi-bin/signal.cgi")"
 case "$out" in *"413"*) ok "share 信令超大拒绝";; *) bad "share 信令超大拒绝";; esac
 out="$(sh "$ROOT/tools/file-share/file-share.sh" status)"
 case "$out" in *"mode=direct-only"*) ok "share status 直传模式";; *) bad "share status 直传模式";; esac

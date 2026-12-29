@@ -120,7 +120,7 @@ write_page(){ # write_page <目录> <分钟>
 <script>
 const \$=id=>document.getElementById(id),st=m=>\$("st").textContent=m;
 const room=(location.hash.match(/room=([A-Za-z0-9]+)/)||[])[1];
-async function sig(kind,body){const r=await fetch("signal.cgi?room="+curRoom+"&kind="+kind,
+async function sig(kind,body){const r=await fetch("cgi-bin/signal.cgi?room="+curRoom+"&kind="+kind,
  body?{method:"POST",body}:{cache:"no-store"});return r.ok?await r.text():"";}
 let curRoom=room||"",pc,dc,chunks=[],meta=null,got=0;
 function newPC(){pc=new RTCPeerConnection({iceServers:[]});
@@ -175,8 +175,9 @@ if(room){(async()=>{st("收到直传邀请，等对方文件…");newPC();
 </script></body></html>
 HTML
 }
-write_cgis(){ # write_cgis <目录>
-  cat > "$1/signal.cgi" <<CGI
+write_cgis(){ # write_cgis <目录>；uhttpd 只认 cgi-bin 前缀，放子目录
+  mkdir -p "$1/cgi-bin"
+  cat > "$1/cgi-bin/signal.cgi" <<CGI
 #!/bin/sh
 # WebRTC 信令中转：只存 offer/answer/ICE 小文本，不存文件
 room=\$(printf '%s' "\$QUERY_STRING" | tr '&' '\n' | sed -n 's/^room=//p' | tr -cd 'A-Za-z0-9' | cut -c1-32)
@@ -198,20 +199,23 @@ else
   else echo "Status: 404"; echo; fi
 fi
 CGI
-  chmod +x "$1/signal.cgi"
+  chmod +x "$1/cgi-bin/signal.cgi"
 }
 do_start(){ mins="${1:-30}"; case "$mins" in *[!0-9]*|'') echo "分钟要数字" >&2; return 2;; esac
   is_enabled || { echo "默认关，先 enable。" >&2; return 1; }
   ip="$(lan_ip)"; [ -n "$ip" ] || ip="${FILE_SHARE_IP:-}"
   [ -n "$ip" ] || { echo "取不到局域网 IP，不启动（不绑 0.0.0.0）。" >&2; return 1; }
-  tok="$(head -c 12 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')"; [ -n "$tok" ] || tok="t$(date +%s)"
+  # 小米 busybox 没 od，走 uuid/urandom+md5（与 web-ui 同法）
+  tok="$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-' | cut -c1-24)"
+  [ -n "$tok" ] || tok="$(head -c 32 /dev/urandom 2>/dev/null | md5sum 2>/dev/null | awk '{print $1}')"
+  [ -n "$tok" ] || tok="t$(date +%s)$$"
   cfg_set token "$tok"; cfg_set expire_epoch $(( $(now_epoch)+mins*60 ))
   mkdir -p "$SHARE_DIR/www/$tok" "$SHARE_DIR/signal"; chmod 700 "$SHARE_DIR"
   write_page "$SHARE_DIR/www/$tok" "$mins"
   write_cgis "$SHARE_DIR/www/$tok"
   port="$(cfg_get port 18081)"
   if command -v uhttpd >/dev/null 2>&1; then
-    uhttpd -p "$ip:$port" -h "$SHARE_DIR/www" -I index.html -f >/dev/null 2>&1 &
+    uhttpd -p "$ip:$port" -h "$SHARE_DIR/www" -I index.html -x "/$tok/cgi-bin" -f >/dev/null 2>&1 &
   elif command -v busybox >/dev/null 2>&1 && busybox httpd -h 2>&1 | grep -q .; then
     busybox httpd -p "$ip:$port" -h "$SHARE_DIR/www" >/dev/null 2>&1 &
   else echo "没 uhttpd/httpd，起不来。" >&2; return 1; fi
