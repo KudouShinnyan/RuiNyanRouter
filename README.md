@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
 | SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
 | 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
-| 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；配置页含改密码/hosts 编辑/提醒通道 |
+| 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；配置页含改端口/改密码/hosts 编辑/提醒通道 |
 | 断网监测/设备检测/唤醒/备份/来电/温度/暴露审计/固件SSH检测/WiFi二维码/信道扫描/流量统计 | 已实装，默认关 | `tools/` 下同名目录，纯 shell，管理器 `net/devices/wol/backup/power/temp/audit/fw-ssh/wifi-qr/channel/traffic` 转发，真机待验 |
 | portal/MQTT 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
 
@@ -98,7 +98,7 @@ sh tools/web-ui/web-ui.sh status
 ```
 
 浏览器打开 `http://<路由器局域网IP>:18080/`，默认密码 `ruinyan`，
-登录后在配置页改密码（验旧密码）。忘了密码 SSH 里一键重置回默认：
+登录后在配置页改密码（验旧密码）；端口被占用时启动自动顺延并明说实际端口，配置页可改端口。忘了密码 SSH 里一键重置回默认：
 `sh tools/web-ui/web-ui.sh reset-password`。配置页还能编辑 hosts
 （预览差异确认、备份回滚、关键域名保护，挂 dnsmasq addn-hosts）
 和提醒通道（Webhook/Telegram/PushPlus，默认关、带测试发送）。

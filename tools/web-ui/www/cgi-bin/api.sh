@@ -1,6 +1,6 @@
 #!/bin/sh
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
-# action=status|tools|config|login|logout|tailscale|change-password|
+# action=status|tools|config|set-port|login|logout|tailscale|change-password|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|
 #        notify|notify-save|notify-test
 set -u
@@ -110,7 +110,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|notify|notify-save|notify-test)
+    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -179,8 +179,10 @@ case "$action" in
                 hosts_lines=0
                 [ -f "$HOSTS_FILE" ] && hosts_lines="$(grep -cv '^[[:space:]]*\(#\|$\)' "$HOSTS_FILE" 2>/dev/null || echo 0)"
                 header_json
-                printf '{"ok":true,"placeholder":false,"port":%s,"password_is_default":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{"webhook_enabled":%s,"telegram_enabled":%s,"pushplus_enabled":%s}}\n' \
+                actual_port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)"
+                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{"webhook_enabled":%s,"telegram_enabled":%s,"pushplus_enabled":%s}}\n' \
                     "$(cfg_get port 18080)" \
+                    "$actual_port" \
                     "$(password_is_default && echo true || echo false)" \
                     "$(json_escape "$HOSTS_FILE")" \
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
@@ -189,6 +191,13 @@ case "$action" in
                     "$(bool_json "$(notify_get webhook_enabled 0)")" \
                     "$(bool_json "$(notify_get telegram_enabled 0)")" \
                     "$(bool_json "$(notify_get pushplus_enabled 0)")"
+                ;;
+            set-port)
+                need_lib; need_post
+                out="$(set_web_port "$(param port)")" || fail 400 "$out"
+                header_json
+                printf '{"ok":true,"port":%s,"message":"%s"}\n' \
+                    "$(cfg_get port 18080)" "$(json_escape "$out")"
                 ;;
             change-password)
                 need_lib; need_post

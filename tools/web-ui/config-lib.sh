@@ -68,6 +68,20 @@ password_is_default() {
     [ "$(cfg_get_from "$WEB_CONF" password_sha256 '')" = "$(sha256_of ruinyan)" ]
 }
 
+# ---------- 端口 ----------
+# 只许 1024-65535：避开官方界面/系统服务占的低端口
+valid_web_port() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]
+}
+# set_web_port <端口>：只改配置，下次 start/重启后生效；
+# 启动时被占会自动顺延，实际端口以 start 输出/status 为准
+set_web_port() {
+    valid_web_port "$1" || { echo "端口须是 1024-65535 的数字"; return 1; }
+    cfg_set_in "$WEB_CONF" port "$1" || { echo "写入配置失败（权限？）"; return 1; }
+    echo "端口已改成 $1，重启网页界面后生效（SSH 里 web-ui.sh stop 再 start）"
+}
+
 # ---------- hosts ----------
 # 关键域名保护：路由器后台/系统名被 hosts 劫持会进不了后台或解析错乱，
 # 直接拒绝保存（小米后台名来自固件 /tmp/hosts 实测同类）。

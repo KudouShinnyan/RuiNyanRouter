@@ -53,7 +53,12 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 <div class="card" id="tool-out-card" hidden><pre id="tool-out"></pre></div></section>
 <section id="page-config" hidden>
 <div class="card"><h2 data-i18n="config">配置</h2>
-<div class="kv"><span data-i18n="port">端口</span><b id="cfg-port">—</b></div>
+<div class="kv"><span data-i18n="actualPort">实际端口</span><b id="cfg-actual-port">—</b></div>
+<label data-i18n="port">端口</label>
+<input id="cfg-port" type="number" min="1024" max="65535" style="width:140px;max-width:100%">
+<button class="act" id="do-set-port" data-i18n="savePort">保存端口</button>
+<p class="muted" data-i18n="portNote">改完重启网页界面生效；启动时端口被占用会自动顺延到空闲端口，实际端口看上面。</p>
+<p id="port-msg"></p>
 <p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码，建议下面改掉。</p>
 </div>
 
@@ -111,7 +116,7 @@ devices:"在线设备",memory:"内存",flash:"闪存",uptime:"已运行",availab
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
 installed:"已安装",notInstalled:"未安装",running:"运行中",webUi:"网页界面",
-port:"端口",days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点",
+port:"端口",actualPort:"实际端口",savePort:"保存端口",portNote:"改完重启网页界面生效；启动时端口被占用会自动顺延到空闲端口，实际端口看上面。",days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点",
 forgotPw:"忘了密码？SSH 跑",forgotPw2:"重置。",
 defaultPwWarn:"还在用默认密码，建议下面改掉。",
 changePassword:"改密码",oldPassword:"旧密码",newPassword:"新密码（至少 6 位）",
@@ -195,7 +200,8 @@ function render(){
     bindCmds();
   }
   if(lastConfig){
-    document.getElementById("cfg-port").textContent=lastConfig.port;
+    document.getElementById("cfg-port").value=lastConfig.port;
+    document.getElementById("cfg-actual-port").textContent=lastConfig.actual_port||lastConfig.port;
     document.getElementById("cfg-default-pw").hidden=!lastConfig.password_is_default;
   }
 }
@@ -252,6 +258,11 @@ function bindCmds(){
     document.getElementById("tool-out-card").hidden=false;
     document.getElementById("tool-out").textContent=r.output||(r.ok?"OK":dict.unknown); refresh();});
 }
+document.getElementById("do-set-port").onclick=async()=>{
+  const r=await post("set-port",{port:document.getElementById("cfg-port").value});
+  document.getElementById("port-msg").textContent=r.message||r.error||dict.unknown;
+  if(r.ok){lastConfig=await api("config"); render();}
+};
 document.getElementById("do-change-pw").onclick=async()=>{
   const msg=document.getElementById("pw-msg");
   const np=document.getElementById("pw-new").value;

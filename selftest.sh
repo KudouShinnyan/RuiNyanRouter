@@ -280,6 +280,41 @@ out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
 case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具页接口" ;; esac
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
+# 端口：配置页改端口（合法落盘/非法拒绝），改回默认
+out="$(printf 'port=18099' | cgi POST 'action=set-port' 10 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'"port":18099'*) ok "web 配置页改端口" ;; *) bad "web 配置页改端口" ;; esac
+out="$(printf 'port=80' | cgi POST 'action=set-port' 7 "ruinyan_session=$token")"
+case "$out" in *'"ok":false'*) ok "web 改端口拒绝低端口" ;; *) bad "web 改端口拒绝低端口" ;; esac
+check "web set-port 示例" sh "$ROOT/tools/web-ui/web-ui.sh" set-port 18080
+# 端口冲突：假 netstat 报 18080/18081 被占，假 uhttpd 记录绑定，
+# start 应顺延到 18082 并明说实际端口，配置端口不变
+cat > "$TMP/bin/netstat" <<'EOS'
+#!/bin/sh
+for p in $FAKE_OCCUPIED; do
+    echo "tcp        0      0 192.168.1.1:$p        0.0.0.0:*               LISTEN"
+done
+EOS
+cat > "$TMP/bin/uhttpd" <<'EOS'
+#!/bin/sh
+echo "uhttpd $*" >> "${UHTTPD_LOG:?}"
+exit 0
+EOS
+chmod +x "$TMP/bin/netstat" "$TMP/bin/uhttpd"
+export UHTTPD_LOG="$TMP/uhttpd.log"; : > "$UHTTPD_LOG"
+out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18080 18081' \
+    WEB_UI_LAN_IP=192.168.1.1 WEB_UI_TAILNET_IP= \
+    sh "$ROOT/tools/web-ui/web-ui.sh" start 2>&1)"
+case "$out" in *"18080 被占用"*"顺延到空闲端口 18082"*"实际端口 18082"*) ok "web 端口被占顺延并明说实际端口" ;; *) bad "web 端口被占顺延并明说实际端口" ;; esac
+grep -q '192.168.1.1:18082' "$UHTTPD_LOG" \
+    && ok "web 顺延后绑实际端口" || bad "web 顺延后绑实际端口"
+[ "$(cat "$RUINYAN_ROUTER_WEB_STATE/web-ui.port")" = "18082" ] \
+    && ok "web 状态文件记实际端口" || bad "web 状态文件记实际端口"
+grep -q '^port=18080$' "$RUINYAN_ROUTER_CONFIG/web-ui.conf" \
+    && ok "web 顺延不改配置端口" || bad "web 顺延不改配置端口"
+out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18082' \
+    sh "$ROOT/tools/web-ui/web-ui.sh" status)"
+case "$out" in *"port=18080"*"actual_port=18082"*"running=yes"*) ok "web status 报配置与实际端口" ;; *) bad "web status 报配置与实际端口" ;; esac
+rm -f "$RUINYAN_ROUTER_WEB_STATE/web-ui.port"
 out="$(printf 'cmd=update' | cgi POST 'action=tailscale' 10 "ruinyan_session=$token")"
 case "$out" in *"400"*) ok "web 更新须确认" ;; *) bad "web 更新须确认" ;; esac
 out="$(printf 'cmd=rm%%20-rf' | cgi POST 'action=tailscale' 12 "ruinyan_session=$token")"

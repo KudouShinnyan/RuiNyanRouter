@@ -2,8 +2,9 @@
 # RuiNyanRouter 网页管理界面：轻量静态页 + busybox httpd CGI 小接口。
 # 默认关：没启用不启动；只绑局域网与 tailnet 地址，不绑 0.0.0.0；
 # 要登录，默认密码 ruinyan（网页配置页改密码验旧密码；忘了密码
-# SSH 里 reset-password 一键回默认）；端口默认 18080，与官方管理
-# 界面不打架。SSH 里 enable 后 start 即可。hosts/提醒通道逻辑与
+# SSH 里 reset-password 一键回默认）；端口默认 18080（配置页或
+# set-port 可改），启动前检测占用、被占自动顺延找空闲端口并明说
+# 实际端口，不跟官方界面打架。SSH 里 enable 后 start 即可。hosts/提醒通道逻辑与
 # 网页共用 config-lib.sh。
 set -u
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -50,6 +51,41 @@ detect_tailnet_ip() {
     ip -4 addr 2>/dev/null | awk '/inet 100\./{sub(/\/.*/,"",$2); print $2; exit}'
 }
 
+valid_web_port() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]
+}
+port_in_use() { # port_in_use <端口>：有进程在监听返回 0
+    if command -v netstat >/dev/null 2>&1; then
+        netstat -tln 2>/dev/null | awk -v p=":$1" '$4 ~ p"$" {f=1} END{exit !f}'
+    elif command -v ss >/dev/null 2>&1; then
+        ss -tln 2>/dev/null | awk -v p=":$1" '$4 ~ p"$" {f=1} END{exit !f}'
+    else
+        return 1
+    fi
+}
+# 自己已在跑的实际端口（状态文件记的端口仍被监听才算），没跑回空
+own_running_port() {
+    p="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || true)"
+    [ -n "$p" ] && port_in_use "$p" || return 0
+    # 状态文件可能残留、端口已被别的进程占了：能看到监听 PID 时
+    # 核对是不是 httpd，不是就不算自己在跑（照常顺延启动）
+    pid="$(netstat -tlnp 2>/dev/null | awk -v q=":$p" '$4 ~ q"$" {v=$NF; sub(/\/.*/,"",v); print v; exit}')"
+    case "$pid" in ''|*[!0-9]*) printf '%s\n' "$p"; return 0 ;; esac
+    if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'httpd'; then
+        printf '%s\n' "$p"
+    fi
+}
+# pick_free_port <起始端口>：从起始往后最多顺延 20 个找空闲
+pick_free_port() {
+    p="$1"; end=$((p + 20)); [ "$end" -gt 65535 ] && end=65535
+    while [ "$p" -le "$end" ]; do
+        port_in_use "$p" || { printf '%s\n' "$p"; return 0; }
+        p=$((p + 1))
+    done
+    return 1
+}
+
 # hosts/提醒通道与网页共用一份逻辑；lib 缺失时基础命令照常，
 # 相关子命令明确报错。
 LIB="$SELF_DIR/config-lib.sh"
@@ -76,7 +112,9 @@ usage() {
   hosts-apply     校验并挂载 hosts 到 dnsmasq（网页保存没挂上时 SSH 补挂）
   hosts-rollback  回滚 hosts 到最近一份备份
   notify-test <webhook|telegram|pushplus>  测试发送提醒通道
-  start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT）
+  set-port <端口> 改端口（1024-65535，配置页也能改；重启后生效）
+  start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT，
+                  被占用自动顺延找空闲端口并明说实际端口）
   stop            停掉
 EOF
 }
@@ -85,10 +123,17 @@ case "${1:-status}" in
     status)
         echo "enabled=$(cfg_get enabled 0)"
         echo "port=$(cfg_get port $PORT_DEFAULT)"
+        actual="$(own_running_port)"
+        echo "actual_port=${actual:-$(cfg_get port $PORT_DEFAULT)}"
         echo "password_set=$([ -n "$(cfg_get password_sha256 '')" ] && echo yes || echo no)"
-        if netstat -tln 2>/dev/null | grep -q ":$(cfg_get port $PORT_DEFAULT) "; then
-            echo "running=yes"
-        else echo "running=no"; fi
+        if [ -n "$actual" ]; then echo "running=yes"; else echo "running=no"; fi
+        ;;
+    set-port)
+        need_lib
+        set_web_port "${2:-}" || exit 1
+        actual="$(own_running_port)"
+        [ -n "$actual" ] && echo "当前还在跑实际端口 $actual，stop 再 start 后换新端口。"
+        true
         ;;
     enable) cfg_set enabled 1; echo "已启用。start 后用默认密码 ruinyan 登录，按需 set-password 修改。" ;;
     disable)
@@ -153,7 +198,19 @@ case "${1:-status}" in
         if command -v uhttpd >/dev/null 2>&1; then server=uhttpd
         elif command -v busybox >/dev/null 2>&1; then server="busybox httpd"
         else echo "缺 uhttpd/busybox httpd，没法启动" >&2; exit 1; fi
-        port="$(cfg_get port $PORT_DEFAULT)"
+        configured_port="$(cfg_get port $PORT_DEFAULT)"
+        valid_web_port "$configured_port" \
+            || { echo "配置端口不合法: $configured_port（须 1024-65535，set-port 改一个）" >&2; exit 1; }
+        actual="$(own_running_port)"
+        if [ -n "$actual" ]; then
+            echo "网页界面已在运行，实际端口 $actual（配置端口 $configured_port）。要换端口先 stop 再 start。"
+            exit 0
+        fi
+        port="$(pick_free_port "$configured_port")" \
+            || { echo "端口 $configured_port 起连续 21 个都被占用，set-port 换个端口再 start" >&2; exit 1; }
+        if [ "$port" != "$configured_port" ]; then
+            echo "端口 $configured_port 被占用，自动顺延到空闲端口 $port（配置未改，配置页/set-port 可改）。"
+        fi
         lan="${WEB_UI_LAN_IP:-$(detect_lan_ip)}"
         tailnet="${WEB_UI_TAILNET_IP:-$(detect_tailnet_ip)}"
         binds=""
@@ -177,7 +234,7 @@ case "${1:-status}" in
         $server -h "$SELF_DIR/www" $index_opt $binds || { echo "启动失败（$server）" >&2; exit 1; }
         # httpd 自后台；记监听端口供 stop 按端口找
         echo "$port" > "$STATE_DIR/web-ui.port"
-        echo "已启动（$server）: $binds（官方界面端口不受影响）"
+        echo "已启动（$server），实际端口 $port: $binds（官方界面端口不受影响）"
         ;;
     stop)
         port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port $PORT_DEFAULT)"
