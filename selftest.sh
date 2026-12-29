@@ -2019,5 +2019,11 @@ grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'install-core' "$ROOT/tools/web-ui/www/index.html" \
   && ok "extras/clash 内核网页卡+四语+API 白名单" || bad "extras/clash 内核网页卡+四语+API 白名单"
 
+grep -q 'TOP_PAGES=\["home","devices","network","wifi","proxy","extras","files","tools","config"\]' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'id="page-proxy"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'id="page-extras"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"navDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"navProxy"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && ok "网页顶层九分类单层导航+四语" || bad "网页顶层九分类单层导航+四语"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

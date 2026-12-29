@@ -477,5 +477,9 @@
  "extrasUninstallKeep": "{name} を削除？バイナリのみ（フラッシュ/RAM 共通）、設定は保持。",
  "extrasUninstallClean": "{name} を完全削除？設定も削除され戻せません。",
  "catAll": "すべて",
- "sidebarToggle": "サイドバー開閉"
+ "sidebarToggle": "サイドバー開閉",
+ "navDevices": "デバイス",
+ "navProxy": "プロキシ",
+ "navExtras": "Extras",
+ "navFiles": "ダウンロード/ファイル"
 }

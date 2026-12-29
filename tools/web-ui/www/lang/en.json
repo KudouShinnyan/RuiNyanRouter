@@ -484,5 +484,9 @@
  "extrasUninstallKeep": "Delete {name}? Binary only (flash/RAM alike), config kept.",
  "extrasUninstallClean": "Delete {name} completely? Config deleted too, cannot undo.",
  "catAll": "All",
- "sidebarToggle": "Collapse/expand sidebar"
+ "sidebarToggle": "Collapse/expand sidebar",
+ "navDevices": "Devices",
+ "navProxy": "Proxy",
+ "navExtras": "Extras",
+ "navFiles": "Downloads / files"
 }
