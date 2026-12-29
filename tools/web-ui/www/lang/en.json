@@ -295,5 +295,12 @@
  "wifiShareLink": "WiFi share link (valid 24h)",
  "modeAuto": "Auto (follow firmware)",
  "modeApi": "Firmware API",
- "modeCompat": "Compatibility"
+ "modeCompat": "Compatibility",
+ "routeNone": "neither",
+ "featDevices": "Devices",
+ "featWifi": "WiFi",
+ "featNetwork": "Network",
+ "featFirewall": "Firewall",
+ "featSystem": "System",
+ "featLogs": "Logs"
 }

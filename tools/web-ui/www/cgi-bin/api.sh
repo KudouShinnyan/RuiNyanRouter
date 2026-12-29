@@ -241,8 +241,11 @@ tools_items_json() {
             *)
                 if [ "$_kind" = "manual" ]; then _enabled=true
                 elif tool_enabled "$_id"; then _enabled=true; fi
-                [ "$_enabled" = "true" ] && [ "$_present" = "true" ] \
-                    && _detail="$(tool_detail "$_id")"
+                # firmware-api 未启用也给 detail：API/兼容标注与模式
+                # 切换不该被开关藏起来（status 只读探测，无副作用）
+                if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_id" = "firmware-api" ]; }; then
+                    _detail="$(tool_detail "$_id")"
+                fi
                 if [ "$_id" = "wifi-qr" ]; then
                     _sp="$(wifi_qr_share_path)"
                     [ -n "$_sp" ] && _detail="$_detail
@@ -438,9 +441,12 @@ case "$action" in
                     router-ssh:install)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
-                # 开关类工具未启用只许 enable，其余操作先启用
+                # 开关类工具未启用只许 enable，其余操作先启用；
+                # 例外 firmware-api 的 check/set-mode 只是探测/切模式，
+                # 未启用也放行，标注才看得见、切得动（tick 仍受开关管）
                 if [ "$(tool_kind "$tid")" = "switch" ] && [ "$top" != "enable" ] \
-                    && ! tool_enabled "$tid"; then
+                    && ! tool_enabled "$tid" \
+                    && ! { [ "$tid" = "firmware-api" ] && { [ "$top" = "check" ] || [ "$top" = "set-mode" ]; }; }; then
                     fail 400 "先启用这个工具"
                 fi
                 # 白名单：tool:op -> 固定 argv，参数只作单独 argv 传，

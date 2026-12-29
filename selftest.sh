@@ -415,6 +415,18 @@ grep -q 'id="term-input"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端输入行确认开启四语" || bad "web 终端输入行确认开启四语"
+# API/兼容标注：未启用也给 routes detail、相关卡片挂徽标、未启用可 check/切模式
+out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
+case "$out" in *'"id":"firmware-api"'*'routes: devices='*)
+    ok "web firmware-api 未启用也标API/兼容" ;; *) bad "web firmware-api 未启用也标API/兼容" ;; esac
+_body='tool=firmware-api&op=check'
+out="$(printf '%s' "$_body" | cgi POST 'action=tool' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'route='*) ok "web firmware-api 未启用可check看标注" ;; *) bad "web firmware-api 未启用可check看标注" ;; esac
+grep -q 'parseFwRoutes(t.items' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'FW_ROUTE_TOOLS' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'route-chips' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"featDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && ok "web 相关工具卡片挂API/兼容徽标" || bad "web 相关工具卡片挂API/兼容徽标"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认
