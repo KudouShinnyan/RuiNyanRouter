@@ -442,7 +442,7 @@
  "clashUninstallCore": "刪除內核（保留設定）",
  "fieldClashCore": "內核 mihomo-slim / sing-box-slim",
  "tool-extras": "Extras 組件",
- "desc-extras": "可選附加組件按需拉取/刪除（預設關）：鏡像優先、sha256 校驗，不自動啟動。",
+ "desc-extras": "可選附加組件按需拉取/刪除（預設關）：閃存模式重啟還在，RAM 模式開機重新下載；鏡像優先、sha256 校驗。",
  "fieldExtrasComponent": "組件名（list 看清單）",
  "extrasList": "組件清單",
  "extrasInstall": "安裝組件",
@@ -468,5 +468,9 @@
  "setWanBtn": "改 WAN 方式",
  "firewallBtn": "防火牆狀態",
  "wanPingBtn": "WAN ping 開關",
- "factoryResetBtn": "恢復出廠說明"
+ "factoryResetBtn": "恢復出廠說明",
+ "extrasFlash": "裝閃存",
+ "extrasRam": "裝RAM",
+ "extrasModeFlash": "閃存",
+ "extrasModeRam": "RAM"
 }

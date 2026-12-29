@@ -37,8 +37,11 @@ usage() { cat <<EOF
   status                 状态（默认关、已装组件与体积）
   enable|disable         开关本卡（默认关）
   list                   组件清单（已装/未装，状态以 Extras 仓为准）
-  install <组件> --confirm [--to flash|memory|external:<目录>]
-                         按需拉取精简组件（镜像优先+sha256 校验）
+  install <组件> --confirm [--mode flash|ram] [--to external:<目录>]
+                         按需拉取（镜像优先+sha256）；flash 装 /data 重启还在，
+                         ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件），
+                         闪存不够时用 ram；切换模式自动清理旧位置
+  boot                   开机恢复：ram 模式组件重新下载校验，失败明说不假装运行
   uninstall <组件> --confirm   删除组件（不删你的配置数据目录外文件）
 组件：$COMPONENTS
 成品在 RuiNyanRouter-Extras Releases；没发布的组件会明说还没出包。
@@ -81,8 +84,8 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp（list 看清单）" >&2; return 2; }
     confirm=0; to="flash"
     for a in "$@"; do case "$a" in
-        --confirm) confirm=1 ;; --to) ;;
-        flash|memory|external:*) to="$a" ;;
+        --confirm) confirm=1 ;; --to|--mode) ;;
+        flash) to="flash" ;; ram|memory) to="ram" ;; external:*) to="$a" ;;
         *) echo "install 不认参数：$a" >&2; return 2 ;;
     esac; done
     [ "$confirm" = 1 ] || { echo "install 要 --confirm（下载并安装 $comp）。" >&2; return 2; }
@@ -90,14 +93,14 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     ver="$(latest_version "$comp")" || { echo "$comp 还没出包或查不到 Extras Releases（上游跟随构建中/未做，看 Extras 仓状态表），没装。" >&2; return 1; }
     case "$to" in
         flash) base="$EXTRAS_DIR" ;;
-        memory) base="/tmp/extras"; echo "装到内存 /tmp/extras：重启就没。" ;;
+        ram) base="/tmp/extras"; echo "RAM 模式装 /tmp/extras：每次开机重新下载校验，配置仍存闪存。" ;;
         external:*) base="${to#external:}"; [ -d "$base" ] || { echo "外存目录不存在：$base" >&2; return 1; } ;;
     esac
     mkdir -p "$base" 2>/dev/null || { echo "建不了目录 $base" >&2; return 1; }
     avail_kb="$(df -kP "$base" 2>/dev/null | awk 'NR==2{print $4}')"
     case "$avail_kb" in ''|*[!0-9]*) avail_kb=999999 ;; esac
     if [ "$to" = "flash" ] && [ "$avail_kb" -lt 10240 ]; then
-        echo "闪存只剩 ${avail_kb}KB，不够装（预留 10MB），没硬塞。可选 --to memory 或 --to external:<已挂载目录>。" >&2
+        echo "闪存只剩 ${avail_kb}KB，不够装（预留 10MB），没硬塞。可选 --mode ram 或 --to external:<已挂载目录>。" >&2
         return 1; fi
     asset="$comp-slim-$a-$ver.gz"
     urlbase="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$comp-slim-$ver"
@@ -121,9 +124,16 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
              || { rm -rf "$tmpd"; echo "解压失败，没安装。" >&2; return 1; } ;;
     esac
     rm -rf "$tmpd"
+    # 切换模式清理旧位置
+    case "$to" in
+        flash) rm -rf "/tmp/extras/$comp" ;;
+        ram) rm -rf "$EXTRAS_DIR/$comp" ;;
+    esac
     cfg_set "installed_$comp" "$ver"
+    cfg_set "mode_$comp" "$to"
+    cfg_set "dir_$comp" "$dest"
     kb="$(du -sk "$dest" 2>/dev/null | awk '{print $1}')"
-    echo "$comp 精简版已装：$ver $a ${kb}KB -> $dest（sha256 已校验，本卡不自动启动）。"
+    echo "$comp 精简版已装：$ver $a ${kb}KB 模式=$to -> $dest（sha256 已校验，本卡不自动启动）。"
 }
 do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
@@ -133,7 +143,7 @@ do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     for d in "$EXTRAS_DIR/$comp" "/tmp/extras/$comp"; do
         [ -d "$d" ] && { rm -rf "$d"; removed=1; echo "已删 $d"; }
     done
-    cfg_set "installed_$comp" ""
+    cfg_set "installed_$comp" ""; cfg_set "mode_$comp" ""; cfg_set "dir_$comp" ""
     [ "$removed" = 1 ] || echo "$comp 本来就没装。"
 }
 case "${1:-status}" in
@@ -141,18 +151,42 @@ case "${1:-status}" in
         echo "extras_dir=$EXTRAS_DIR"; echo "arch=$(arch)"
         for c in $COMPONENTS; do
             v="$(cfg_get "installed_$c" '')"
-            [ -n "$v" ] && echo "installed_$c=$v"
+            if [ -n "$v" ]; then
+                echo "installed_$c=$v"
+                echo "mode_$c=$(cfg_get "mode_$c" flash)"
+                d="$(cfg_get "dir_$c" '')"
+                [ -n "$d" ] && [ -d "$d" ] && echo "size_kb_$c=$(du -sk "$d" 2>/dev/null | awk '{print $1}')"
+            fi
         done ;;
     enable) cfg_set enabled 1; echo "extras 已启用（可按需拉取组件，组件不会自动启动）。" ;;
     disable) cfg_set enabled 0; echo "extras 已关闭。" ;;
     list) for c in $COMPONENTS; do
             v="$(cfg_get "installed_$c" '')"
-            if [ -n "$v" ]; then echo "$c 已装 $v"; else echo "$c 未装"; fi
+            if [ -n "$v" ]; then
+                d="$(cfg_get "dir_$c" '')"; kb=0
+                [ -n "$d" ] && [ -d "$d" ] && kb="$(du -sk "$d" 2>/dev/null | awk '{print $1}')"
+                echo "$c 已装 $v 模式=$(cfg_get "mode_$c" flash) ${kb}KB"
+            else echo "$c 未装"; fi
         done
         echo "状态/体积/砍留见 RuiNyanRouter-Extras 仓状态表；没出包的 install 会明说。" ;;
     install) shift; do_install "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
-    tick) echo "extras 无定时任务。" ;;
+    boot|tick)
+        # 开机恢复 ram 模式：文件不在了就重新下载校验；失败明说，不假装运行
+        is_enabled || { echo "extras 默认关，跳过开机恢复。"; exit 0; }
+        rc=0
+        for c in $COMPONENTS; do
+            [ "$(cfg_get "mode_$c" '')" = "ram" ] || continue
+            d="$(cfg_get "dir_$c" "/tmp/extras/$c")"
+            if [ -d "$d" ] && [ -n "$(ls "$d" 2>/dev/null)" ]; then
+                echo "$c RAM 模式文件还在（$d）。"
+            else
+                echo "$c RAM 模式开机重新下载校验…"
+                EXTRAS_VERSION="$(cfg_get "installed_$c" '')" do_install "$c" --confirm --mode ram \
+                    || { echo "$c 开机下载失败：组件未就绪，不假装运行，网络恢复后 extras.sh boot 重试。" >&2; rc=1; }
+            fi
+        done
+        exit $rc ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac

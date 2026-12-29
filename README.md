@@ -59,7 +59,7 @@
 | VPN 客户端 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/vpn-client/`，已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
 | 固件版本检查 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
 | 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：Extras 按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
-| Extras 组件 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除（镜像优先、sha256 校验），成品在 RuiNyanRouter-Extras Releases |
+| Extras 组件 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 
 ## 快速开始
 

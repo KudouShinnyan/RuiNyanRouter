@@ -442,7 +442,7 @@
  "clashUninstallCore": "コア削除（設定保持）",
  "fieldClashCore": "コア mihomo-slim / sing-box-slim",
  "tool-extras": "Extras コンポーネント",
- "desc-extras": "任意追加コンポーネントを必要時に取得/削除（デフォルトOFF）：ミラー優先、sha256 検証、自動起動なし。",
+ "desc-extras": "任意追加コンポーネント（デフォルトOFF）：フラッシュは再起動後も保持、RAM は起動時に再取得。ミラー優先、sha256 検証。",
  "fieldExtrasComponent": "コンポーネント名（list で一覧）",
  "extrasList": "コンポーネント一覧",
  "extrasInstall": "インストール",
@@ -468,5 +468,9 @@
  "setWanBtn": "WAN方式変更",
  "firewallBtn": "ファイアウォール状態",
  "wanPingBtn": "WAN ping 切替",
- "factoryResetBtn": "初期化の案内"
+ "factoryResetBtn": "初期化の案内",
+ "extrasFlash": "フラッシュ",
+ "extrasRam": "RAM",
+ "extrasModeFlash": "フラッシュ",
+ "extrasModeRam": "RAM"
 }

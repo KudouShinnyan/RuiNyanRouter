@@ -449,7 +449,7 @@
  "clashUninstallCore": "Delete core (keep config)",
  "fieldClashCore": "Core mihomo-slim / sing-box-slim",
  "tool-extras": "Extras components",
- "desc-extras": "Optional add-on components, download on demand / delete (off by default): mirror first, sha256 checked, never auto-started.",
+ "desc-extras": "Optional add-ons on demand (off by default): flash mode survives reboot, RAM mode re-downloads at boot; mirror first, sha256 checked.",
  "fieldExtrasComponent": "Component name (list to see all)",
  "extrasList": "Component list",
  "extrasInstall": "Install component",
@@ -475,5 +475,9 @@
  "setWanBtn": "Set WAN mode",
  "firewallBtn": "Firewall status",
  "wanPingBtn": "WAN ping on/off",
- "factoryResetBtn": "Factory reset info"
+ "factoryResetBtn": "Factory reset info",
+ "extrasFlash": "Flash",
+ "extrasRam": "RAM",
+ "extrasModeFlash": "Flash",
+ "extrasModeRam": "RAM"
 }

@@ -866,7 +866,7 @@ case "$action" in
                     clash-card:install-core) set -- install-core --confirm ;;
                     clash-card:uninstall-core) set -- uninstall-core --confirm ;;
                     extras:enable|extras:disable|extras:list) set -- "$top" ;;
-                    extras:install) set -- install "$a1" --confirm ;;
+                    extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) set -- uninstall "$a1" --confirm ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
