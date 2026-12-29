@@ -300,7 +300,7 @@ case "$action" in
                 out="$(HOSTS_CONFLICT_CHOICE="$choice" hosts_save "$tmp_new")"; rc=$?
                 rm -f "$tmp_new"
                 # rc=3 有冲突没选：409 带冲突清单，前端选完重新预览保存
-                [ "$rc" = "3" ] && printf 'Status: 409\r\n'
+                [ "$rc" = "3" ] && printf 'Status: 409 Conflict\r\n'
                 header_json
                 printf '{"ok":%s,"applied":%s,"message":"%s","diff":"%s","base_hash":"%s","duplicates":[%s],"conflicts":[%s]}\n' \
                     "$([ "$rc" = "0" ] || [ "$rc" = "2" ] && echo true || echo false)" \
