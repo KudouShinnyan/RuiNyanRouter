@@ -1864,6 +1864,10 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 每卡最多一个保存设置按钮" || bad "web 每卡最多一个保存设置按钮"
+! grep -q '已实装<br>\|实验<br>' "$ROOT/README.md" "$ROOT/docs/tools-status.md" \
+    && grep -q '已实装&nbsp;·&nbsp;默认关' "$ROOT/README.md" \
+    && grep -q '已实装&nbsp;·&nbsp;默认关' "$ROOT/docs/tools-status.md" \
+    && ok "README 状态列横排不竖排" || bad "README 状态列横排不竖排"
 grep -q 'filter(j=>j.args.some' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"saveNothing"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && ok "web 保存全部跳过空字段" || bad "web 保存全部跳过空字段"
