@@ -74,6 +74,12 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   受保护不能改（localhost、miwifi.com 及子域、运营商后台名等，
   劫持了会进不了路由器后台）。
 - dnsmasq 重启失败自动回滚上一版再重启，不留半成品。
+- 米家/固件自带 hosts（如小米 `/data/etc/custom_hosts`）只读
+  展示条数并可搜索，不改它（米家再保存会整份覆盖、入口长度
+  受限）；两份并列挂 dnsmasq 一起生效。保存我们的增量时以
+  米家那份为基准去重：同域名同 IP 自动去掉不重复存，同域名
+  不同 IP 提示冲突，选保留我们的或去掉用米家的。没有米家
+  hosts 文件的路由器自动隐藏该区、不报错，保存照常。
 - CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
   未挂载，页面上点「挂载到 dnsmasq」补挂（文件还没有会先建
   空文件），或 SSH 里补挂：`sh tools/web-ui/web-ui.sh hosts-apply`

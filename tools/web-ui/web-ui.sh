@@ -164,6 +164,10 @@ case "${1:-status}" in
         echo "hosts 文件: $HOSTS_FILE"
         if hosts_applied; then echo "dnsmasq 挂载: 已挂载"; else echo "dnsmasq 挂载: 未挂载"; fi
         if [ -f "$HOSTS_FILE" ]; then cat "$HOSTS_FILE"; else echo "（还没有 hosts 文件，网页配置页里编辑保存）"; fi
+        sys_hosts="$(system_hosts_path)"
+        if [ -n "$sys_hosts" ]; then
+            echo "米家 hosts（只读，保存时以它为基准去重）: $sys_hosts（$(hosts_entry_count "$sys_hosts") 条）"
+        fi
         bak="$(hosts_latest_backup)"
         [ -n "$bak" ] && echo "最近备份: $bak"
         true

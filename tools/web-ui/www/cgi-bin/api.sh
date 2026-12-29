@@ -2,6 +2,7 @@
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
 # action=status|tools|config|set-port|login|logout|tailscale|change-password|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
+#        hosts-system-search|
 #        notify|notify-save|notify-test
 set -u
 WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,6 +90,26 @@ authed() {
     case "; ${HTTP_COOKIE:-}" in *"; ruinyan_session=$sess"*) return 0 ;; *) return 1 ;; esac
 }
 bool_json() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
+# 米家 hosts 只读区信息；没有该文件 exists=false，前端隐藏不报错
+system_hosts_json() {
+    sys="$(system_hosts_path)"
+    if [ -n "$sys" ]; then
+        printf '{"exists":true,"path":"%s","entries":%s}' \
+            "$(json_escape "$sys")" "$(hosts_entry_count "$sys")"
+    else
+        printf '{"exists":false,"path":"","entries":0}'
+    fi
+}
+# hosts_prepare_save 报告 -> duplicates/conflicts JSON 数组
+cross_json() { # cross_json <报告> <dup|conflict>
+    printf '%s\n' "$1" | awk -F '\t' -v kind="$2" '
+        $1==kind {
+            if (kind=="dup")
+                printf "%s{\"domain\":\"%s\",\"ip\":\"%s\"}", (c++?",":""), $2, $3
+            else
+                printf "%s{\"domain\":\"%s\",\"ours\":\"%s\",\"system\":\"%s\"}", \
+                    (c++?",":""), $2, $3, $4 }'
+}
 
 action="$(param action)"; [ -n "$action" ] || action=status
 
@@ -110,7 +131,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|notify|notify-save|notify-test)
+    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|hosts-system-search|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -218,12 +239,25 @@ case "$action" in
                 backups="$(ls -t "$HOSTS_FILE".bak-* 2>/dev/null | while IFS= read -r b; do
                     printf '"%s",' "$(json_escape "$(basename "$b")")"; done | sed 's/,$//')"
                 header_json
-                printf '{"ok":true,"path":"%s","exists":%s,"applied":%s,"base_hash":"%s","content":"%s","backups":[%s]}\n' \
+                printf '{"ok":true,"path":"%s","exists":%s,"applied":%s,"base_hash":"%s","content":"%s","backups":[%s],"system":%s}\n' \
                     "$(json_escape "$HOSTS_FILE")" \
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
                     "$(hosts_applied && echo true || echo false)" \
                     "$(file_sha256 "$HOSTS_FILE")" \
-                    "$(json_escape "$content")" "$backups"
+                    "$(json_escape "$content")" "$backups" \
+                    "$(system_hosts_json)"
+                ;;
+            hosts-system-search)
+                need_lib
+                sys="$(system_hosts_path)"
+                result="$(hosts_system_search "$(param q)")"
+                total="$(printf '%s\n' "$result" | head -n 1)"
+                matches="$(printf '%s\n' "$result" | tail -n +2 | while IFS= read -r l; do
+                    [ -n "$l" ] || continue
+                    printf '"%s",' "$(json_escape "$l")"; done | sed 's/,$//')"
+                header_json
+                printf '{"ok":true,"system":%s,"total":%s,"matches":[%s]}\n' \
+                    "$(system_hosts_json)" "${total:-0}" "$matches"
                 ;;
             hosts-preview|hosts-save)
                 need_lib; need_post
@@ -237,14 +271,24 @@ case "$action" in
                     printf '{"ok":false,"valid":false,"error":"%s"}\n' "$(json_escape "$errs")"
                     exit 0
                 fi
-                diff="$(hosts_diff "$HOSTS_FILE" "$tmp_new")"
+                # 以米家为基准去重后才是实际保存版，差异按它算；
+                # 冲突选择 conflict_choice=keep|drop，没选预览先报冲突
+                choice="$(param conflict_choice)"
+                case "$choice" in keep|drop) ;; *) choice="" ;; esac
+                tmp_clean="$STATE_DIR/hosts-clean.$$"
+                report="$(hosts_prepare_save "$tmp_new" "$tmp_clean" "$choice")"
+                diff="$(hosts_diff "$HOSTS_FILE" "$tmp_clean")"
                 if [ "$action" = "hosts-preview" ]; then
-                    rm -f "$tmp_new"
+                    rm -f "$tmp_new" "$tmp_clean"
                     header_json
-                    printf '{"ok":true,"valid":true,"base_hash":"%s","diff":"%s"}\n' \
-                        "$(file_sha256 "$HOSTS_FILE")" "$(json_escape "$diff")"
+                    printf '{"ok":true,"valid":true,"base_hash":"%s","diff":"%s","system":%s,"duplicates":[%s],"conflicts":[%s]}\n' \
+                        "$(file_sha256 "$HOSTS_FILE")" "$(json_escape "$diff")" \
+                        "$(system_hosts_json)" \
+                        "$(cross_json "$report" dup)" \
+                        "$(cross_json "$report" conflict)"
                     exit 0
                 fi
+                rm -f "$tmp_clean"
                 # 保存必须先预览确认：confirm=1 且 base_hash 与现文件一致
                 #（预览后文件被别人改过就 409，重新预览）
                 if [ "$(param confirm)" != "1" ]; then
@@ -253,14 +297,18 @@ case "$action" in
                 if [ "$(param base_hash)" != "$(file_sha256 "$HOSTS_FILE")" ]; then
                     rm -f "$tmp_new"; fail 409 "hosts 已被改动，重新预览差异再保存"
                 fi
-                out="$(hosts_save "$tmp_new")"; rc=$?
+                out="$(HOSTS_CONFLICT_CHOICE="$choice" hosts_save "$tmp_new")"; rc=$?
                 rm -f "$tmp_new"
+                # rc=3 有冲突没选：409 带冲突清单，前端选完重新预览保存
+                [ "$rc" = "3" ] && printf 'Status: 409\r\n'
                 header_json
-                printf '{"ok":%s,"applied":%s,"message":"%s","diff":"%s","base_hash":"%s"}\n' \
-                    "$([ "$rc" != "1" ] && echo true || echo false)" \
+                printf '{"ok":%s,"applied":%s,"message":"%s","diff":"%s","base_hash":"%s","duplicates":[%s],"conflicts":[%s]}\n' \
+                    "$([ "$rc" = "0" ] || [ "$rc" = "2" ] && echo true || echo false)" \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
                     "$(json_escape "$out")" "$(json_escape "$diff")" \
-                    "$(file_sha256 "$HOSTS_FILE")"
+                    "$(file_sha256 "$HOSTS_FILE")" \
+                    "$(cross_json "$report" dup)" \
+                    "$(cross_json "$report" conflict)"
                 ;;
             hosts-apply)
                 need_lib; need_post

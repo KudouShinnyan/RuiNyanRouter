@@ -24,7 +24,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 .muted{opacity:.7;font-size:14px}
 .warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
 label{display:block;margin:8px 0 4px;font-size:14px}
-input[type=text],input[type=password],input[type=url]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+input[type=text],input[type=password],input[type=url],input[type=search]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+#hosts-system-q{width:260px;max-width:100%}
 #pw{width:220px;max-width:100%}
 textarea{width:100%;min-height:180px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-family:ui-monospace,monospace}
 code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-break:break-all}
@@ -90,8 +91,22 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 <button class="act" id="hosts-save" data-i18n="confirmSave" disabled>确认保存</button>
 <button class="act" id="hosts-rollback" data-i18n="rollback">回滚上一版</button></p>
 <pre id="hosts-diff" hidden></pre>
+<div id="hosts-conflicts" hidden>
+<p id="hosts-conflict-list"></p>
+<label><input type="radio" name="hosts-conflict-choice" value="keep"> <span data-i18n="hostsConflictKeep">保留我们的条目</span></label>
+<label><input type="radio" name="hosts-conflict-choice" value="drop"> <span data-i18n="hostsConflictDrop">去掉冲突条目，用米家的</span></label>
+</div>
 <p id="hosts-msg"></p>
 <p class="muted" id="hosts-backups"></p>
+<div id="hosts-system" hidden>
+<h4 data-i18n="hostsSystemTitle">米家 hosts（只读）</h4>
+<p class="muted" data-i18n="hostsSystemNote">固件/米家那份不改，只读查看；保存我们的增量时以它为基准去重，冲突会提示选。</p>
+<div class="kv"><span data-i18n="hostsPath">文件</span><code id="hosts-system-path">—</code></div>
+<div class="kv"><span data-i18n="hostsEntries">条数</span><b id="hosts-system-entries">—</b></div>
+<p><input id="hosts-system-q" type="search" data-i18n-ph="hostsSystemSearchPh" placeholder="搜域名或 IP">
+<button class="act" id="hosts-system-search" data-i18n="search">搜索</button></p>
+<pre id="hosts-system-results" hidden></pre>
+</div>
 </div>
 
 <div class="card"><h3 data-i18n="notify">提醒通道</h3>
@@ -140,6 +155,13 @@ confirmPassword:"再输一次新密码",pwMismatch:"两次新密码不一致",
 hostsNote:"一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。",
 hostsPath:"文件",hostsApplied:"dnsmasq 挂载",applied:"已挂载",notApplied:"未挂载",mountHosts:"挂载到 dnsmasq",mounting:"挂载中…",confirmMount:"挂载 hosts 到 dnsmasq？会重启 dnsmasq，解析短暂中断。",
 previewDiff:"预览差异",confirmSave:"确认保存",rollback:"回滚上一版",
+hostsSystemTitle:"米家 hosts（只读）",hostsSystemNote:"固件/米家那份不改，只读查看；保存我们的增量时以它为基准去重，冲突会提示选。",
+hostsEntries:"条数",search:"搜索",hostsSystemSearchPh:"搜域名或 IP",
+hostsDupNote:"与米家 hosts 重复（同域名同 IP），保存时自动去掉：",
+hostsConflictNote:"与米家 hosts 冲突（同域名不同 IP），选一种再保存：",
+hostsConflictKeep:"保留我们的条目",hostsConflictDrop:"去掉冲突条目，用米家的",
+hostsConflictPick:"先选冲突怎么处理",
+hostsSystemNoMatch:"没搜到匹配条目。",hostsSystemMatches:"匹配 {n} 条",hostsSystemTruncated:"（只显示前 100 条）",
 noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
 notify:"提醒通道",
 notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。",
@@ -163,6 +185,7 @@ async function loadLang(code){
     }
   }
   document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=dict[el.dataset.i18n]||ZH[el.dataset.i18n]||el.textContent});
+  document.querySelectorAll("[data-i18n-ph]").forEach(el=>{el.placeholder=dict[el.dataset.i18nPh]||ZH[el.dataset.i18nPh]||el.placeholder});
   render();
 }
 function browserLang(){
@@ -254,6 +277,14 @@ async function loadConfigPage(){
     document.getElementById("hosts-diff").hidden=true;
     document.getElementById("hosts-backups").textContent=
       h.backups&&h.backups.length?dict.backups+": "+h.backups.join(", "):dict.noBackups;
+    document.getElementById("hosts-conflicts").hidden=true;
+    // 米家 hosts 只读区：没有该文件（非小米等）整区隐藏，不报错
+    const sys=h.system||{exists:false};
+    document.getElementById("hosts-system").hidden=!sys.exists;
+    if(sys.exists){
+      document.getElementById("hosts-system-path").textContent=sys.path;
+      document.getElementById("hosts-system-entries").textContent=sys.entries;
+    }
   }
   const n=await api("notify");
   if(n.ok){
@@ -408,7 +439,11 @@ document.getElementById("do-change-pw").onclick=async()=>{
     lastConfig=await api("config"); render();}
 };
 document.getElementById("hosts-content").addEventListener("input",()=>{
-  document.getElementById("hosts-save").disabled=true;});
+  document.getElementById("hosts-save").disabled=true;
+  document.getElementById("hosts-conflicts").hidden=true;});
+const hostsConflictChoice=()=>{
+  const el=document.querySelector('input[name="hosts-conflict-choice"]:checked');
+  return el?el.value:"";};
 document.getElementById("hosts-apply").onclick=async()=>{
   if(!confirm(dict.confirmMount))return;
   const btn=document.getElementById("hosts-apply"),msg=document.getElementById("hosts-msg");
@@ -418,25 +453,59 @@ document.getElementById("hosts-apply").onclick=async()=>{
   btn.disabled=false;
   loadConfigPage();
 };
-document.getElementById("hosts-preview").onclick=async()=>{
+async function hostsPreview(){
   const msg=document.getElementById("hosts-msg"),diff=document.getElementById("hosts-diff");
-  const r=await post("hosts-preview",{content:document.getElementById("hosts-content").value});
+  const r=await post("hosts-preview",{content:document.getElementById("hosts-content").value,
+    conflict_choice:hostsConflictChoice()});
   if(r.ok){
     hostsBaseHash=r.base_hash;
     diff.hidden=false; diff.textContent=r.diff||dict.noDiff;
-    document.getElementById("hosts-save").disabled=false; msg.textContent="";
+    const notes=[];
+    if(r.duplicates&&r.duplicates.length)
+      notes.push(dict.hostsDupNote+" "+r.duplicates.map(d=>d.ip+" "+d.domain).join(", "));
+    const box=document.getElementById("hosts-conflicts");
+    if(r.conflicts&&r.conflicts.length){
+      box.hidden=false;
+      document.getElementById("hosts-conflict-list").textContent=
+        dict.hostsConflictNote+" "+r.conflicts.map(c=>c.domain+" ("+c.ours+" / "+c.system+")").join(", ");
+      // 有冲突先选处理方式，选完自动重新预览差异再保存
+      document.getElementById("hosts-save").disabled=!hostsConflictChoice();
+      if(!hostsConflictChoice())notes.push(dict.hostsConflictPick);
+    }else{
+      box.hidden=true;
+      document.getElementById("hosts-save").disabled=false;
+    }
+    msg.textContent=notes.join(" ");
   }else{
     diff.hidden=true; document.getElementById("hosts-save").disabled=true;
+    document.getElementById("hosts-conflicts").hidden=true;
     msg.textContent=r.error||dict.requestFailed;
   }
-};
+}
+document.getElementById("hosts-preview").onclick=hostsPreview;
+document.querySelectorAll('input[name="hosts-conflict-choice"]').forEach(el=>
+  el.addEventListener("change",hostsPreview));
 document.getElementById("hosts-save").onclick=async()=>{
   if(!confirm(dict.confirm))return;
   const r=await post("hosts-save",{content:document.getElementById("hosts-content").value,
-    confirm:"1",base_hash:hostsBaseHash||""});
+    confirm:"1",base_hash:hostsBaseHash||"",conflict_choice:hostsConflictChoice()});
   document.getElementById("hosts-msg").textContent=r.message||r.error||dict.requestFailed;
   if(r.ok)loadConfigPage();
 };
+document.getElementById("hosts-system-search").onclick=async()=>{
+  const q=document.getElementById("hosts-system-q").value.trim();
+  const pre=document.getElementById("hosts-system-results");
+  if(!q){pre.hidden=true;return;}
+  const r=await post("hosts-system-search",{q});
+  pre.hidden=false;
+  if(!r.ok){pre.textContent=r.error||dict.requestFailed;return;}
+  if(!r.matches||!r.matches.length){pre.textContent=dict.hostsSystemNoMatch;return;}
+  pre.textContent=dict.hostsSystemMatches.replace("{n}",r.total)
+    +(r.total>r.matches.length?" "+dict.hostsSystemTruncated:"")
+    +"\n"+r.matches.join("\n");
+};
+document.getElementById("hosts-system-q").addEventListener("keydown",e=>{
+  if(e.key==="Enter")document.getElementById("hosts-system-search").click();});
 document.getElementById("hosts-rollback").onclick=async()=>{
   if(!confirm(dict.confirm))return;
   const r=await post("hosts-rollback",{confirm:"1"});

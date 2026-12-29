@@ -8,6 +8,15 @@ CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 WEB_CONF="$CONFIG_DIR/web-ui.conf"
 NOTIFY_CONF="$CONFIG_DIR/notify.conf"
 HOSTS_FILE="${HOSTS_FILE:-$CONFIG_DIR/hosts}"
+# 米家/固件自带 hosts（小米 custom_hosts）：只读展示+保存去重基准，
+# 不改它（米家再保存会整份覆盖、入口长度受限）。没有这个文件的
+# 路由器自动隐藏该区、不报错。SYSTEM_HOSTS_FILE 可显式指定（测试用）。
+if [ "${SYSTEM_HOSTS_FILE+x}" = "x" ]; then
+    SYSTEM_HOSTS_EXPLICIT=1
+else
+    SYSTEM_HOSTS_EXPLICIT=""
+    SYSTEM_HOSTS_FILE="/data/etc/custom_hosts"
+fi
 UCI_BIN="${UCI_BIN:-uci}"
 DNSMASQ_INIT="${DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
 CURL_BIN="${CURL_BIN:-curl}"
@@ -149,6 +158,83 @@ hosts_diff() { # hosts_diff <旧文件> <新文件>
         printf '%s\n' "$new_n" | grep -Fxq "$l" || printf -- '- %s\n' "$l"
     done
 }
+# 米家 hosts 路径：优先持久文件，/etc/custom_hosts 是指向它的软链接兜底；
+# 不存在打印空（界面隐藏该区）。与我们文件同路径时不当基准，防自删。
+system_hosts_path() {
+    if [ -n "$SYSTEM_HOSTS_FILE" ] && [ -f "$SYSTEM_HOSTS_FILE" ]; then
+        [ "$SYSTEM_HOSTS_FILE" = "$HOSTS_FILE" ] || printf '%s\n' "$SYSTEM_HOSTS_FILE"
+        return
+    fi
+    if [ -z "$SYSTEM_HOSTS_EXPLICIT" ] && [ -f /etc/custom_hosts ] \
+        && [ "/etc/custom_hosts" != "$HOSTS_FILE" ]; then
+        printf '%s\n' "/etc/custom_hosts"
+    fi
+}
+hosts_entry_count() { # 有效条目行数（IP+域名）
+    [ -f "$1" ] || { printf '0\n'; return; }
+    awk '{ line=$0; sub(/#.*/, "", line); n=split(line, f, /[ \t]+/)
+           if (f[1]=="") n--; if (n>=2) c++ } END { print c+0 }' "$1"
+}
+# 米家 hosts 只读搜索：固定字符串、不分大小写，最多回 100 行；
+# 第一行回总数（匹配行数），其后是匹配行原文。无文件/空查询回 0。
+hosts_system_search() { # hosts_system_search <关键词>
+    sys="$(system_hosts_path)"
+    q="$1"
+    if [ -z "$sys" ] || [ -z "$q" ]; then printf '0\n'; return; fi
+    # 关键词只当固定字符串查，截断防超长；换行已由参数解析去掉大半
+    q="$(printf '%s' "$q" | tr -d '\r\n' | cut -c 1-100)"
+    [ -n "$q" ] || { printf '0\n'; return; }
+    grep -i -F -- "$q" "$sys" 2>/dev/null | awk '
+        { total++; if (total<=100) lines[total]=$0 }
+        END { print total+0; for (i=1;i<=total && i<=100;i++) print lines[i] }'
+}
+# 以米家为基准比对新内容并生成实际保存版：
+# hosts_prepare_save <新文件> <输出文件> <冲突选择 keep|drop|空>
+# 同域名同 IP 的重复条目自动去掉（不重复存）；同域名不同 IP 是冲突，
+# choice=drop 去掉我们的冲突条目（用米家的），keep/空保留（空时调用方
+# 须先让用户选，不许直接保存）。stdout 逐行报告：
+#   dup<TAB>域名<TAB>IP / conflict<TAB>域名<TAB>我们的IP<TAB>米家IP
+# 无米家文件时原样复制、无报告（不带米家 hosts 的路由器不受影响）。
+hosts_prepare_save() {
+    sys="$(system_hosts_path)"
+    if [ -z "$sys" ]; then cp "$1" "$2"; return 0; fi
+    awk -v sys="$sys" -v out="$2" -v choice="$3" '
+        function parse(line, f,   n,i) {
+            sub(/#.*/, "", line)
+            n=split(line, f, /[ \t]+/)
+            if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
+            return n }
+        BEGIN {
+            printf "" > out
+            while ((getline line < sys) > 0) {
+                n=parse(line, f); if (n<2) continue
+                ip=tolower(f[1])
+                for (i=2;i<=n;i++) { h=tolower(f[i])
+                    sysip[h SUBSEP ip]=1
+                    if (!(h in sysfirst)) sysfirst[h]=f[1] } }
+            close(sys) }
+        { orig=$0
+          comment=""; hash=index(orig, "#")
+          if (hash>0) comment=substr(orig, hash)
+          n=parse(orig, f)
+          if (n<2) { print orig > out; next }
+          ip=f[1]; kept=""; changed=0
+          for (i=2;i<=n;i++) { h=tolower(f[i])
+              if ((h SUBSEP tolower(ip)) in sysip) {
+                  if (!(h in reported)) { printf "dup\t%s\t%s\n", f[i], ip; reported[h]=1 }
+                  changed=1; continue }
+              if (h in sysfirst) {
+                  if (!(h in reported)) {
+                      printf "conflict\t%s\t%s\t%s\n", f[i], ip, sysfirst[h]
+                      reported[h]=1 }
+                  if (choice=="drop") { changed=1; continue } }
+              kept=kept " " f[i] }
+          if (!changed) { print orig > out; next }
+          if (kept=="") { if (comment!="") print comment > out; next }
+          line=ip kept
+          if (comment!="") line=line " " comment
+          print line > out }' "$1"
+}
 hosts_applied() { # UCI addnhosts 里已有我们的文件？
     command -v "$UCI_BIN" >/dev/null 2>&1 || return 1
     cur="$("$UCI_BIN" -q get 'dhcp.@dnsmasq[0].addnhosts' 2>/dev/null || true)"
@@ -213,12 +299,31 @@ hosts_install_file() { # 原子装入 $1 为正式 hosts
     tmp="$HOSTS_FILE.tmp.$$"
     cp "$1" "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$HOSTS_FILE"
 }
-# hosts_save <新文件>：校验→备份→装入→挂载；挂载失败自动回滚旧版再重启。
-# rc 同 hosts_apply（0 生效/2 已存未挂/1 失败已回滚），消息打 stdout。
+# hosts_save <新文件>：校验→米家基准去重/冲突→备份→装入→挂载；
+# 挂载失败自动回滚旧版再重启。冲突选择走 HOSTS_CONFLICT_CHOICE
+# （keep 保留我们的/drop 用米家的）；有冲突没选 rc=3 不保存。
+# 其余 rc 同 hosts_apply（0 生效/2 已存未挂/1 失败已回滚），消息打 stdout。
 hosts_save() {
     errs="$(hosts_validate_file "$1")" || { printf '%s\n' "$errs"; return 1; }
-    bak="$(hosts_backup_current)" || { echo "备份旧 hosts 失败，没保存"; return 1; }
-    hosts_install_file "$1" || { echo "写入 hosts 失败（权限？），没保存"; return 1; }
+    mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了，没保存"; return 1; }
+    cleaned="$CONFIG_DIR/.hosts-cleaned.$$"
+    report="$(hosts_prepare_save "$1" "$cleaned" "${HOSTS_CONFLICT_CHOICE:-}")" \
+        || { rm -f "$cleaned"; echo "去重处理失败，没保存"; return 1; }
+    conflicts="$(printf '%s\n' "$report" | grep -c '^conflict' || true)"
+    dups="$(printf '%s\n' "$report" | grep -c '^dup' || true)"
+    if [ "${conflicts:-0}" -gt 0 ]; then
+        case "${HOSTS_CONFLICT_CHOICE:-}" in
+            keep|drop) ;;
+            *) rm -f "$cleaned"
+               echo "与米家 hosts 有 $conflicts 条同域名不同 IP 的冲突，先选保留我们的还是用米家的，没保存"
+               printf '%s\n' "$report" | awk -F '\t' \
+                   '$1=="conflict" { printf "冲突：%s 我们 %s / 米家 %s\n", $2, $3, $4 }'
+               return 3 ;;
+        esac
+    fi
+    bak="$(hosts_backup_current)" || { rm -f "$cleaned"; echo "备份旧 hosts 失败，没保存"; return 1; }
+    hosts_install_file "$cleaned" || { rm -f "$cleaned"; echo "写入 hosts 失败（权限？），没保存"; return 1; }
+    rm -f "$cleaned"
     out="$(hosts_apply)"; rc=$?
     if [ "$rc" = "1" ]; then
         if [ -n "$bak" ] && [ -f "$bak" ]; then hosts_install_file "$bak"; else rm -f "$HOSTS_FILE"; fi
@@ -227,6 +332,14 @@ hosts_save() {
         return 1
     fi
     [ -n "$bak" ] && echo "旧版已备份：$(basename "$bak")"
+    [ "${dups:-0}" -gt 0 ] && echo "与米家 hosts 重复的 $dups 条已自动去掉（同域名同 IP）"
+    if [ "${conflicts:-0}" -gt 0 ]; then
+        if [ "${HOSTS_CONFLICT_CHOICE:-}" = "drop" ]; then
+            echo "冲突的 $conflicts 条已去掉，用米家的"
+        else
+            echo "冲突的 $conflicts 条保留我们的（两边都有，以 dnsmasq 解析为准）"
+        fi
+    fi
     echo "$out"
     return "$rc"
 }
