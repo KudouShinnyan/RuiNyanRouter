@@ -35,7 +35,7 @@ case "${1:-help}" in
     tools)
         echo "tailscale-card    已实装（包装层，逻辑在 tailscale-start.sh）"
         echo "router-ssh        已实装（开机时序未重启验证）"
-        echo "web-ui            已实装（默认关，只绑局域网+tailnet；配置页改密码/hosts/提醒通道）"
+        echo "web-ui            已实装（默认关，只绑局域网+tailnet；配置页改端口/改密码/hosts/提醒通道）"
         echo "net-monitor       已实装（默认关，断网/延迟监测）"
         echo "device-watch      已实装（默认关，设备在线检测）"
         echo "wol               已实装（远程唤醒，无常驻）"
