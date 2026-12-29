@@ -216,6 +216,8 @@ fieldSeconds:"秒",fieldThreshold:"阈值",fieldTargets:"目标 IP（空格分�
 fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
+fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
+guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:"审计日志",scheduleNow:"设定时",
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
 "tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
@@ -236,6 +238,8 @@ fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免�
 "tool-guest-portal":"访客兑换码","desc-guest-portal":"实验：兑换码放行访客 MAC，配错可能断访客网。",
 "tool-mqtt":"MQTT","desc-mqtt":"mosquitto 管理层，只绑局域网、必须设账号。",
 "tool-pxe":"PXE 网络启动","desc-pxe":"实验：dnsmasq TFTP+DHCP 启动选项，启动文件自备。",
+"tool-guest-ssid":"访客 SSID 定时","desc-guest-ssid":"按时段开/关访客 WiFi，只在变化时重载；没设 SSID 先去官方后台设。",
+"tool-custom-scripts":"自定义脚本","desc-custom-scripts":"主人专属：脚本以 root 跑，运行二次确认+审计；添加走 SSH，网页不收脚本内容。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
 "tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
@@ -433,7 +437,7 @@ function askUninstall(){
 
 // 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
 // 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
-const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe"];
+const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe","guest-ssid","custom-scripts"];
 const TOOL_META={
 "net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
  ops:[["check","checkNow"],["set-targets","saveSetting",0,["targets"]],["set-threshold","saveSetting",0,["threshold"]]]},
@@ -476,6 +480,15 @@ const TOOL_META={
 "pxe":{fields:[["boot","fieldBootFile","text","ipxe.efi"],["server","fieldServerIp","text",""]],
  ops:[["check","checkNow"],["set-boot","saveSetting",0,["boot"]],["set-server","saveSetting",0,["server"]],
  ["apply-dry","applyDry"],["apply","applyNow",1]]},
+"guest-ssid":{fields:[["ontime","fieldOnTime","text","18:00"],["offtime","fieldOffTime","text","23:00"],
+ ["days","fieldDays","text","daily"],["minutes","fieldMinutes","number","60"]],
+ ops:[["set-on","saveSetting",0,["ontime"]],["set-off","saveSetting",0,["offtime"]],
+ ["set-days","saveSetting",0,["days"]],["apply-dry","applyDry"],["apply","applyNow",1],
+ ["on","guestOnNow",1,["minutes"]],["off","guestOffNow",1,["minutes"]],["auto","backAuto"]]},
+"custom-scripts":{fields:[["name","fieldName","text",""],["schedule","fieldSchedule","text","07:30"]],
+ ops:[["list","listNow"],["run","runNow",1,["name"]],
+ ["schedule","scheduleNow",0,["name","schedule"]],["remove","removeDevice",1,["name"]],
+ ["audit","auditNow"]]},
 "router-ssh":{ops:[["dry-run","dryRun"],["install","installSsh",1]]},
 "web-ui":{ops:[]}};
 function toolCard(it){
@@ -516,7 +529,7 @@ function bindToolOps(){
     const tid=b.dataset.tool,op=b.dataset.op;
     const needConfirm=b.dataset.confirm==="1"
       ||(op==="enable"&&TOOL_CONFIRM_ENABLE.includes(tid))
-      ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt"].includes(tid));
+      ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt","guest-ssid","custom-scripts"].includes(tid));
     if(needConfirm&&!confirm(dict.confirmToolOp))return;
     const params={tool:tid,op};
     if(needConfirm)params.confirm="1";

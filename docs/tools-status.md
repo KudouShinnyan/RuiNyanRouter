@@ -22,7 +22,7 @@
 | 温度过热告警 | 已实装，默认关 | `tools/temp-alert/`，thermal_zone，滞回防抖，没传感器报 unknown，真机待验 |
 | UPnP/端口暴露审计 | 已实装，默认关 | `tools/exposure-audit/`，只查不改，真机待验 |
 | 固件更新与 SSH 固化失效检测 | 已实装，默认关 | `tools/firmware-ssh-check/`，版本基线+SSH/公钥/恢复件核对，真机待验 |
-| 访客网络定时开关 | 规划中 | 访客 SSID 开关未做，兑换码 portal 见下 |
+| 访客网络定时开关 | 已实装，默认关 | `tools/guest-ssid/`，认 network=guest 段，时段/星期/跨午夜/手动覆盖，只在变化时重载 WiFi，没 SSID 拒绝硬开，真机待验 |
 | WiFi 二维码分享页 | 已实装 | `tools/wifi-qr/`，shell+awk 生成 QR 不联网，无常驻，真机待验 |
 | 局域网临时文件快传 | 已实装，默认关 | `tools/file-share/`，令牌路径+到期自停，真机待验 |
 | 网络拓扑图 | 已实装 | `tools/topology/`，文本/JSON/HTML，只看局域网一层 |
@@ -31,7 +31,7 @@
 | PXE 网络启动 | 实验，默认关 | `tools/pxe/`，dnsmasq TFTP+DHCP 66/67，启动文件自备，真机待验 |
 | DNS 广告过滤 | 已实装，默认关 | `tools/dns-filter/`，白名单+条数上限+卸挂载，真机待验 |
 | DDNS（IPv4/IPv6） | 已实装，默认关 | `tools/ddns/`，模板更新，私网/CGNAT 明说，真机待验 |
-| 自定义脚本/二进制 | 规划中 | 只主人、二次确认、审计、默认关 |
+| 自定义脚本/二进制 | 已实装，默认关 | `tools/custom-scripts/`，主人专属：运行二次确认、超时、审计、名字白名单，网页不收脚本内容，真机待验 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；

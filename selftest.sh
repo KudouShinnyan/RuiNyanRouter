@@ -301,10 +301,10 @@ case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具�
 for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
     device-control ddns dns-filter speedtest topology file-share guest-portal \
-    mqtt pxe router-ssh web-ui; do
+    mqtt pxe guest-ssid custom-scripts router-ssh web-ui; do
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
-ok "web 工具页全部 23 个工具露面（含 Tailscale 卡）"
+ok "web 工具页全部 25 个工具露面（含 Tailscale 卡）"
 case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":false'*)
     ok "web 未启用工具 enabled=false" ;; *) bad "web 未启用工具 enabled=false" ;; esac
 case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
@@ -1110,6 +1110,121 @@ out="$(sh "$ROOT/ruinyan-router.sh" topology status)"
 case "$out" in *tool=topology*) ok "管理器 topology 转发";; *) bad "管理器 topology 转发";; esac
 out="$(sh "$ROOT/ruinyan-router.sh" tools)"
 case "$out" in *device-control*pxe*) ok "管理器 tools 列新工具";; *) bad "管理器 tools 列新工具";; esac
+
+
+# guest-ssid：假 UCI 认 guest 段/定时窗口/跨午夜/没 SSID 拒绝/手动覆盖
+mkdir -p "$TMP/toolbin"
+cat > "$TMP/toolbin/fake-uci" <<'EOS'
+#!/bin/sh
+# 假 UCI：状态存 $FAKE_UCI_STATE（sec.key=value 行）
+case "$1" in
+  show) cat <<EOF
+wireless.@wifi-iface[0].network='lan'
+wireless.@wifi-iface[0].ssid='HomeWiFi'
+wireless.@wifi-iface[0].disabled='0'
+wireless.guest_2G.network='guest'
+wireless.guest_2G.disabled='$(sed -n 's/^guest_2G.disabled=//p' "$FAKE_UCI_STATE")'
+wireless.guest_5G.network='guest'
+wireless.guest_5G.ssid='GuestWiFi'
+wireless.guest_5G.disabled='$(sed -n 's/^guest_5G.disabled=//p' "$FAKE_UCI_STATE")'
+EOF
+    ;;
+  -q) key="${3#wireless.}"
+    v="$(sed -n "s/^$key=//p" "$FAKE_UCI_STATE" | tail -n 1)"
+    [ -n "$v" ] || exit 1; echo "$v" ;;
+  set) kv="${2#wireless.}"; k="${kv%%=*}"; v="${kv#*=}"; v="$(printf '%s' "$v" | tr -d "'")"
+    grep -v "^$k=" "$FAKE_UCI_STATE" > "$FAKE_UCI_STATE.tmp" || true
+    echo "$k=$v" >> "$FAKE_UCI_STATE.tmp"; mv "$FAKE_UCI_STATE.tmp" "$FAKE_UCI_STATE" ;;
+  commit) echo "commit $2" >> "$FAKE_UCI_LOG" ;;
+esac
+EOS
+cat > "$TMP/toolbin/fake-wifi-reload" <<'EOS'
+#!/bin/sh
+echo reload >> "$FAKE_UCI_LOG"
+EOS
+chmod +x "$TMP/toolbin/fake-uci" "$TMP/toolbin/fake-wifi-reload"
+printf 'guest_2G.disabled=1\nguest_5G.disabled=1\nguest_5G.ssid=GuestWiFi\n' > "$TMP/fake-uci.state"
+: > "$TMP/fake-uci.log"
+export UCI_BIN="$TMP/toolbin/fake-uci" WIFI_RELOAD_CMD="$TMP/toolbin/fake-wifi-reload" \
+    FAKE_UCI_STATE="$TMP/fake-uci.state" FAKE_UCI_LOG="$TMP/fake-uci.log"
+out="$(sh "$ROOT/tools/guest-ssid/guest-ssid.sh" status)"
+case "$out" in *"sections=guest_2G guest_5G"*) ok "guest-ssid 认 guest 段" ;; *) bad "guest-ssid 认 guest 段" ;; esac
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set on 18:00 >/dev/null
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set off 23:00 >/dev/null
+out="$(env GUEST_NOW_HM=19:00 GUEST_NOW_DOW=3 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" status)"
+case "$out" in *"desired_now=1"*) ok "guest-ssid 窗口内应开" ;; *) bad "guest-ssid 窗口内应开" ;; esac
+out="$(env GUEST_NOW_HM=23:30 GUEST_NOW_DOW=3 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" status)"
+case "$out" in *"desired_now=0"*) ok "guest-ssid 窗口外应关" ;; *) bad "guest-ssid 窗口外应关" ;; esac
+# guest_2G 没 SSID：apply 开拒绝硬开
+if env GUEST_NOW_HM=19:00 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" apply >/dev/null 2>&1; then
+    bad "guest-ssid 没 SSID 拒绝硬开"; else ok "guest-ssid 没 SSID 拒绝硬开"; fi
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set ssid GuestWiFi >/dev/null
+out="$(env GUEST_NOW_HM=19:00 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" apply --dry-run)"
+case "$out" in *"[dry-run]"*"guest_2G.disabled='0'"*) ok "guest-ssid apply dry-run" ;; *) bad "guest-ssid apply dry-run" ;; esac
+out="$(env GUEST_NOW_HM=19:00 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" apply)"
+case "$out" in *"访客 WiFi 已开"*) ok "guest-ssid apply 开" ;; *) bad "guest-ssid apply 开" ;; esac
+grep -q '^guest_2G.disabled=0$' "$TMP/fake-uci.state" && grep -q reload "$TMP/fake-uci.log" \
+    && ok "guest-ssid UCI 落盘并重载" || bad "guest-ssid UCI 落盘并重载"
+out="$(env GUEST_NOW_HM=19:30 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" apply)"
+case "$out" in *"不重复改"*) ok "guest-ssid 已开不重复重载" ;; *) bad "guest-ssid 已开不重复重载" ;; esac
+# 跨午夜 18:00-02:00，周五开、周六凌晨还开、周日凌晨关（days=5）
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set off 02:00 >/dev/null
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set days 5 >/dev/null
+out="$(env GUEST_NOW_HM=01:00 GUEST_NOW_DOW=6 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" status)"
+case "$out" in *"desired_now=1"*) ok "guest-ssid 跨午夜凌晨段" ;; *) bad "guest-ssid 跨午夜凌晨段" ;; esac
+out="$(env GUEST_NOW_HM=01:00 GUEST_NOW_DOW=7 sh "$ROOT/tools/guest-ssid/guest-ssid.sh" status)"
+case "$out" in *"desired_now=0"*) ok "guest-ssid 跨午夜非开日关" ;; *) bad "guest-ssid 跨午夜非开日关" ;; esac
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set days daily >/dev/null
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set off 23:00 >/dev/null
+if sh "$ROOT/tools/guest-ssid/guest-ssid.sh" set on 25:00 >/dev/null 2>&1; then
+    bad "guest-ssid 非法时间拒绝"; else ok "guest-ssid 非法时间拒绝"; fi
+out="$(sh "$ROOT/tools/guest-ssid/guest-ssid.sh" off 30)"
+case "$out" in *"手动覆盖"*) ok "guest-ssid 手动关覆盖" ;; *) bad "guest-ssid 手动关覆盖" ;; esac
+grep -q '^guest_5G.disabled=1$' "$TMP/fake-uci.state" \
+    && ok "guest-ssid 手动关落盘" || bad "guest-ssid 手动关落盘"
+sh "$ROOT/tools/guest-ssid/guest-ssid.sh" auto >/dev/null 2>&1 || true
+unset UCI_BIN WIFI_RELOAD_CMD FAKE_UCI_STATE FAKE_UCI_LOG
+
+# custom-scripts：护栏（默认关/二次确认/名字白名单）/运行/审计/定时去重/删
+export RUINYAN_CUSTOM_DIR="$TMP/custom-test"
+printf '#!/bin/sh\necho hello-custom\n' > "$TMP/hello.sh"
+out="$(sh "$ROOT/tools/custom-scripts/custom-scripts.sh" add hello "$TMP/hello.sh")"
+case "$out" in *已收进来*) ok "custom add" ;; *) bad "custom add" ;; esac
+[ "$(stat -c %a "$TMP/custom-test/hello.sh")" = "700" ] && ok "custom 脚本 700" || bad "custom 脚本 700"
+if sh "$ROOT/tools/custom-scripts/custom-scripts.sh" add '../evil' "$TMP/hello.sh" >/dev/null 2>&1; then
+    bad "custom 非法名字拒绝"; else ok "custom 非法名字拒绝"; fi
+if sh "$ROOT/tools/custom-scripts/custom-scripts.sh" run hello --confirm >/dev/null 2>&1; then
+    bad "custom 默认关拒绝运行"; else ok "custom 默认关拒绝运行"; fi
+sh "$ROOT/tools/custom-scripts/custom-scripts.sh" enable >/dev/null
+if sh "$ROOT/tools/custom-scripts/custom-scripts.sh" run hello >/dev/null 2>&1; then
+    bad "custom 无确认拒绝运行"; else ok "custom 无确认拒绝运行"; fi
+out="$(sh "$ROOT/tools/custom-scripts/custom-scripts.sh" run hello --confirm)"
+case "$out" in *hello-custom*"退出码 0"*) ok "custom run 确认后运行" ;; *) bad "custom run 确认后运行" ;; esac
+out="$(sh "$ROOT/tools/custom-scripts/custom-scripts.sh" audit)"
+case "$out" in *"run hello src=manual rc=0"*) ok "custom 审计记录" ;; *) bad "custom 审计记录" ;; esac
+out="$(sh "$ROOT/tools/custom-scripts/custom-scripts.sh" list)"
+case "$out" in *"hello kind=script"*) ok "custom list" ;; *) bad "custom list" ;; esac
+# 定时：设到当前分钟 tick 跑一次，同分钟再 tick 不重复
+now_hm="$(date '+%H:%M')"
+sh "$ROOT/tools/custom-scripts/custom-scripts.sh" schedule hello "$now_hm" >/dev/null
+sh "$ROOT/tools/custom-scripts/custom-scripts.sh" tick >/dev/null
+n1="$(grep -c 'run hello src=tick' "$RUINYAN_ROUTER_STATE/custom-scripts.audit")"
+sh "$ROOT/tools/custom-scripts/custom-scripts.sh" tick >/dev/null
+n2="$(grep -c 'run hello src=tick' "$RUINYAN_ROUTER_STATE/custom-scripts.audit")"
+[ "$n1" = "1" ] && [ "$n2" = "1" ] && ok "custom 定时 tick 同分钟不重复" || bad "custom 定时 tick 同分钟不重复"
+if sh "$ROOT/tools/custom-scripts/custom-scripts.sh" remove hello >/dev/null 2>&1; then
+    bad "custom 删除须确认"; else ok "custom 删除须确认"; fi
+out="$(sh "$ROOT/tools/custom-scripts/custom-scripts.sh" remove hello --confirm)"
+case "$out" in *已删*) ok "custom remove" ;; *) bad "custom remove" ;; esac
+[ ! -e "$TMP/custom-test/hello.sh" ] && ok "custom 删除清脚本文件" || bad "custom 删除清脚本文件"
+sh "$ROOT/tools/custom-scripts/custom-scripts.sh" disable >/dev/null
+unset RUINYAN_CUSTOM_DIR
+out="$(sh "$ROOT/ruinyan-router.sh" guest-ssid status 2>&1 || true)"
+case "$out" in *tool=guest-ssid*) ok "管理器 guest-ssid 转发" ;; *) bad "管理器 guest-ssid 转发" ;; esac
+out="$(sh "$ROOT/ruinyan-router.sh" custom status)"
+case "$out" in *tool=custom-scripts*) ok "管理器 custom 转发" ;; *) bad "管理器 custom 转发" ;; esac
+out="$(sh "$ROOT/ruinyan-router.sh" tools)"
+case "$out" in *guest-ssid*custom-scripts*) ok "管理器 tools 列最后两项" ;; *) bad "管理器 tools 列最后两项" ;; esac
 
 
 echo "selftest: $PASS passed, $FAIL failed"

@@ -31,6 +31,8 @@ usage() {
   guest <参数...>       访客兑换码 portal（实验，默认关）
   mqtt <参数...>        MQTT mosquitto 管理（默认关）
   pxe <参数...>         PXE 网络启动（实验，默认关）
+  guest-ssid <参数...>  访客 SSID 定时开关（默认关）
+  custom <参数...>      自定义脚本/二进制（主人专属，默认关）
   help                  本说明
 EOF
 }
@@ -65,6 +67,8 @@ case "${1:-help}" in
         echo "guest-portal      实验（默认关，访客兑换码）"
         echo "mqtt              已实装管理层（默认关，需 mosquitto）"
         echo "pxe               实验（默认关，PXE）"
+        echo "guest-ssid        已实装（默认关，访客 SSID 定时开关）"
+        echo "custom-scripts    已实装（主人专属，默认关，自定义脚本/二进制）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -93,6 +97,8 @@ case "${1:-help}" in
     guest) shift; forward guest-portal "$@" ;;
     mqtt) shift; forward mqtt "$@" ;;
     pxe) shift; forward pxe "$@" ;;
+    guest-ssid) shift; forward guest-ssid "$@" ;;
+    custom) shift; forward custom-scripts "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac

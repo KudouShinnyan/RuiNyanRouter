@@ -138,7 +138,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -161,7 +161,7 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share) echo '* * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts) echo '* * * * *' ;;
         device-watch|power-notify|temp-alert|traffic-stats|device-control) echo '*/5 * * * *' ;;
         ddns) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
@@ -358,6 +358,8 @@ case "$action" in
                     device-control:apply|device-control:clear|\
                     guest-portal:enable|guest-portal:disable|guest-portal:apply|\
                     pxe:enable|pxe:disable|pxe:apply|\
+                    guest-ssid:enable|guest-ssid:disable|guest-ssid:apply|guest-ssid:on|guest-ssid:off|\
+                    custom-scripts:enable|custom-scripts:disable|custom-scripts:run|custom-scripts:remove|\
                     dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
                     config-backup:restore-confirm|file-share:stop|\
                     router-ssh:install)
@@ -432,6 +434,18 @@ case "$action" in
                     pxe:set-server) set -- set server_ip "$a1" ;;
                     pxe:apply-dry) set -- apply --dry-run ;;
                     pxe:apply) set -- apply ;;
+                    guest-ssid:enable|guest-ssid:disable|guest-ssid:auto) set -- "$top" ;;
+                    guest-ssid:set-on) set -- set on "$a1" ;;
+                    guest-ssid:set-off) set -- set off "$a1" ;;
+                    guest-ssid:set-days) set -- set days "$a1" ;;
+                    guest-ssid:apply-dry) set -- apply --dry-run ;;
+                    guest-ssid:apply) set -- apply ;;
+                    guest-ssid:on) set -- on "${a1:-60}" ;;
+                    guest-ssid:off) set -- off "${a1:-60}" ;;
+                    custom-scripts:enable|custom-scripts:disable|custom-scripts:list|custom-scripts:audit) set -- "$top" ;;
+                    custom-scripts:run) set -- run "$a1" --confirm ;;
+                    custom-scripts:schedule) set -- schedule "$a1" "$a2" ;;
+                    custom-scripts:remove) set -- remove "$a1" --confirm ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;
