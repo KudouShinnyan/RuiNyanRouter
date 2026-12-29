@@ -93,7 +93,7 @@ SHARE_DIR="${RUINYAN_SHARE_DIR:-/tmp/ruinyan-share}"
 usage(){ cat <<'EOF'
 用法: file-share.sh <命令>
   status                 状态（默认关）
-  enable|disable         开关（默认关；disable 停服务）
+  enable|disable         开关（默认关；enable 即启动生成链接，disable 停服务）
   start [分钟]           启动牵线直传（默认 30 分钟到期自动停）
   stop                   停止并清信令目录
   tick                   cron 用：到期自动停
@@ -235,7 +235,11 @@ case "${1:-status}" in
       [ "$_left" -gt 0 ] && echo "expire_in_min=$(( (_left+59)/60 ))"
     fi
     echo "mode=direct-only（WebRTC 设备直传，路由器只中转信令，不存文件）";;
-  enable) base_cmd enable;;
+  enable) base_cmd enable
+    # 启用即启动生成链接，卡片里直接能看到/复制，不用再点一次启动
+    if [ -f "$SHARE_DIR/pid" ] && kill -0 "$(cat "$SHARE_DIR/pid")" 2>/dev/null; then
+      echo "快传已在跑，链接见 status。"
+    else do_start 30; fi;;
   disable) base_cmd disable; do_stop;;
   start) shift; do_start "$@";;
   stop) do_stop;;

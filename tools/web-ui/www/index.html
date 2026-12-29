@@ -235,8 +235,11 @@ fieldSeconds:"秒",fieldThreshold:"阈值",fieldTargets:"目标 IP（空格分�
 fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
+fieldExtPort:"外部端口",fieldDestIp:"内网 IP",fieldDestPort:"内网端口",fieldProto:"协议 tcp/udp/tcpudp",
+fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"来源 system/kernel/tools/relay",fieldKeyword:"关键词",fieldLines:"行数",
+rebootNow:"立刻重启",showLog:"查看",searchLog:"搜索",addRule:"加规则",restartNow:"重启中继",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
-shareLink:"直传链接（两台设备都打开）",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
+shareLink:"直传链接（两台设备都打开）",shareHint:"还没启动，点「启动」生成直传链接，两台设备都打开同一条链接",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
 rrUninstallTitle:"卸载 RuiNyanRouter",rrUninstallNote:"停全部工具服务、摘定时、卸 hosts 挂载、删程序。Tailscale 本体与 SSH 自动恢复保留。",rrKeepConfig:"保留配置（config/state/自定义脚本/备份，重装免重新配置）",rrUninstallKeepDesc:"卸载本体并保留配置，网页界面会关闭。重装后配置还在。",rrUninstallPurgeDesc:"卸干净：连配置、状态、自定义脚本和备份一起删，不可恢复。网页界面会关闭。",rrUninstalling:"卸载中，界面即将关闭…",
 guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:"审计日志",scheduleNow:"设定时",
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
@@ -261,6 +264,10 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-pxe":"PXE 网络启动","desc-pxe":"实验：dnsmasq TFTP+DHCP 启动选项，启动文件自备。",
 "tool-guest-ssid":"访客 SSID 定时","desc-guest-ssid":"按时段开/关访客 WiFi，只在变化时重载；没设 SSID 先去官方后台设。",
 "tool-custom-scripts":"自定义脚本","desc-custom-scripts":"主人专属：脚本以 root 跑，运行二次确认+审计；添加走 SSH，网页不收脚本内容。",
+"tool-udp-relay":"UDP 中继","desc-udp-relay":"UDP-over-TCP 中继卡片，只绑回环/局域网/tailnet，token 鉴权。",
+"tool-port-forward":"端口转发","desc-port-forward":"UCI 转发规则，没公网 IP 时外网连不进来。",
+"tool-scheduled-reboot":"定时重启","desc-scheduled-reboot":"到点重启，开机不满10分钟不重启防连环。",
+"tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
 "tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
@@ -458,7 +465,7 @@ function askUninstall(){
 
 // 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
 // 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
-const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe","guest-ssid","custom-scripts"];
+const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot"];
 const TOOL_META={
 "net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
  ops:[["check","checkNow"],["set-targets","saveSetting",0,["targets"]],["set-threshold","saveSetting",0,["threshold"]]]},
@@ -510,6 +517,17 @@ const TOOL_META={
  ops:[["list","listNow"],["run","runNow",1,["name"]],
  ["schedule","scheduleNow",0,["name","schedule"]],["remove","removeDevice",1,["name"]],
  ["audit","auditNow"]]},
+"udp-relay":{fields:[["addr","fieldAddr","text","127.0.0.1:1056"]],
+ ops:[["start","startNow"],["stop","stopNow",1],["restart","restartNow",1],["set-addr","saveSetting",0,["addr"]]]},
+"port-forward":{fields:[["name","fieldName","text",""],["ext","fieldExtPort","number",""],
+ ["dip","fieldDestIp","text",""],["dport","fieldDestPort","number",""],["proto","fieldProto","text","tcp"]],
+ ops:[["list","listNow"],["add","addRule",1,["name","ext","dip","dport","proto"]],
+ ["remove","removeDevice",0,["name"]],["apply-dry","applyDry"],["apply","applyNow",1]]},
+"scheduled-reboot":{fields:[["time","fieldTime","text","04:30"],["days","fieldDays","text","daily"]],
+ ops:[["set-time","saveSetting",0,["time"]],["set-days","saveSetting",0,["days"]],["reboot-now","rebootNow",1]]},
+"log-viewer":{fields:[["source","fieldLogSource","text","system"],["lines","fieldLines","number","50"],
+ ["keyword","fieldKeyword","text",""]],
+ ops:[["list","listNow"],["show","showLog",0,["source","lines"]],["search","searchLog",0,["source","keyword"]]]},
 "router-ssh":{ops:[["dry-run","dryRun"],["install","installSsh",1]]},
 "web-ui":{ops:[]}};
 function toolCard(it){
@@ -530,7 +548,9 @@ function toolCard(it){
   }else if(it.present){
     if(it.id==="wifi-qr"){
       // 卡片内直接显示二维码图 + 打开按钮 + 复制链接，不露文件路径
-      body+=`<img class="wifi-qr-img" alt="WiFi QR" src="cgi-bin/api.sh?action=wifi-qr-svg&v=${wifiQrVersion}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`
+      const has24=/^band_2\.4=/m.test(it.detail||""),has5=/^band_5=/m.test(it.detail||"");
+      if(has24&&has5)body+=`<div class="band-switch"><button class="act on" data-band="2.4">2.4G</button><button class="act" data-band="5">5G</button></div>`;
+      body+=`<img class="wifi-qr-img" alt="WiFi QR" src="cgi-bin/api.sh?action=wifi-qr-svg&band=2.4&v=${wifiQrVersion}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`
         +`<p class="muted" hidden>${esc(dict.wifiQrFail||"")}</p>`;
       const m=(it.detail||"").match(/^share_path=(\S+)$/m);
       if(m){
@@ -541,12 +561,13 @@ function toolCard(it){
           +`<button class="act" data-copy-target="wifi-share-url">${esc(dict.copyLink||"复制链接")}</button></div>`;
       }else body+=`<p class="muted">${esc(dict.wifiShareHint||"")}</p>`;
     }else if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
-    if(it.id==="file-share"&&it.detail){
-      const m=it.detail.match(/^url=(https?:\/\/\S+)$/m);
+    if(it.id==="file-share"){
+      const m=(it.detail||"").match(/^url=(https?:\/\/\S+)$/m);
       if(m)body+=`<div class="share-link"><span>${esc(dict.shareLink||"直传链接")}</span>`+
         `<input readonly value="${esc(m[1])}" id="share-url" onclick="this.select()">`+
-        `<a href="${esc(m[1])}" target="_blank" rel="noopener">${esc(dict.openLink||"打开")}</a>`+
+        `<a class="act" href="${esc(m[1])}" target="_blank" rel="noopener">${esc(dict.openLink||"打开")}</a>`+
         `<button class="act" id="share-copy">${esc(dict.copyLink||"复制链接")}</button></div>`;
+      else body+=`<p class="muted">${esc(dict.shareHint||"点启动生成直传链接")}</p>`;
     }
     if(meta.fields&&meta.fields.length)
       body+=`<div class="tool-fields">`+meta.fields.map(f=>
@@ -570,6 +591,13 @@ function bindToolOps(){
       btn.textContent=dict.copiedLink||"已复制";
     };
   });
+  document.querySelectorAll("[data-band]").forEach(btn=>{
+    btn.onclick=()=>{
+      document.querySelectorAll("[data-band]").forEach(x=>x.classList.toggle("on",x===btn));
+      const img=document.querySelector(".wifi-qr-img");
+      if(img){img.hidden=false;img.src="cgi-bin/api.sh?action=wifi-qr-svg&band="+btn.dataset.band+"&v="+Date.now();}
+    };
+  });
   const go=document.getElementById("tool-go-config");
   if(go)go.onclick=()=>document.querySelector('nav button[data-page="config"]').click();
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=async()=>{
@@ -577,7 +605,7 @@ function bindToolOps(){
     const tid=b.dataset.tool,op=b.dataset.op;
     const needConfirm=b.dataset.confirm==="1"
       ||(op==="enable"&&TOOL_CONFIRM_ENABLE.includes(tid))
-      ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt","guest-ssid","custom-scripts"].includes(tid));
+      ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt","guest-ssid","custom-scripts","udp-relay","port-forward"].includes(tid));
     if(needConfirm&&!confirm(dict.confirmToolOp))return;
     const params={tool:tid,op};
     if(needConfirm)params.confirm="1";

@@ -33,6 +33,10 @@ usage() {
   pxe <参数...>         PXE 网络启动（实验，默认关）
   guest-ssid <参数...>  访客 SSID 定时开关（默认关）
   custom <参数...>      自定义脚本/二进制（主人专属，默认关）
+  udp-relay <参数...>   UDP 中继卡片（默认关）
+  forward <参数...>     端口转发（默认关）
+  reboot <参数...>      定时重启（默认关）
+  logs <参数...>        日志查看（默认关，只读）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
                         默认保留 config/state/custom/备份，--purge 连配置全删
@@ -95,7 +99,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -168,6 +172,10 @@ case "${1:-help}" in
         echo "pxe               实验（默认关，PXE）"
         echo "guest-ssid        已实装（默认关，访客 SSID 定时开关）"
         echo "custom-scripts    已实装（主人专属，默认关，自定义脚本/二进制）"
+        echo "udp-relay         已实装（默认关，UDP 中继卡片）"
+        echo "port-forward      已实装（默认关，端口转发）"
+        echo "scheduled-reboot  已实装（默认关，定时重启）"
+        echo "log-viewer        已实装（默认关，日志查看只读）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -198,6 +206,10 @@ case "${1:-help}" in
     pxe) shift; forward pxe "$@" ;;
     guest-ssid) shift; forward guest-ssid "$@" ;;
     custom) shift; forward custom-scripts "$@" ;;
+    udp-relay) shift; forward udp-relay "$@" ;;
+    forward) shift; forward port-forward "$@" ;;
+    reboot) shift; forward scheduled-reboot "$@" ;;
+    logs) shift; forward log-viewer "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;

@@ -301,10 +301,10 @@ case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具�
 for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
     device-control ddns dns-filter speedtest topology file-share guest-portal \
-    mqtt pxe guest-ssid custom-scripts router-ssh web-ui; do
+    mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer router-ssh web-ui; do
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
-ok "web 工具页全部 25 个工具露面（含 Tailscale 卡）"
+ok "web 工具页全部 29 个工具露面（含 Tailscale 卡）"
 case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":false'*)
     ok "web 未启用工具 enabled=false" ;; *) bad "web 未启用工具 enabled=false" ;; esac
 case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
@@ -1338,6 +1338,111 @@ out="$(sh "$ROOT/ruinyan-router.sh" custom status)"
 case "$out" in *tool=custom-scripts*) ok "管理器 custom 转发" ;; *) bad "管理器 custom 转发" ;; esac
 out="$(sh "$ROOT/ruinyan-router.sh" tools)"
 case "$out" in *guest-ssid*custom-scripts*) ok "管理器 tools 列最后两项" ;; *) bad "管理器 tools 列最后两项" ;; esac
+
+
+export RUINYAN_ROUTER_LOG="$TMP/router-log"
+# udp-relay：默认关/地址护栏/启停/token不回显/手动停tick不拉回
+mkdir -p "$TMP/relay-bin"
+printf '#!/bin/sh\nwhile true; do sleep 5; done\n' > "$TMP/relay-bin/udp-relay"
+chmod +x "$TMP/relay-bin/udp-relay"
+sh "$ROOT/tools/udp-relay/udp-relay.sh" set bin "$TMP/relay-bin/udp-relay" >/dev/null
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" set addr 0.0.0.0:1056 >/dev/null 2>&1; then
+    bad "udp-relay 拒绝绑0.0.0.0"; else ok "udp-relay 拒绝绑0.0.0.0"; fi
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" start)"
+case "$out" in *"已启"*) ok "udp-relay start" ;; *) bad "udp-relay start" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
+case "$out" in *"running=1"*) ok "udp-relay status running" ;; *) bad "udp-relay status running" ;; esac
+[ "$(stat -c %a "$TMP/relay-bin/token")" = "600" ] && ok "udp-relay token 600" || bad "udp-relay token 600"
+case "$out" in *"$(cat "$TMP/relay-bin/token")"*) bad "udp-relay status 不回显token" ;; *) ok "udp-relay status 不回显token" ;; esac
+sh "$ROOT/tools/udp-relay/udp-relay.sh" stop >/dev/null
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
+case "$out" in *"running=0"*) ok "udp-relay stop" ;; *) bad "udp-relay stop" ;; esac
+
+# port-forward：规则表/敏感端口/冲突/dry-run/默认关不apply
+out="$(sh "$ROOT/tools/port-forward/port-forward.sh" add web 18080 192.168.1.10 80 tcp)"
+case "$out" in *"规则已存"*"默认关"*) ok "port-forward add 默认关不生效" ;; *) bad "port-forward add 默认关不生效" ;; esac
+if sh "$ROOT/tools/port-forward/port-forward.sh" add sshx 22 192.168.1.10 22 tcp >/dev/null 2>&1; then
+    bad "port-forward 敏感端口须确认"; else ok "port-forward 敏感端口须确认"; fi
+if sh "$ROOT/tools/port-forward/port-forward.sh" add web2 18080 192.168.1.11 80 tcp >/dev/null 2>&1; then
+    bad "port-forward 外部端口冲突拒绝"; else ok "port-forward 外部端口冲突拒绝"; fi
+out="$(sh "$ROOT/tools/port-forward/port-forward.sh" apply --dry-run)"
+case "$out" in *"[dry-run]"*"ruinyan_web"*) ok "port-forward apply dry-run" ;; *) bad "port-forward apply dry-run" ;; esac
+if sh "$ROOT/tools/port-forward/port-forward.sh" apply >/dev/null 2>&1; then
+    bad "port-forward 默认关拒绝apply"; else ok "port-forward 默认关拒绝apply"; fi
+out="$(sh "$ROOT/tools/port-forward/port-forward.sh" list)"
+case "$out" in *"web 18080 -> 192.168.1.10:80 tcp"*) ok "port-forward list" ;; *) bad "port-forward list" ;; esac
+sh "$ROOT/tools/port-forward/port-forward.sh" remove web >/dev/null
+
+# scheduled-reboot：默认关tick/非法时间/到点同日只一次（假reboot）
+printf '#!/bin/sh\necho rebooted >> "%s/reboot.log"\n' "$TMP" > "$TMP/fake-reboot"
+chmod +x "$TMP/fake-reboot"
+out="$(env REBOOT_CMD="$TMP/fake-reboot" sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" tick)"
+case "$out" in *"默认关"*) ok "scheduled-reboot 默认关tick" ;; *) bad "scheduled-reboot 默认关tick" ;; esac
+if sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" set time 25:00 >/dev/null 2>&1; then
+    bad "scheduled-reboot 非法时间拒绝"; else ok "scheduled-reboot 非法时间拒绝"; fi
+if sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" reboot-now >/dev/null 2>&1; then
+    bad "scheduled-reboot 立刻重启须确认"; else ok "scheduled-reboot 立刻重启须确认"; fi
+sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" set time 04:30 >/dev/null
+sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" enable >/dev/null
+env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 \
+    sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" tick >/dev/null
+env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 \
+    sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" tick >/dev/null
+sleep 3
+[ "$(grep -c rebooted "$TMP/reboot.log" 2>/dev/null || echo 0)" = "1" ] \
+    && ok "scheduled-reboot 到点重启同日只一次" || bad "scheduled-reboot 到点重启同日只一次"
+sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" disable >/dev/null
+
+# log-viewer：默认关/白名单/打码/搜索
+if sh "$ROOT/tools/log-viewer/log-viewer.sh" show tools >/dev/null 2>&1; then
+    bad "log-viewer 默认关拒绝"; else ok "log-viewer 默认关拒绝"; fi
+sh "$ROOT/tools/log-viewer/log-viewer.sh" enable >/dev/null
+mkdir -p "$RUINYAN_ROUTER_LOG"
+echo "hello token=abc123secret world" > "$RUINYAN_ROUTER_LOG/selftest.log"
+out="$(sh "$ROOT/tools/log-viewer/log-viewer.sh" show tools)"
+case "$out" in *abc123secret*) bad "log-viewer 敏感串打码" ;; *"token=***"*) ok "log-viewer 敏感串打码" ;; *) bad "log-viewer 敏感串打码" ;; esac
+out="$(sh "$ROOT/tools/log-viewer/log-viewer.sh" search tools hello)"
+case "$out" in *hello*) ok "log-viewer search" ;; *) bad "log-viewer search" ;; esac
+if sh "$ROOT/tools/log-viewer/log-viewer.sh" show /etc/passwd >/dev/null 2>&1; then
+    bad "log-viewer 拒绝任意路径"; else ok "log-viewer 拒绝任意路径"; fi
+sh "$ROOT/tools/log-viewer/log-viewer.sh" disable >/dev/null
+
+# wifi-qr 双频：环境变量双频/bands/--band/html切换页
+out="$(env WIFI_SSID=ExampleWiFi WIFI_PASSWORD=example-password \
+    WIFI_SSID_5G=ExampleWiFi-5G WIFI_PASSWORD_5G=example-password5 \
+    sh "$ROOT/tools/wifi-qr/wifi-qr.sh" bands)"
+case "$out" in *"2.4G ExampleWiFi"*"5G ExampleWiFi-5G"*) ok "wifi-qr bands 双频" ;; *) bad "wifi-qr bands 双频" ;; esac
+out="$(env WIFI_SSID=ExampleWiFi WIFI_PASSWORD=example-password \
+    WIFI_SSID_5G=ExampleWiFi-5G WIFI_PASSWORD_5G=example-password5 \
+    sh "$ROOT/tools/wifi-qr/wifi-qr.sh" payload --band 5)"
+[ "$out" = 'WIFI:T:WPA;S:ExampleWiFi-5G;P:example-password5;;' ] \
+    && ok "wifi-qr payload --band 5" || bad "wifi-qr payload --band 5"
+env WIFI_SSID=ExampleWiFi WIFI_PASSWORD=example-password \
+    WIFI_SSID_5G=ExampleWiFi-5G WIFI_PASSWORD_5G=example-password5 \
+    sh "$ROOT/tools/wifi-qr/wifi-qr.sh" html >/dev/null
+grep -q 'data-band="5"' "$RUINYAN_ROUTER_STATE/wifi-qr.html" \
+    && grep -q 'ExampleWiFi-5G' "$RUINYAN_ROUTER_STATE/wifi-qr.html" \
+    && ok "wifi-qr html 双频切换页" || bad "wifi-qr html 双频切换页"
+grep -q 'shareHint' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 快传未启动显示启动提示" || bad "web 快传未启动显示启动提示"
+grep -q 'data-band' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web wifi-qr 卡片双频切换按钮" || bad "web wifi-qr 卡片双频切换按钮"
+
+# device-watch 上下线带主机名/IP
+printf '9999999999 aa:bb:cc:dd:ee:01 192.168.1.10 phone-1 *\n' > "$TMP/dw.leases"
+printf 'IP HW Flags MAC Mask Dev\n192.168.1.10 0x1 0x2 aa:bb:cc:dd:ee:01 * br-lan\n' > "$TMP/dw.arp"
+env DHCP_LEASES="$TMP/dw.leases" PROC_NET_ARP="$TMP/dw.arp" \
+    sh "$ROOT/tools/device-watch/device-watch.sh" enable >/dev/null
+env DHCP_LEASES="$TMP/dw.leases" PROC_NET_ARP="$TMP/dw.arp" \
+    sh "$ROOT/tools/device-watch/device-watch.sh" check >/dev/null
+printf '9999999999 aa:bb:cc:dd:ee:01 192.168.1.10 phone-1 *\n9999999999 aa:bb:cc:dd:ee:02 192.168.1.11 laptop *\n' > "$TMP/dw.leases"
+printf 'IP HW Flags MAC Mask Dev\n192.168.1.10 0x1 0x2 aa:bb:cc:dd:ee:01 * br-lan\n192.168.1.11 0x1 0x2 aa:bb:cc:dd:ee:02 * br-lan\n' > "$TMP/dw.arp"
+out="$(env DHCP_LEASES="$TMP/dw.leases" PROC_NET_ARP="$TMP/dw.arp" \
+    sh "$ROOT/tools/device-watch/device-watch.sh" check)"
+case "$out" in *"新上线:laptop(192.168.1.11"*) ok "device-watch 上线带主机名IP" ;; *) bad "device-watch 上线带主机名IP" ;; esac
+
+out="$(sh "$ROOT/ruinyan-router.sh" tools)"
+case "$out" in *udp-relay*port-forward*scheduled-reboot*log-viewer*) ok "管理器 tools 列新四项" ;; *) bad "管理器 tools 列新四项" ;; esac
 
 
 echo "selftest: $PASS passed, $FAIL failed"

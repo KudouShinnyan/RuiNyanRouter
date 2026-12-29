@@ -94,16 +94,20 @@ UCI_BIN="${UCI_BIN:-uci}"
 
 usage() {
     cat <<'EOF'
-用法: wifi-qr.sh <命令> [--ssid <名>] [--password <密码>]
+用法: wifi-qr.sh <命令> [--band 2.4|5] [--ssid <名>] [--password <密码>]
                 [--security WPA|WEP|nopass] [--hidden]
   payload           只打印 WIFI: 载荷文本
   matrix            打印 0/1 矩阵（调试/校验用）
   text              终端里画二维码（半块字符）
   svg [文件]        输出 SVG（无文件打到 stdout）
   html [文件]       生成分享页（默认 state/wifi-qr.html，600）
+  bands             列双频 SSID（2.4G/5G 各一行）
   status            状态
-不给 --ssid/--password 时读 WIFI_SSID/WIFI_PASSWORD 环境变量，
-再不行读 uci wireless 第一组。分享页含密码，只给客人看别公开挂。
+不给 --ssid/--password 时读 WIFI_SSID/WIFI_PASSWORD 环境变量
+（5G 读 WIFI_SSID_5G/WIFI_PASSWORD_5G），再不行读 uci wireless：
+按 wifi-device 的 band 认 2.4G/5G 对应 iface（跳过访客/mesh/关掉的）。
+html 分享页双频都在，页面上可切换；svg/text 默认 2.4G，--band 5 给 5G。
+分享页含密码，只给客人看别公开挂。
 载荷超 134 字节（SSID/密码太长）装不进版本 6，会报错明说。
 EOF
 }
@@ -111,19 +115,97 @@ EOF
 qr_escape() { printf '%s' "$1" | sed 's/\([\\;,:"]\)/\\\1/g'; }
 html_escape() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'; }
 
+# 双频发现：输出每行 band<TAB>ssid<TAB>key<TAB>encryption<TAB>hidden
+# 环境变量优先（WIFI_SSID=2.4G，WIFI_SSID_5G=5G），否则读 UCI：
+# wifi-iface 按 device 映射 wifi-device.band，跳过 disabled/非 lan/
+# 非 ap/没 SSID 的段（访客、mesh、miot 等不进二维码）。
+norm_band() {
+    case "$1" in
+        2G|2g|2.4|2.4G|2.4g) echo 2.4 ;;
+        5G|5g|5) echo 5 ;;
+        6G|6g|6) echo 6 ;;
+        *) echo "$1" ;;
+    esac
+}
+discover_bands() {
+    if [ -n "${WIFI_SSID:-}" ]; then
+        printf '2.4\t%s\t%s\tpsk2\t0\n' "$WIFI_SSID" "${WIFI_PASSWORD:-}"
+    fi
+    if [ -n "${WIFI_SSID_5G:-}" ]; then
+        printf '5\t%s\t%s\tpsk2\t0\n' "$WIFI_SSID_5G" "${WIFI_PASSWORD_5G:-${WIFI_PASSWORD:-}}"
+    fi
+    [ -n "${WIFI_SSID:-}${WIFI_SSID_5G:-}" ] && return 0
+    command -v "$UCI_BIN" >/dev/null 2>&1 || return 0
+    "$UCI_BIN" show wireless 2>/dev/null | awk '
+        function unq(v) { gsub(/^'"'"'|'"'"'$/, "", v); return v }
+        {
+            line=$0
+            eq=index(line, "="); if (!eq) next
+            lhs=substr(line, 1, eq-1); val=unq(substr(line, eq+1))
+            n=split(lhs, parts, ".")
+            if (n==2) { sectype[parts[2]]=val; order[++cnt]=parts[2]; next }
+            if (n>=3) {
+                sec=parts[2]; key=parts[3]
+                for (i=4;i<=n;i++) key=key "." parts[i]
+                data[sec SUBSEP key]=val
+            }
+        }
+        END {
+            for (i=1;i<=cnt;i++) {
+                sec=order[i]
+                if (sectype[sec]!="wifi-iface") continue
+                if (data[sec SUBSEP "disabled"]=="1") continue
+                if (data[sec SUBSEP "backhaul"]=="1") continue
+                net=data[sec SUBSEP "network"]
+                if (net!="" && net!="lan") continue
+                mode=data[sec SUBSEP "mode"]
+                if (mode!="" && mode!="ap") continue
+                ssid=data[sec SUBSEP "ssid"]
+                if (ssid=="") continue
+                dev=data[sec SUBSEP "device"]
+                band=data[dev SUBSEP "band"]
+                if (band=="2G" || band=="2g") band="2.4"
+                else if (band=="5G" || band=="5g") band="5"
+                else if (band=="6G" || band=="6g") band="6"
+                else if (sec ~ /_5G$/) band="5"
+                else if (sec ~ /_2G$/) band="2.4"
+                else band="2.4"
+                printf "%s\t%s\t%s\t%s\t%s\n", band, ssid, \
+                    data[sec SUBSEP "key"], data[sec SUBSEP "encryption"], \
+                    (data[sec SUBSEP "hidden"]=="1" ? 1 : 0)
+            }
+        }' | sort -u
+}
+# build_payload [band]：OPT_SSID 显式给时忽略 band
 build_payload() {
-    ssid="${OPT_SSID:-${WIFI_SSID:-}}"
-    pass="${OPT_PASS:-${WIFI_PASSWORD:-}}"
-    if [ -z "$ssid" ] && command -v "$UCI_BIN" >/dev/null 2>&1; then
-        ssid="$("$UCI_BIN" -q get 'wireless.@wifi-iface[0].ssid' 2>/dev/null || true)"
-        [ -n "$pass" ] || pass="$("$UCI_BIN" -q get 'wireless.@wifi-iface[0].key' 2>/dev/null || true)"
+    want_band="$(norm_band "${1:-${OPT_BAND:-2.4}}")"
+    ssid="${OPT_SSID:-}"; pass="${OPT_PASS:-}"; enc=""; hid="${OPT_HIDDEN:-0}"
+    BAND_USED="$want_band"
+    if [ -z "$ssid" ]; then
+        bands="$(discover_bands)"
+        line="$(printf '%s\n' "$bands" | awk -F'\t' -v b="$want_band" '$1==b {print; exit}')"
+        [ -n "$line" ] || line="$(printf '%s\n' "$bands" | head -n 1)"
+        if [ -n "$line" ]; then
+            BAND_USED="$(printf '%s' "$line" | cut -f1)"
+            ssid="$(printf '%s' "$line" | cut -f2)"
+            [ -n "$pass" ] || pass="$(printf '%s' "$line" | cut -f3)"
+            enc="$(printf '%s' "$line" | cut -f4)"
+            [ "$hid" = "1" ] || hid="$(printf '%s' "$line" | cut -f5)"
+        fi
     fi
     [ -n "$ssid" ] || { echo "没拿到 SSID：给 --ssid 或设 WIFI_SSID" >&2; return 1; }
-    sec="${OPT_SEC:-WPA}"
+    sec="${OPT_SEC:-}"
+    if [ -z "$sec" ]; then
+        case "$enc" in
+            none|open|"") [ -n "$pass" ] && sec=WPA || sec=nopass ;;
+            wep*) sec=WEP ;;
+            *) sec=WPA ;;
+        esac
+    fi
     case "$sec" in WPA|WEP|nopass) ;; *) echo "--security 只认 WPA/WEP/nopass" >&2; return 2 ;; esac
     p="WIFI:T:$sec;S:$(qr_escape "$ssid");"
     [ "$sec" = "nopass" ] || p="${p}P:$(qr_escape "$pass");"
-    [ "${OPT_HIDDEN:-0}" = "1" ] && p="${p}H:true;"
+    [ "$hid" = "1" ] && p="${p}H:true;"
     p="${p};"
     PAYLOAD="$p"; SSID_USED="$ssid"
 }
@@ -268,7 +350,7 @@ BEGIN {
 }'
 }
 
-OPT_SSID=""; OPT_PASS=""; OPT_SEC=""; OPT_HIDDEN=0
+OPT_SSID=""; OPT_PASS=""; OPT_SEC=""; OPT_HIDDEN=0; OPT_BAND=""
 cmd="${1:-status}"; [ $# -gt 0 ] && shift
 outfile=""
 while [ $# -gt 0 ]; do
@@ -277,12 +359,20 @@ while [ $# -gt 0 ]; do
         --password) OPT_PASS="${2:-}"; shift 2 ;;
         --security) OPT_SEC="${2:-}"; shift 2 ;;
         --hidden) OPT_HIDDEN=1; shift ;;
+        --band) OPT_BAND="${2:-}"; shift 2 ;;
         *) outfile="$1"; shift ;;
     esac
 done
 
 case "$cmd" in
-    status) base_status; echo "mode=manual-only（无常驻/定时，默认不自动运行）" ;;
+    bands)
+        discover_bands | while IFS="$(printf '\t')" read -r b ssid _k _e _h; do
+            echo "${b}G $ssid"
+        done ;;
+    status) base_status; echo "mode=manual-only（无常驻/定时，默认不自动运行）"
+        discover_bands | while IFS="$(printf '\t')" read -r b ssid _k _e _h; do
+            echo "band_${b}=$ssid"
+        done ;;
     enable|disable) base_cmd "$cmd" ;;
     payload) build_payload && printf '%s\n' "$PAYLOAD" ;;
     text) build_payload && run_qr text ;;
@@ -292,16 +382,42 @@ case "$cmd" in
         if [ -n "$outfile" ]; then run_qr svg > "$outfile" && chmod 600 "$outfile" && echo "已写 $outfile"
         else run_qr svg; fi ;;
     html)
-        build_payload || exit 1
         [ -n "$outfile" ] || { mkdir -p "$STATE_DIR"; outfile="$STATE_DIR/wifi-qr.html"; }
-        svg="$(run_qr svg)" || exit 1
-        {
-            printf '<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">'
-            printf '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            printf '<title>WiFi 连接</title><style>body{font-family:sans-serif;text-align:center;padding:24px;background:#fff8f0;color:#333}svg{max-width:80vw;height:auto}</style></head><body>'
-            printf '<h2>扫码连 WiFi</h2><p>%s</p>%s<p>用手机相机扫一扫即可连接</p></body></html>\n' \
-                "$(html_escape "$SSID_USED")" "$svg"
-        } > "$outfile"
+        # 双频都在时生成可切换分享页；显式 --ssid/--band 时单频页
+        bands_list="$(discover_bands)"
+        band_count="$(printf '%s\n' "$bands_list" | grep -c . || true)"
+        if [ -z "$OPT_SSID" ] && [ -z "$OPT_BAND" ] && [ "$band_count" -ge 2 ]; then
+            sections=""; tabs=""; first=1
+            for b in 2.4 5 6; do
+                printf '%s\n' "$bands_list" | awk -F'\t' -v b="$b" '$1==b {f=1} END{exit !f}' || continue
+                build_payload "$b" || continue
+                svg_b="$(run_qr svg)" || continue
+                label="${b}G"
+                tabs="${tabs}<button type=\"button\" data-band=\"$b\" onclick=\"showBand('$b')\">$label</button>"
+                disp="none"; [ "$first" = "1" ] && disp="block"
+                sections="${sections}<section id=\"band-$b\" style=\"display:$disp\"><h2>扫码连 WiFi（$label）</h2><p>$(html_escape "$SSID_USED")</p>$svg_b</section>"
+                first=0
+            done
+            [ "$first" = "0" ] || { echo "二维码生成失败" >&2; exit 1; }
+            {
+                printf '<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">'
+                printf '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                printf '<title>WiFi 连接</title><style>body{font-family:sans-serif;text-align:center;padding:24px;background:#fff8f0;color:#333}svg{max-width:80vw;height:auto}button{font-size:18px;padding:8px 22px;margin:0 6px 14px;border-radius:999px;border:2px solid #e07b39;background:#fff;color:#b45309;cursor:pointer}button.on{background:#e07b39;color:#fff}</style></head><body>'
+                printf '<nav>%s</nav>%s<p>用手机相机扫一扫即可连接，2.4G 穿墙好、5G 速度快</p>' "$tabs" "$sections"
+                printf '<script>function showBand(b){document.querySelectorAll("section").forEach(function(s){s.style.display=s.id==="band-"+b?"block":"none"});document.querySelectorAll("button[data-band]").forEach(function(x){x.className=x.dataset.band===b?"on":""})}showBand(document.querySelector("button[data-band]").dataset.band)</script>'
+                printf '</body></html>\n'
+            } > "$outfile"
+        else
+            build_payload || exit 1
+            svg="$(run_qr svg)" || exit 1
+            {
+                printf '<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">'
+                printf '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                printf '<title>WiFi 连接</title><style>body{font-family:sans-serif;text-align:center;padding:24px;background:#fff8f0;color:#333}svg{max-width:80vw;height:auto}</style></head><body>'
+                printf '<h2>扫码连 WiFi（%sG）</h2><p>%s</p>%s<p>用手机相机扫一扫即可连接</p></body></html>\n' \
+                    "$BAND_USED" "$(html_escape "$SSID_USED")" "$svg"
+            } > "$outfile"
+        fi
         chmod 600 "$outfile"
         state_set last_check "$(now_str)"; state_set last_result "$outfile"
         echo "分享页已生成：$outfile（含密码，只给客人看）" ;;

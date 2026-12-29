@@ -138,7 +138,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -161,8 +161,8 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts) echo '* * * * *' ;;
-        device-watch|power-notify|temp-alert|traffic-stats|device-control) echo '*/5 * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot) echo '* * * * *' ;;
+        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay) echo '*/5 * * * *' ;;
         ddns) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
         guest-portal) echo '7 * * * *' ;;
@@ -315,7 +315,8 @@ case "$action" in
         wscript="$(tool_script wifi-qr)"
         [ -n "$wscript" ] || fail 500 "WiFi 二维码工具未部署"
         if [ "$action" = "wifi-qr-svg" ]; then
-            svg="$(run_with_timeout 30 sh "$wscript" svg 2>/dev/null)"; rc=$?
+            _band="$(param band)"; case "$_band" in 5|5G) _band=5 ;; *) _band=2.4 ;; esac
+            svg="$(run_with_timeout 30 sh "$wscript" svg --band "$_band" 2>/dev/null)"; rc=$?
             [ "$rc" = "0" ] && [ -n "$svg" ] || fail 500 "二维码生成失败"
             printf 'Content-Type: image/svg+xml\r\nCache-Control: no-store\r\n\r\n%s\n' "$svg"
         else
@@ -393,8 +394,9 @@ case "$action" in
                 need_post
                 tid="$(param tool)"; top="$(param op)"
                 a1="$(param arg1)"; a2="$(param arg2)"; a3="$(param arg3)"
+                a4="$(param arg4)"; a5="$(param arg5)"
                 case " $TOOL_IDS " in *" $tid "*) ;; *) fail 400 "未知工具" ;; esac
-                for _a in "$a1" "$a2" "$a3"; do
+                for _a in "$a1" "$a2" "$a3" "$a4" "$a5"; do
                     [ "${#_a}" -le 512 ] || fail 400 "参数太长"
                     case "$_a" in *"
 "*) fail 400 "参数不能带换行" ;; esac
@@ -409,6 +411,9 @@ case "$action" in
                     pxe:enable|pxe:disable|pxe:apply|\
                     guest-ssid:enable|guest-ssid:disable|guest-ssid:apply|guest-ssid:on|guest-ssid:off|\
                     custom-scripts:enable|custom-scripts:disable|custom-scripts:run|custom-scripts:remove|\
+                    udp-relay:enable|udp-relay:disable|udp-relay:stop|udp-relay:restart|\
+                    port-forward:enable|port-forward:disable|port-forward:add|port-forward:apply|\
+                    scheduled-reboot:enable|scheduled-reboot:reboot-now|\
                     dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
                     config-backup:restore-confirm|file-share:stop|\
                     router-ssh:install)
@@ -495,6 +500,20 @@ case "$action" in
                     custom-scripts:run) set -- run "$a1" --confirm ;;
                     custom-scripts:schedule) set -- schedule "$a1" "$a2" ;;
                     custom-scripts:remove) set -- remove "$a1" --confirm ;;
+                    udp-relay:enable|udp-relay:disable|udp-relay:start|udp-relay:stop|udp-relay:restart) set -- "$top" ;;
+                    udp-relay:set-addr) set -- set addr "$a1" ;;
+                    port-forward:enable|port-forward:disable|port-forward:list) set -- "$top" ;;
+                    port-forward:add) set -- add "$a1" "$a2" "$a3" "$a4" "${a5:-tcp}" --confirm ;;
+                    port-forward:remove) set -- remove "$a1" ;;
+                    port-forward:apply-dry) set -- apply --dry-run ;;
+                    port-forward:apply) set -- apply ;;
+                    scheduled-reboot:enable|scheduled-reboot:disable) set -- "$top" ;;
+                    scheduled-reboot:set-time) set -- set time "$a1" ;;
+                    scheduled-reboot:set-days) set -- set days "$a1" ;;
+                    scheduled-reboot:reboot-now) set -- reboot-now --confirm ;;
+                    log-viewer:enable|log-viewer:disable|log-viewer:list) set -- "$top" ;;
+                    log-viewer:show) set -- show "$a1" "${a2:-50}" ;;
+                    log-viewer:search) set -- search "$a1" "$a2" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

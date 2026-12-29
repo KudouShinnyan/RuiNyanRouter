@@ -46,6 +46,33 @@ notify() { # notify <文本>；只在已 enable 时由调用方触发
         "$RUINYAN_NOTIFY_CMD" "$TOOL" "$1" >/dev/null 2>&1 || true
         return 0
     fi
+    # 统一提醒通道（网页配置页 notify.conf）：开了的通道都发
+    notify_conf="$CONFIG_DIR/notify.conf"
+    if [ -f "$notify_conf" ] && command -v curl >/dev/null 2>&1; then
+        esc2="$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')"
+        if [ "$(kv_get "$notify_conf" webhook_enabled 0)" = "1" ]; then
+            wurl="$(kv_get "$notify_conf" webhook_url '')"
+            [ -n "$wurl" ] && curl -fsS -m 5 -H 'Content-Type: application/json' \
+                -d "{\"title\":\"设备上下线\",\"content\":\"$esc2\",\"source\":\"RuiNyanRouter\"}" \
+                "$wurl" >/dev/null 2>&1 || true
+        fi
+        if [ "$(kv_get "$notify_conf" telegram_enabled 0)" = "1" ]; then
+            tg_tok="$(kv_get "$notify_conf" telegram_bot_token '')"
+            tg_chat="$(kv_get "$notify_conf" telegram_chat_id '')"
+            if [ -n "$tg_tok" ] && [ -n "$tg_chat" ]; then
+                printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$tg_tok" \
+                    | curl -fsS -m 5 -K - --data-urlencode "chat_id=$tg_chat" \
+                      --data-urlencode "text=设备上下线
+$1" >/dev/null 2>&1 || true
+            fi
+        fi
+        if [ "$(kv_get "$notify_conf" pushplus_enabled 0)" = "1" ]; then
+            pp_tok="$(kv_get "$notify_conf" pushplus_token '')"
+            [ -n "$pp_tok" ] && curl -fsS -m 5 -H 'Content-Type: application/json' \
+                -d "{\"token\":\"$pp_tok\",\"title\":\"设备上下线\",\"content\":\"$esc2\"}" \
+                "https://www.pushplus.plus/send" >/dev/null 2>&1 || true
+        fi
+    fi
     url="$(cfg_get webhook_url '')"
     [ -n "$url" ] || return 0
     esc="$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')"
@@ -151,6 +178,7 @@ do_check() {
     for m in $prev_online; do
         printf '%s\n' "$online_macs" | grep -qx "$m" || left="$left $m"
     done
+    prev_snap="$(cat "$snap_file" 2>/dev/null)"
     printf '%s\n' "$cur" > "$snap_file"; chmod 600 "$snap_file"
     if [ -z "$joined$left" ]; then
         state_set last_result no-change
@@ -158,9 +186,18 @@ do_check() {
         return 0
     fi
     state_set last_result changed
+    # 提醒带主机名/IP，不只 MAC（从本次/上次快照查）
+    describe() { # describe <mac> <快照文本>
+        line="$(printf '%s\n' "$2" | awk -v m="$1" '$1==m {print; exit}')"
+        if [ -n "$line" ]; then
+            set -- $line
+            if [ "${3:-}" != "-" ] && [ -n "${3:-}" ]; then printf '%s(%s %s)' "$3" "$2" "$1"
+            else printf '%s(%s)' "$2" "$1"; fi
+        else printf '%s' "$1"; fi
+    }
     msg=""
-    [ -n "$joined" ] && msg="${msg}新上线:$joined"
-    [ -n "$left" ] && msg="${msg} 已离线:$left"
+    for m in $joined; do msg="${msg} 新上线:$(describe "$m" "$cur")"; done
+    for m in $left; do msg="${msg} 已离线:$(describe "$m" "$prev_snap")"; done
     log_msg "check$msg"
     echo "变化:$msg"
     is_enabled && notify "设备上下线:$msg"
