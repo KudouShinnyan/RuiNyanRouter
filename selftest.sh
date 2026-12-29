@@ -661,8 +661,10 @@ out="$(TAILSCALE_CARD="$TMP/fake-card.sh" post_cgi tailscale 'cmd=install')"
 case "$out" in *'"home":{"host":"ruinyan.home"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "事后装 Tailscale 自动补 tailnet 地址" ;; *) bad "事后装 Tailscale 自动补 tailnet 地址" ;; esac
 grep -q 'home-ts-row.*hidden=!h.tailscale_url' "$ROOT/tools/web-ui/www/index.html" \
     && ok "没装 Tailscale 配置页隐藏 tailnet 行" || bad "没装 Tailscale 配置页隐藏 tailnet 行"
-grep -q 'id="home-lan-url"' "$ROOT/tools/web-ui/www/index.html" \
+grep -q 'id="home-lan-links"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'id="home-ts-url"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'a,a:visited{color:#fbbf24}' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '.access .links{' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"homeHostNote"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q '"homeRemove"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && grep -q '"lanAccess"' "$ROOT/tools/web-ui/www/lang/ja.json" \

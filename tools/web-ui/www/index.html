@@ -37,6 +37,13 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 .modal-box h3{margin:0 0 10px}
 .modal-btns{text-align:right;margin-top:14px}
 button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
+a{color:#b45309;text-underline-offset:2px;word-break:break-all}
+a:visited{color:#b45309}
+@media(prefers-color-scheme:dark){a,a:visited{color:#fbbf24}}
+.access{display:grid;grid-template-columns:118px 1fr;gap:6px 14px;padding:6px 0;font-size:14px;align-items:start}
+.access .links{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
+.access .links .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:560px){.access{grid-template-columns:1fr;gap:2px}}
 </style>
 </head>
 <body>
@@ -69,9 +76,9 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 <p class="muted" data-i18n="portNote">改完重启网页界面生效；启动时端口被占用会自动顺延到空闲端口，实际端口看上面。</p>
 <p id="port-msg"></p>
 <p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码，建议下面改掉。</p>
-<div class="kv"><span data-i18n="lanAccess">局域网打开</span><span><a id="home-lan-url" href="#" target="_blank" rel="noreferrer">http://ruinyan.home/</a> <b id="home-state"></b></span></div>
-<div class="kv" id="home-ts-row" hidden><span data-i18n="tailscaleAccess">Tailscale 打开</span><span id="home-ts-url">—</span></div>
-<p class="muted" data-i18n="homeHostNote">ruinyan.home 写在我们自己的 hosts 里指向局域网 IP 并挂 dnsmasq；Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开。想在 tailnet 里也用 ruinyan.home，要在 Tailscale 后台给 home 域配 Split DNS 指向路由器 DNS，并批准子网路由。</p>
+<div class="access"><span data-i18n="lanAccess">局域网打开</span><div class="links" id="home-lan-links"></div></div>
+<div class="access" id="home-ts-row" hidden><span data-i18n="tailscaleAccess">Tailscale 打开</span><div class="links" id="home-ts-url"></div></div>
+<p class="muted" data-i18n="homeHostNote">局域网用 ruinyan.home；tailnet 用 MagicDNS 名或 IP。tailnet 里也要用 ruinyan.home，需后台配 Split DNS 并批准子网路由。</p>
 <p><button class="act" id="home-ensure" data-i18n="homeEnsure" hidden>写入 ruinyan.home 映射</button>
 <button class="act" id="home-remove" data-i18n="homeRemove" hidden>移除映射</button></p>
 <p id="home-msg"></p>
@@ -177,7 +184,7 @@ cmdFailed:"执行失败：没拿到结果（连不上或超时），稍后再试
 requestFailed:"请求失败：连不上路由器接口或超时，稍后再试。",
 binLatest:"本体：已是最新版（{cur}）。",binAvailable:"本体：发现新版 {cur} -> {lat}。",binAhead:"本体：当前 {cur} 比最新版 {lat} 还新，不自动降级。",scriptLatest:"脚本：已是最新版（v{scur}）。",scriptAvailable:"脚本：发现新版 v{scur} -> v{slat}。",scriptUnknown:"脚本：没查到最新版（直连和镜像站都试过了），稍后再试。",updateNone:"本体与脚本都已是最新版，不重复更新。",confirmUpdateQ:"确认更新？本体更新会短暂断开 tailnet。",binUnchanged:"本体已是最新版，不动。",scriptUnchanged:"脚本已是最新版，不动。",binUpdated:"本体：已更新到 {lat}。",scriptUpdated:"脚本：已更新到 v{slat}。",binUpdateFailed:"本体：更新失败，当前版本没变或已回滚。",scriptUpdateFailed:"脚本：更新失败，旧脚本保留。",dockerConfirm:"Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？",dockerUpdated:"Docker 版已更新，登录状态卷保留。",dockerPulledNoCompose:"新镜像已拉好，未配置 compose 文件，请用原 compose 重建，数据卷不要删。",unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备",
 lanAccess:"局域网打开",tailscaleAccess:"Tailscale 打开",
-homeHostNote:"ruinyan.home 写在我们自己的 hosts 里指向局域网 IP 并挂 dnsmasq；Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开。想在 tailnet 里也用 ruinyan.home，要在 Tailscale 后台给 home 域配 Split DNS 指向路由器 DNS，并批准子网路由。",
+homeHostNote:"局域网用 ruinyan.home；tailnet 用 MagicDNS 名或 IP。tailnet 里也要用 ruinyan.home，需后台配 Split DNS 并批准子网路由。",
 homeEnsure:"写入 ruinyan.home 映射",homeRemove:"移除映射",
 homeStateActive:"已生效",homeStateSystem:"米家 hosts 已有（去重）",homeStateMissing:"未写入",
 homeStateStale:"局域网 IP 变了，待更新",homeStateConflict:"有冲突，未覆盖",homeStateNoLan:"没检测到局域网 IP",
@@ -281,22 +288,25 @@ const post=(action,params)=>api(action,{method:"POST",
   body:new URLSearchParams(params).toString()});
 function renderHome(h){
   if(!h)return;
-  const lan=document.getElementById("home-lan-url");
-  lan.textContent=h.lan_url||"http://ruinyan.home/"; lan.href=h.lan_url||"#";
   const st={active:dict.homeStateActive,system:dict.homeStateSystem,missing:dict.homeStateMissing,
     stale:dict.homeStateStale,"conflict-ours":dict.homeStateConflict,
     "conflict-system":dict.homeStateConflict,"no-lan":dict.homeStateNoLan}[h.state]||h.state||"";
   const homePort=(h.lan_url.match(/:(\d+)\//)||[])[1]||"";
-  document.getElementById("home-state").innerHTML=esc(st)
-    +(h.lan_ip?'<br><a href="http://'+esc(h.lan_ip)+":"+esc(homePort)+'/" target="_blank" rel="noreferrer">http://'+esc(h.lan_ip)+":"+esc(homePort)+"/</a>":"")
-    +(h.applied?"":" · "+esc(dict.notApplied));
+  const link=u=>'<a href="'+esc(u)+'" target="_blank" rel="noreferrer">'+esc(u)+"</a>";
+  let lanHtml='<span class="row">'+link(h.lan_url||"http://ruinyan.home/")
+    +'<span class="badge">'+esc(st)+(h.applied?"":" · "+esc(dict.notApplied))+"</span></span>";
+  if(h.lan_ip)lanHtml+=link("http://"+h.lan_ip+":"+homePort+"/");
+  document.getElementById("home-lan-links").innerHTML=lanHtml;
   const ts=document.getElementById("home-ts-url");
   // 没装 Tailscale 只展示局域网 IP+域名，不硬凑 tailnet 地址；
   // 事后装上（不管经不经 RuiNyanRouter）刷新即探测补上
   document.getElementById("home-ts-row").hidden=!h.tailscale_url;
-  if(h.tailscale_url){ts.innerHTML='<a href="'+esc(h.tailscale_url)+'" target="_blank" rel="noreferrer">'+esc(h.tailscale_url)+"</a>"
-    +(h.magicdns?" (MagicDNS)":"")
-    +(h.tailnet_ip&&h.magicdns?"<br>http://"+esc(h.tailnet_ip)+":"+esc((h.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/":"");}
+  if(h.tailscale_url){
+    let tsHtml='<span class="row">'+link(h.tailscale_url)
+      +(h.magicdns?'<span class="badge">MagicDNS</span>':"")+"</span>";
+    if(h.tailnet_ip&&h.magicdns)tsHtml+=link("http://"+h.tailnet_ip+":"+homePort+"/");
+    ts.innerHTML=tsHtml;
+  }
   document.getElementById("home-ensure").hidden=
     !(h.state==="missing"||h.state==="stale"||(h.state==="active"&&!h.applied));
   document.getElementById("home-remove").hidden=!h.our_ip;
