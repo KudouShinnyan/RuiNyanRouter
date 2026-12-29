@@ -136,8 +136,8 @@ ensure_home_host() {
     fi
     home_host_ensure "$port" || true
     lan_ip="$(home_host_lan_ip)"
-    [ -n "$lan_ip" ] && echo "局域网 IP 打开: http://$lan_ip:$port/"
     echo "局域网域名打开: http://ruinyan.home:$port/"
+    [ -n "$lan_ip" ] && echo "局域网 IP 打开: http://$lan_ip:$port/"
     ts_info="$(home_host_tailnet_info)"
     ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
     ts_ip="$(printf '%s' "$ts_info" | cut -f2)"

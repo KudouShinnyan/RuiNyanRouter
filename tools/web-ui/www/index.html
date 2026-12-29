@@ -290,8 +290,10 @@ function renderHome(h){
   const st={active:dict.homeStateActive,system:dict.homeStateSystem,missing:dict.homeStateMissing,
     stale:dict.homeStateStale,"conflict-ours":dict.homeStateConflict,
     "conflict-system":dict.homeStateConflict,"no-lan":dict.homeStateNoLan}[h.state]||h.state||"";
-  document.getElementById("home-state").textContent=
-    st+(h.lan_ip?" ("+h.lan_ip+")":"")+(h.applied?"":" · "+dict.notApplied);
+  const homePort=(h.lan_url.match(/:(\d+)\//)||[])[1]||"";
+  document.getElementById("home-state").innerHTML=esc(st)
+    +(h.lan_ip?'<br><a href="http://'+esc(h.lan_ip)+":"+esc(homePort)+'/" target="_blank" rel="noreferrer">http://'+esc(h.lan_ip)+":"+esc(homePort)+"/</a>":"")
+    +(h.applied?"":" · "+esc(dict.notApplied));
   const ts=document.getElementById("home-ts-url");
   // 没装 Tailscale 只展示局域网 IP+域名，不硬凑 tailnet 地址；
   // 事后装上（不管经不经 RuiNyanRouter）刷新即探测补上
