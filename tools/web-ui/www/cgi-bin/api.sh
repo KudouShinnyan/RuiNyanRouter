@@ -1,7 +1,7 @@
 #!/bin/sh
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
 # action=status|tools|config|set-port|login|logout|tailscale|change-password|
-#        hosts|hosts-preview|hosts-save|hosts-rollback|
+#        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
 #        notify|notify-save|notify-test
 set -u
 WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -110,7 +110,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|notify|notify-save|notify-test)
+    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -260,6 +260,17 @@ case "$action" in
                     "$([ "$rc" != "1" ] && echo true || echo false)" \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
                     "$(json_escape "$out")" "$(json_escape "$diff")" \
+                    "$(file_sha256 "$HOSTS_FILE")"
+                ;;
+            hosts-apply)
+                need_lib; need_post
+                [ "$(param confirm)" = "1" ] || fail 400 "挂载要确认"
+                out="$(hosts_mount)"; rc=$?
+                header_json
+                printf '{"ok":%s,"applied":%s,"message":"%s","base_hash":"%s"}\n' \
+                    "$([ "$rc" = "0" ] && echo true || echo false)" \
+                    "$(hosts_applied && echo true || echo false)" \
+                    "$(json_escape "$out")" \
                     "$(file_sha256 "$HOSTS_FILE")"
                 ;;
             hosts-rollback)

@@ -113,6 +113,7 @@ hosts_validate_file() { # 打印逐行错误，rc=1 有错
                 || h=="wowifi.smartont.net") }
         { line=$0; sub(/#.*/, "", line)
           n=split(line, f, /[ \t]+/)
+          if (n==0) next
           # split 带前导空白时 f[1] 为空，整体后移
           if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
           if (n==0) next
@@ -174,6 +175,25 @@ hosts_apply() {
     fi
     echo "dnsmasq 重启失败"
     return 1
+}
+# 网页「挂载」按钮/SSH hosts-apply 共用：文件还没有就先建空文件
+# （只有注释，挂上不影响解析，之后编辑保存直接生效），校验后挂载，
+# 挂完回读 UCI 验证真的挂上了才报成功。rc 同 hosts_apply。
+hosts_mount() {
+    if [ ! -f "$HOSTS_FILE" ]; then
+        mkdir -p "$CONFIG_DIR" || { echo "建配置目录失败（权限？），没挂载"; return 2; }
+        printf '# RuiNyanRouter hosts，一行一条：IP 域名\n' > "$HOSTS_FILE" \
+            && chmod 644 "$HOSTS_FILE" \
+            || { echo "建 hosts 文件失败（权限？），没挂载"; return 2; }
+    fi
+    errs="$(hosts_validate_file "$HOSTS_FILE")" || { printf '%s\n' "$errs"; return 1; }
+    out="$(hosts_apply)"; rc=$?
+    if [ "$rc" = "0" ] && ! hosts_applied; then
+        echo "dnsmasq 已重启，但回读 UCI 没看到挂载，没挂上；SSH 里以 root 跑 web-ui.sh hosts-apply 看报错"
+        return 2
+    fi
+    echo "$out"
+    return "$rc"
 }
 hosts_backup_current() { # 打印备份路径；无现文件打印空
     [ -f "$HOSTS_FILE" ] || return 0

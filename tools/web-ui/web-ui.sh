@@ -170,9 +170,7 @@ case "${1:-status}" in
         ;;
     hosts-apply)
         need_lib
-        [ -f "$HOSTS_FILE" ] || { echo "还没有 hosts 文件，先在网页配置页编辑保存" >&2; exit 1; }
-        errs="$(hosts_validate_file "$HOSTS_FILE")" || { printf '%s\n' "$errs" >&2; exit 1; }
-        hosts_apply; rc=$?
+        hosts_mount; rc=$?
         [ "$rc" = "0" ] || exit 1
         ;;
     hosts-rollback)

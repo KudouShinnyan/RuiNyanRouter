@@ -364,7 +364,7 @@ cmd_update() {
         fi
     elif [ "$st" = "up_to_date" ]; then
         bin_result="latest"
-        say "本体：已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"
+        say "本体：已是最新版（${cur:-?}），不重复更新。"
     elif [ "$st" = "ahead" ]; then
         bin_result="ahead"
         say "本体：当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"

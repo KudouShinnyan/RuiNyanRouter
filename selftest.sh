@@ -354,12 +354,14 @@ grep -q 'value="zh-TW"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'zh-hant\|hant' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"checking": "檢查中…"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 繁体中文可选且跟随浏览器识别" || bad "web 繁体中文可选且跟随浏览器识别"
-# 按钮显隐：已安装隐藏安装换卸载+保留配置勾选，未安装只显示安装；
-# 更新先检查（needs_confirm 弹确认），卸载先弹确认提示
+# 按钮显隐：已安装隐藏安装换卸载，未安装只显示安装；保留配置勾选
+# 不常驻卡片，只在卸载确认对话框里（默认勾选）；更新先检查弹确认
 grep -q 'tsInstalled' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q 'id="ts-keep-config" checked' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="uninstall-modal"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'askUninstall' "$ROOT/tools/web-ui/www/index.html" \
+    && [ "$(grep -c 'ts-keep-config' "$ROOT/tools/web-ui/www/index.html")" = "2" ] \
     && grep -q 'data-cmd="uninstall"' "$ROOT/tools/web-ui/www/index.html" \
-    && ok "web 已安装换卸载+保留配置默认勾选" || bad "web 已安装换卸载+保留配置默认勾选"
+    && ok "web 已安装换卸载+保留配置勾选只在确认对话框" || bad "web 已安装换卸载+保留配置勾选只在确认对话框"
 grep -q 'confirmUninstallKeep' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'confirmUninstallClean' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'needs_confirm' "$ROOT/tools/web-ui/www/index.html" \
@@ -371,7 +373,18 @@ grep -q 'renderResult' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 检查/更新结果按语言渲染" || bad "web 检查/更新结果按语言渲染"
 grep -q '"uninstall"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && grep -q '"keepConfig"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"cancel"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && ok "web 卸载文案语言包齐" || bad "web 卸载文案语言包齐"
+# 已是最新版只列一个版本号（本体同脚本），有新版才当前/最新两个
+grep -q 'binLatest:"本体：已是最新版（{cur}）。"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"binLatest": "Binary: up to date ({cur})."' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q 'binAvailable:"本体：发现新版 {cur} -> {lat}。"' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 已最新只列一个版本号" || bad "web 已最新只列一个版本号"
+# hosts 未挂载有挂载按钮（已挂载隐藏）
+grep -q 'id="hosts-apply"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"mountHosts"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && grep -q 'hosts-apply.*hidden=!!h.applied' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web hosts 未挂载显示挂载按钮" || bad "web hosts 未挂载显示挂载按钮"
 # 接口输出为空也明说连不上/超时（假卡片无输出失败）
 cat > "$TMP/empty-card.sh" <<'EOS'
 #!/bin/sh
@@ -426,6 +439,15 @@ out="$(cgi GET 'action=status' 0 "ruinyan_session=$old_token")"
 case "$out" in *"401"*) ok "web 旧会话失效" ;; *) bad "web 旧会话失效" ;; esac
 out="$(printf 'password=testpass' | cgi POST 'action=login' 17)"
 case "$out" in *"401"*) ok "web 旧密码登不上" ;; *) bad "web 旧密码登不上" ;; esac
+# hosts：未挂载点挂载（须确认；文件还没有先建空文件，挂完回读验证）
+out="$(post_cgi hosts-apply '')"
+case "$out" in *"400"*"挂载要确认"*) ok "hosts 挂载须确认" ;; *) bad "hosts 挂载须确认" ;; esac
+out="$(post_cgi hosts-apply 'confirm=1')"
+case "$out" in *'"ok":true'*'"applied":true'*'已挂载到 dnsmasq'*) ok "hosts 点挂载挂上 dnsmasq" ;; *) bad "hosts 点挂载挂上 dnsmasq" ;; esac
+[ -f "$RUINYAN_ROUTER_CONFIG/hosts" ] \
+    && ok "hosts 挂载自动建空文件" || bad "hosts 挂载自动建空文件"
+out="$(cgi GET 'action=hosts' 0 "ruinyan_session=$token")"
+case "$out" in *'"applied":true'*) ok "hosts 挂载后状态已挂载" ;; *) bad "hosts 挂载后状态已挂载" ;; esac
 # hosts：预览校验/关键域名/差异，保存须确认+base_hash，挂载走假 uci
 hosts_v1='192.168.1.10 nas.lan'
 out="$(post_cgi hosts-preview "content=$(urlenc '10.0.0.1 miwifi.com')")"

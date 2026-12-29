@@ -28,6 +28,13 @@ input[type=text],input[type=password],input[type=url]{width:100%;max-width:480px
 #pw{width:220px;max-width:100%}
 textarea{width:100%;min-height:180px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-family:ui-monospace,monospace}
 code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-break:break-all}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px;box-sizing:border-box}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;color:#333;border-radius:12px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+@media(prefers-color-scheme:dark){.modal-box{background:#2e2e2e;color:#eee}}
+.modal-box h3{margin:0 0 10px}
+.modal-btns{text-align:right;margin-top:14px}
+button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 </style>
 </head>
 <body>
@@ -77,7 +84,7 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 <div class="card"><h3>hosts</h3>
 <p class="muted" data-i18n="hostsNote">一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。</p>
 <div class="kv"><span data-i18n="hostsPath">文件</span><code id="hosts-path">—</code></div>
-<div class="kv"><span data-i18n="hostsApplied">dnsmasq 挂载</span><b id="hosts-applied">—</b></div>
+<div class="kv"><span data-i18n="hostsApplied">dnsmasq 挂载</span><span><b id="hosts-applied">—</b> <button class="act" id="hosts-apply" data-i18n="mountHosts" hidden>挂载到 dnsmasq</button></span></div>
 <textarea id="hosts-content" spellcheck="false" placeholder="# 192.168.1.10 nas.lan"></textarea>
 <p><button class="act" id="hosts-preview" data-i18n="previewDiff">预览差异</button>
 <button class="act" id="hosts-save" data-i18n="confirmSave" disabled>确认保存</button>
@@ -108,10 +115,19 @@ code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-bre
 </div>
 </section>
 </div>
+<div id="uninstall-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true">
+<h3 data-i18n="uninstall">卸载</h3>
+<p id="uninstall-desc"></p>
+<label><input type="checkbox" id="ts-keep-config" checked> <span data-i18n="keepConfig">保留配置（登录状态，重装免授权）</span></label>
+<div class="modal-btns">
+<button class="act ghost" id="uninstall-cancel" data-i18n="cancel">取消</button>
+<button class="act" id="uninstall-ok" data-i18n="uninstall">卸载</button>
+</div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
 const ZH={login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",status:"状态",
-install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",badPw:"密码不对",
+install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
@@ -122,7 +138,7 @@ defaultPwWarn:"还在用默认密码，建议下面改掉。",
 changePassword:"改密码",oldPassword:"旧密码",newPassword:"新密码（至少 6 位）",
 confirmPassword:"再输一次新密码",pwMismatch:"两次新密码不一致",
 hostsNote:"一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。",
-hostsPath:"文件",hostsApplied:"dnsmasq 挂载",applied:"已挂载",notApplied:"未挂载",
+hostsPath:"文件",hostsApplied:"dnsmasq 挂载",applied:"已挂载",notApplied:"未挂载",mountHosts:"挂载到 dnsmasq",mounting:"挂载中…",confirmMount:"挂载 hosts 到 dnsmasq？会重启 dnsmasq，解析短暂中断。",
 previewDiff:"预览差异",confirmSave:"确认保存",rollback:"回滚上一版",
 noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
 notify:"提醒通道",
@@ -132,7 +148,7 @@ savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…",
 checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
 cmdFailed:"执行失败：没拿到结果（连不上或超时），稍后再试。",
 requestFailed:"请求失败：连不上路由器接口或超时，稍后再试。",
-binLatest:"本体：已是最新版（当前 {cur}，最新 {lat}）。",binAvailable:"本体：发现新版 {cur} -> {lat}。",binAhead:"本体：当前 {cur} 比最新版 {lat} 还新，不自动降级。",scriptLatest:"脚本：已是最新版（v{scur}）。",scriptAvailable:"脚本：发现新版 v{scur} -> v{slat}。",scriptUnknown:"脚本：没查到最新版（直连和镜像站都试过了），稍后再试。",updateNone:"本体与脚本都已是最新版，不重复更新。",confirmUpdateQ:"确认更新？本体更新会短暂断开 tailnet。",binUnchanged:"本体已是最新版，不动。",scriptUnchanged:"脚本已是最新版，不动。",binUpdated:"本体：已更新到 {lat}。",scriptUpdated:"脚本：已更新到 v{slat}。",binUpdateFailed:"本体：更新失败，当前版本没变或已回滚。",scriptUpdateFailed:"脚本：更新失败，旧脚本保留。",dockerConfirm:"Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？",dockerUpdated:"Docker 版已更新，登录状态卷保留。",dockerPulledNoCompose:"新镜像已拉好，未配置 compose 文件，请用原 compose 重建，数据卷不要删。",unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备"};
+binLatest:"本体：已是最新版（{cur}）。",binAvailable:"本体：发现新版 {cur} -> {lat}。",binAhead:"本体：当前 {cur} 比最新版 {lat} 还新，不自动降级。",scriptLatest:"脚本：已是最新版（v{scur}）。",scriptAvailable:"脚本：发现新版 v{scur} -> v{slat}。",scriptUnknown:"脚本：没查到最新版（直连和镜像站都试过了），稍后再试。",updateNone:"本体与脚本都已是最新版，不重复更新。",confirmUpdateQ:"确认更新？本体更新会短暂断开 tailnet。",binUnchanged:"本体已是最新版，不动。",scriptUnchanged:"脚本已是最新版，不动。",binUpdated:"本体：已更新到 {lat}。",scriptUpdated:"脚本：已更新到 v{slat}。",binUpdateFailed:"本体：更新失败，当前版本没变或已回滚。",scriptUpdateFailed:"脚本：更新失败，旧脚本保留。",dockerConfirm:"Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？",dockerUpdated:"Docker 版已更新，登录状态卷保留。",dockerPulledNoCompose:"新镜像已拉好，未配置 compose 文件，请用原 compose 重建，数据卷不要删。",unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
@@ -202,7 +218,6 @@ function render(){
        <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText(ts.form))}</b></div>
        ${tsInstalled?`<button class="act" data-cmd="check-update">${esc(dict.checkUpdate)}</button>
        <button class="act" data-cmd="update">${esc(dict.update)}</button>
-       <label><input type="checkbox" id="ts-keep-config" checked> ${esc(dict.keepConfig)}</label>
        <button class="act" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
        :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</div>
        <div class="card"><h3>${esc(dict.sshRestore)}</h3>
@@ -232,6 +247,7 @@ async function loadConfigPage(){
   if(h.ok){
     document.getElementById("hosts-path").textContent=h.path;
     document.getElementById("hosts-applied").textContent=h.applied?dict.applied:dict.notApplied;
+    document.getElementById("hosts-apply").hidden=!!h.applied;
     document.getElementById("hosts-content").value=h.content||"";
     hostsBaseHash=h.base_hash;
     document.getElementById("hosts-save").disabled=true;
@@ -266,13 +282,36 @@ document.getElementById("logout").onclick=async()=>{await post("logout",{});loca
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);});
 let cmdBusy=false;
+// 卸载确认对话框：保留配置勾选只在这里出现（默认勾上），
+// 勾选状态决定说明文案；取消/点遮罩/Esc 都不执行。
+function askUninstall(){
+  return new Promise(resolve=>{
+    const modal=document.getElementById("uninstall-modal");
+    const box=document.getElementById("ts-keep-config");
+    const desc=document.getElementById("uninstall-desc");
+    box.checked=true;
+    const sync=()=>{desc.textContent=box.checked?dict.confirmUninstallKeep:dict.confirmUninstallClean;};
+    sync(); box.onchange=sync;
+    modal.hidden=false;
+    const done=v=>{modal.hidden=true;box.onchange=null;
+      document.removeEventListener("keydown",onKey);resolve(v);};
+    const onKey=e=>{if(e.key==="Escape")done(null);};
+    document.addEventListener("keydown",onKey);
+    document.getElementById("uninstall-cancel").onclick=()=>done(null);
+    document.getElementById("uninstall-ok").onclick=()=>done(box.checked);
+    modal.onclick=e=>{if(e.target===modal)done(null);};
+  });
+}
 function bindCmds(){
   document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;
     const cmd=b.dataset.cmd;
-    const keepBox=document.getElementById("ts-keep-config");
-    const keepConfig=!keepBox||keepBox.checked;
-    if(cmd==="uninstall"&&!confirm(keepConfig?dict.confirmUninstallKeep:dict.confirmUninstallClean))return;
+    let keepConfig=true;
+    if(cmd==="uninstall"){
+      const picked=await askUninstall();
+      if(picked===null)return;
+      keepConfig=picked;
+    }
     cmdBusy=true;
     const btns=[...document.querySelectorAll("[data-cmd]")];
     const label=b.textContent;
@@ -370,6 +409,15 @@ document.getElementById("do-change-pw").onclick=async()=>{
 };
 document.getElementById("hosts-content").addEventListener("input",()=>{
   document.getElementById("hosts-save").disabled=true;});
+document.getElementById("hosts-apply").onclick=async()=>{
+  if(!confirm(dict.confirmMount))return;
+  const btn=document.getElementById("hosts-apply"),msg=document.getElementById("hosts-msg");
+  btn.disabled=true; msg.textContent=dict.mounting;
+  const r=await post("hosts-apply",{confirm:"1"});
+  msg.textContent=r.message||r.error||dict.requestFailed;
+  btn.disabled=false;
+  loadConfigPage();
+};
 document.getElementById("hosts-preview").onclick=async()=>{
   const msg=document.getElementById("hosts-msg"),diff=document.getElementById("hosts-diff");
   const r=await post("hosts-preview",{content:document.getElementById("hosts-content").value});
