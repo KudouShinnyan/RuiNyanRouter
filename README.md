@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已实装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已实装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | 管理器入口 | 已实装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
-| 网页管理界面 | 已实装<br>默认关 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录、端口 18080 被占自动顺延；工具页全部工具露面，配置页改端口/改密码/hosts 编辑/提醒通道 |
+| 网页管理界面 | 已实装<br>默认关 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录、端口 18080 被占自动顺延；工具页全部工具露面，日志框可拖动兼终端（默认关、开启须确认），配置页改端口/改密码/hosts 编辑/提醒通道 |
 | 断网监测 | 已实装<br>默认关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已实装<br>默认关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
 | 网络唤醒 | 已实装<br>默认关 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |

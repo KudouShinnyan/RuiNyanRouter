@@ -1,9 +1,10 @@
 #!/bin/sh
-# 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
+# 网页界面小接口（busybox httpd CGI）。工具操作只做固定动作不拼自由命令；
+# 唯一例外是日志框终端（terminal-*）：默认关，开启须确认，见下方。
 # action=status|tools|tool|config|set-port|login|logout|tailscale|change-password|wifi-qr|wifi-qr-svg|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
 #        home-host|
-#        notify|notify-save|notify-test
+#        notify|notify-save|notify-test|terminal-state|terminal-set|terminal-run
 set -u
 WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 TOOLS_DIR="$(cd "$WEB_DIR/.." && pwd)"
@@ -287,6 +288,24 @@ wifi_qr_token_ok() {
     [ -n "$_want" ] && [ "$(param token)" = "${_want##*token=}" ]
 }
 
+# --- 日志框终端：默认关，开启须确认（前端弹确认 + 接口要 confirm=1）---
+# 开启后登录会话可在日志框输入任意 shell 命令（root），等同 SSH 权限，
+# 所以默认关、开关落 config/terminal.conf（600），命令审计落 state。
+# 单条命令非交互：stdin /dev/null、30 秒超时、输出截断 16KB。
+TERMINAL_CONF="$CONFIG_DIR/terminal.conf"
+terminal_enabled() { [ "$(cfg_get_from "$TERMINAL_CONF" enabled 0)" = "1" ]; }
+terminal_audit() { # terminal_audit <rc> <cmd>
+    _dir="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
+    mkdir -p "$_dir" 2>/dev/null || return 0
+    _f="$_dir/terminal-audit.log"
+    printf '%s rc=%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$1" \
+        "$(printf '%s' "$2" | tr '\n' ' ')" >> "$_f" 2>/dev/null || return 0
+    chmod 600 "$_f" 2>/dev/null
+    if [ "$(wc -c < "$_f" 2>/dev/null || echo 0)" -gt 262144 ]; then
+        tail -c 131072 "$_f" > "$_f.tmp" 2>/dev/null && mv "$_f.tmp" "$_f" && chmod 600 "$_f"
+    fi
+}
+
 action="$(param action)"; [ -n "$action" ] || action=status
 
 case "$action" in
@@ -326,7 +345,7 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -560,6 +579,41 @@ $cron_note"
                 printf '{"ok":%s,"output":"%s"%s}\n' \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
                     "$(json_escape_text "$out")" "$extra"
+                ;;
+            terminal-state)
+                header_json
+                printf '{"ok":true,"enabled":%s}\n' "$(terminal_enabled && echo true || echo false)"
+                ;;
+            terminal-set)
+                need_post
+                _en="$(param enabled)"
+                case "$_en" in 0|1) ;; *) fail 400 "enabled 只能是 0 或 1" ;; esac
+                if [ "$_en" = "1" ] && [ "$(param confirm)" != "1" ]; then
+                    fail 400 "开启终端要先确认：开启后可在网页输入任意 root 命令"
+                fi
+                mkdir -p "$CONFIG_DIR" || fail 500 "配置目录写不了"
+                printf 'enabled=%s\n' "$_en" > "$TERMINAL_CONF" || fail 500 "终端开关写不了"
+                chmod 600 "$TERMINAL_CONF"
+                header_json
+                printf '{"ok":true,"enabled":%s}\n' "$([ "$_en" = "1" ] && echo true || echo false)"
+                ;;
+            terminal-run)
+                need_post
+                terminal_enabled || fail 403 "终端未开启（默认关，先在日志框点终端开启并确认）"
+                _cmd="$(param cmd)"
+                [ -n "$_cmd" ] || fail 400 "命令为空"
+                [ "${#_cmd}" -le 2000 ] || fail 400 "命令太长（上限 2000 字符）"
+                _out="$(cd /data/ruinyan-router 2>/dev/null || cd /
+                    PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}" HOME=/root TERM=dumb \
+                    run_with_timeout 30 sh -c "$_cmd" </dev/null 2>&1; echo "__RR_RC__$?")"
+                _rc="$(printf '%s' "$_out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
+                _out="$(printf '%s' "$_out" | sed '/^__RR_RC__/d' | head -c 16000)"
+                case "$_rc" in ''|*[!0-9]*) _rc=1 ;; esac
+                terminal_audit "$_rc" "$_cmd"
+                header_json
+                printf '{"ok":%s,"rc":%s,"output":"%s"}\n' \
+                    "$([ "$_rc" = "0" ] && echo true || echo false)" "$_rc" \
+                    "$(json_escape_text "$_out")"
                 ;;
             config)
                 need_lib

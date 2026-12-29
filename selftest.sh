@@ -380,6 +380,41 @@ grep -q 'data-tool-card' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q 'margin:12px;align-items:start' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q 'tool-out-card.*scrollIntoView\|outCard.scrollIntoView' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 工具日志框悬浮锚卡片不进网格不变小网格等高" || bad "web 工具日志框悬浮锚卡片不进网格不变小网格等高"
+grep -q 'head.addEventListener("pointerdown"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'head.setPointerCapture(e.pointerId)' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'toolOutState.pos={left:' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'if(toolOutState.pos){' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'visible:true,pos:null' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'head.addEventListener("dblclick"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'touch-action:none' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"dragLogHint"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"dragLogHint"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"dragLogHint"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 工具日志框可拖动保留跟随双击回锚四语" || bad "web 工具日志框可拖动保留跟随双击回锚四语"
+# 日志框终端：默认关拒绝跑、开启无确认拒绝、确认开启后能跑、关掉再拒绝
+out="$(cgi GET 'action=terminal-state' 0 "ruinyan_session=$token")"
+case "$out" in *'"enabled":false'*) ok "web 终端默认关" ;; *) bad "web 终端默认关" ;; esac
+_body='cmd=echo%20hi'
+out="$(printf '%s' "$_body" | cgi POST 'action=terminal-run' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'403'*'终端未开启'*) ok "web 终端关时拒绝跑命令" ;; *) bad "web 终端关时拒绝跑命令" ;; esac
+_body='enabled=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=terminal-set' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'400'*'要先确认'*) ok "web 终端开启无确认拒绝" ;; *) bad "web 终端开启无确认拒绝" ;; esac
+_body='enabled=1&confirm=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=terminal-set' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"enabled":true'*) ok "web 终端确认后开启" ;; *) bad "web 终端确认后开启" ;; esac
+_body='cmd=echo%20term-ok'
+out="$(printf '%s' "$_body" | cgi POST 'action=terminal-run' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"rc":0'*'term-ok'*) ok "web 终端开启后跑命令回输出" ;; *) bad "web 终端开启后跑命令回输出" ;; esac
+_body='enabled=0'
+out="$(printf '%s' "$_body" | cgi POST 'action=terminal-set' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"enabled":false'*) ok "web 终端可关掉" ;; *) bad "web 终端可关掉" ;; esac
+grep -q 'id="term-input"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'confirm(dict.terminalConfirm)' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 终端输入行确认开启四语" || bad "web 终端输入行确认开启四语"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认

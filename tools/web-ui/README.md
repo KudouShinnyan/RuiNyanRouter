@@ -72,6 +72,11 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   按钮防重复；查更新直连不通逐个换镜像站，全失败明说连不上/
   超时，不显示「未知」。工具操作走固定白名单（tool+op+参数作
   单独 argv），不拼自由命令。
+- 工具日志框悬浮锚在被点工具上方（可拖标题栏自由移动、双击回
+  到工具旁），兼终端：默认关，点「终端」弹确认（开启后可输入
+  任意 root 命令、等同 SSH）才开启，开关落 `config/terminal.conf`
+  （600）；单条命令非交互、30 秒超时、输出截断 16KB，命令审计
+  落 `state/terminal-audit.log`（600、超限轮转）。用完关掉。
 - 配置页：改端口、改密码、hosts 编辑、提醒通道（见下）；顶部
   显示局域网（ruinyan.home）与 Tailscale（MagicDNS/tailnet IP）
   两种打开地址和映射状态，可写入/移除映射。
@@ -134,7 +139,8 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 各自工具的开关，不因这里开了通道就自动发。
 
 密码只存 sha256 哈希在 `/data/ruinyan-router/config/web-ui.conf`
-（600，不入仓）；会话 token 在 /tmp，重启失效。接口只做固定
-动作，不拼自由命令；网页与 SSH 共用 `config-lib.sh` 一份逻辑。
+（600，不入仓）；会话 token 在 /tmp，重启失效。接口工具操作只做
+固定动作不拼自由命令，唯一例外是默认关、开启须确认的日志框
+终端；网页与 SSH 共用 `config-lib.sh` 一份逻辑。
 
 离线自测在仓根 `selftest.sh`（假 uci/dnsmasq/curl 全流程）。

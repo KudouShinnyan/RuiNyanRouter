@@ -44,9 +44,20 @@ a:visited{color:#b45309}
 #page-tools{position:relative}
 #tool-out-card{position:absolute;z-index:6;margin:0;border:2px solid #f59e0b;box-sizing:border-box;box-shadow:0 12px 36px rgba(0,0,0,.35)}
 #tool-out-card[hidden]{display:none}
-.tool-out-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tool-out-head{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.tool-out-head:active,#tool-out-card.dragging .tool-out-head{cursor:grabbing}
+.tool-out-head h3::before{content:"⠿ ";opacity:.55}
+#tool-out-close{cursor:pointer}
 .tool-out-head h3{margin:0}
 #tool-out{min-height:96px;max-height:320px;overflow:auto;margin:8px 0 0;font-size:14px;line-height:1.5}
+.tool-out-btns{display:flex;gap:6px;align-items:center}
+#tool-out-term{margin:0;padding:4px 10px}
+#tool-out-term.on{background:#f59e0b;color:#fff;border-color:#f59e0b}
+.term-row{display:flex;gap:6px;align-items:center;margin-top:8px}
+.term-row[hidden]{display:none}
+.term-row .prompt{font-family:ui-monospace,monospace;font-weight:700}
+.term-row input{flex:1;min-width:0;max-width:none;font-family:ui-monospace,monospace}
+.term-row button{margin:0}
 .tool-detail{font-size:12px;margin:8px 0}
 .share-link{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .share-link input{flex:1 1 220px;min-width:0}
@@ -86,7 +97,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <section id="page-home"><div class="grid" id="status-cards"></div>
 <div class="card"><h3 data-i18n="devices">在线设备</h3><div id="devices"></div></div></section>
 <section id="page-tools" hidden><div class="grid" id="tool-cards"></div>
-<div class="card" id="tool-out-card" hidden><div class="tool-out-head"><h3 id="tool-out-title"></h3><button class="act ghost" id="tool-out-close" type="button" aria-label="关闭">×</button></div><pre id="tool-out"></pre></div></section>
+<div class="card" id="tool-out-card" hidden><div class="tool-out-head"><h3 id="tool-out-title"></h3><span class="tool-out-btns"><button class="act ghost" id="tool-out-term" type="button">终端：关</button><button class="act ghost" id="tool-out-close" type="button" aria-label="关闭">×</button></span></div><pre id="tool-out"></pre><div class="term-row" id="term-row" hidden><span class="prompt">$</span><input id="term-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入命令，回车执行（30 秒超时）"><button class="act" id="term-run" type="button">执行</button></div></div></section>
 <section id="page-config" hidden>
 <div class="card"><h2 data-i18n="config">配置</h2>
 <div class="kv"><span data-i18n="actualPort">实际端口</span><b id="cfg-actual-port">—</b></div>
@@ -214,7 +225,7 @@ notify:"提醒通道",
 notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。",
 webhookUrl:"Webhook 地址",testSend:"测试发送",saveNotify:"保存提醒通道",
 savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…",
-checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
+dragLogHint:"拖动标题栏移动，双击回到工具旁",terminal:"终端",terminalConfirm:"开启终端？开启后可在日志框输入任意命令，以 root 在路由器上执行，等同 SSH 权限。默认关，用完请关掉。",terminalPlaceholder:"输入命令，回车执行（30 秒超时）",terminalRun:"执行",terminalExit:"退出码",terminalOffHint:"终端默认关，点「终端」开启（需确认）后可在这里输入命令。",checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
 cmdFailed:"执行失败：没拿到结果（连不上或超时），稍后再试。",
 requestFailed:"请求失败：连不上路由器接口或超时，稍后再试。",
 binLatest:"本体：已是最新版（{cur}）。",binAvailable:"本体：发现新版 {cur} -> {lat}。",binAhead:"本体：当前 {cur} 比最新版 {lat} 还新，不自动降级。",scriptLatest:"脚本：已是最新版（v{scur}）。",scriptAvailable:"脚本：发现新版 v{scur} -> v{slat}。",scriptUnknown:"脚本：没查到最新版（直连和镜像站都试过了），稍后再试。",updateNone:"本体与脚本都已是最新版，不重复更新。",confirmUpdateQ:"确认更新？本体更新会短暂断开 tailnet。",binUnchanged:"本体已是最新版，不动。",scriptUnchanged:"脚本已是最新版，不动。",binUpdated:"本体：已更新到 {lat}。",scriptUpdated:"脚本：已更新到 v{slat}。",binUpdateFailed:"本体：更新失败，当前版本没变或已回滚。",scriptUpdateFailed:"脚本：更新失败，旧脚本保留。",dockerConfirm:"Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？",dockerUpdated:"Docker 版已更新，登录状态卷保留。",dockerPulledNoCompose:"新镜像已拉好，未配置 compose 文件，请用原 compose 重建，数据卷不要删。",unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备",
@@ -329,7 +340,9 @@ function usageCard(title,avail,total){
 // 宽度展开到最多 760px 不随单列变小；不进网格、不切行、不撑高行，网格保持等高整齐，
 // 也不跳页底。状态存这里，render() 重建卡片后按 tool id 重新锚回原工具，
 // 窗口拉大小时按新位置重锚，卡片排第几还是第几。
-let toolOutState={tool:null,text:"",visible:false};
+// 拖标题栏可自由移动：拖过后 pos 记下位置，后续刷新/结果回来/拉窗口都不拽回，
+// 只把位置夹回页面内防丢；双击标题栏清 pos 回到跟随；新一次执行 showToolOut 也清 pos 重新跟随。
+let toolOutState={tool:null,text:"",visible:false,pos:null};
 function toolOutTitle(id){
   if(id==="tailscale")return"Tailscale";
   return dict["tool-"+id]||id||"";
@@ -348,6 +361,16 @@ function positionToolOut(anchor){
   const width=Math.max(280,Math.min(760,page.clientWidth-24));
   card.style.width=width+"px";
   card.hidden=false;
+  document.querySelector(".tool-out-head").title=dict.dragLogHint||"";
+  if(toolOutState.pos){
+    const maxLeft=Math.max(0,page.clientWidth-card.offsetWidth);
+    const maxTop=Math.max(0,page.offsetHeight-48);
+    toolOutState.pos.left=Math.min(Math.max(0,toolOutState.pos.left),maxLeft);
+    toolOutState.pos.top=Math.min(Math.max(0,toolOutState.pos.top),maxTop);
+    card.style.left=toolOutState.pos.left+"px";
+    card.style.top=toolOutState.pos.top+"px";
+    return;
+  }
   if(!anchor){
     card.style.left="12px";card.style.top="12px";return;
   }
@@ -369,7 +392,8 @@ function placeToolOut(){
   positionToolOut(findToolAnchor());
 }
 function showToolOut(tool,text,anchor){
-  toolOutState={tool,text:String(text??""),visible:true};
+  toolOutState={tool,text:String(text??""),visible:true,pos:null};
+  loadTermState();renderTerm();
   document.getElementById("tool-out-title").textContent=toolOutTitle(tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
   positionToolOut(anchor||findToolAnchor());
@@ -385,7 +409,99 @@ document.getElementById("tool-out-close").onclick=()=>{
   toolOutState.visible=false;
   document.getElementById("tool-out-card").hidden=true;
 };
+(function(){
+  const head=document.querySelector(".tool-out-head");
+  const card=document.getElementById("tool-out-card");
+  const page=document.getElementById("page-tools");
+  let drag=null;
+  head.addEventListener("pointerdown",e=>{
+    if(e.target.closest("#tool-out-close,#tool-out-term"))return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    const rect=card.getBoundingClientRect();
+    drag={id:e.pointerId,dx:e.clientX-rect.left,dy:e.clientY-rect.top};
+    head.setPointerCapture(e.pointerId);
+    card.classList.add("dragging");
+    e.preventDefault();
+  });
+  head.addEventListener("pointermove",e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const pageRect=page.getBoundingClientRect();
+    toolOutState.pos={left:e.clientX-pageRect.left-drag.dx,top:e.clientY-pageRect.top-drag.dy};
+    positionToolOut(null);
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    drag=null;card.classList.remove("dragging");
+  };
+  head.addEventListener("pointerup",end);
+  head.addEventListener("pointercancel",end);
+  head.addEventListener("dblclick",e=>{
+    if(e.target.closest("#tool-out-close,#tool-out-term"))return;
+    toolOutState.pos=null;placeToolOut();
+  });
+})();
 window.addEventListener("resize",()=>{if(toolOutState.visible)placeToolOut();});
+// 日志框兼终端：默认关，点「终端」弹确认才开启（服务端 terminal.conf 落开关，
+// 接口开启同样要 confirm=1）；开启后输入行显示，回车/执行跑单条命令，
+// 输出追加进日志；关掉立刻隐藏输入行且服务端拒绝再跑。
+let termEnabled=false,termStateLoaded=false,termHistory=[],termHistIdx=-1,termRunning=false;
+function renderTerm(){
+  const btn=document.getElementById("tool-out-term");
+  btn.textContent=dict.terminal+"："+(termEnabled?dict.enabledState:dict.disabledState);
+  btn.classList.toggle("on",termEnabled);
+  document.getElementById("term-row").hidden=!termEnabled;
+  document.getElementById("term-input").placeholder=dict.terminalPlaceholder;
+  document.getElementById("term-run").textContent=dict.terminalRun;
+}
+async function loadTermState(){
+  if(termStateLoaded)return;
+  termStateLoaded=true;
+  const r=await api("terminal-state");
+  termEnabled=!!(r&&r.enabled);
+  renderTerm();
+}
+document.getElementById("tool-out-term").onclick=async()=>{
+  if(!termEnabled&&!confirm(dict.terminalConfirm))return;
+  const r=await post("terminal-set",{enabled:termEnabled?"0":"1",confirm:"1"});
+  if(r&&r.ok){termEnabled=!!r.enabled;renderTerm();
+    if(termEnabled)document.getElementById("term-input").focus();}
+  else appendToolOut((r&&r.error)||dict.cmdFailed);
+};
+function appendToolOut(text){
+  toolOutState.text=(toolOutState.text?toolOutState.text.replace(/\n+$/,"")+"\n":"")+text;
+  const out=document.getElementById("tool-out");
+  out.textContent=toolOutState.text;
+  out.scrollTop=out.scrollHeight;
+  if(toolOutState.visible)positionToolOut(findToolAnchor());
+}
+async function runTermCmd(){
+  if(termRunning||!termEnabled)return;
+  const input=document.getElementById("term-input");
+  const cmd=input.value.trim();
+  if(!cmd)return;
+  termHistory.push(cmd);termHistIdx=termHistory.length;
+  input.value="";termRunning=true;input.disabled=true;
+  appendToolOut("$ "+cmd);
+  const r=await post("terminal-run",{cmd});
+  termRunning=false;input.disabled=false;input.focus();
+  if(r&&typeof r.rc==="number"){
+    if(r.output)appendToolOut(r.output.replace(/\n+$/,""));
+    appendToolOut("["+dict.terminalExit+" "+r.rc+"]");
+  }else appendToolOut((r&&r.error)||dict.cmdFailed);
+}
+document.getElementById("term-run").onclick=runTermCmd;
+document.getElementById("term-input").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();runTermCmd();}
+  else if(e.key==="ArrowUp"&&termHistory.length){
+    e.preventDefault();
+    termHistIdx=Math.max(0,termHistIdx-1);
+    e.target.value=termHistory[termHistIdx]||"";
+  }else if(e.key==="ArrowDown"&&termHistory.length){
+    e.preventDefault();
+    termHistIdx=Math.min(termHistory.length,termHistIdx+1);
+    e.target.value=termHistory[termHistIdx]||"";
+  }
+});
 function render(){
   if(lastStatus){
     const s=lastStatus,t=s.tailscale||{};
