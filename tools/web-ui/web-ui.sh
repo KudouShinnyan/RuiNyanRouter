@@ -1,8 +1,10 @@
 #!/bin/sh
 # RuiNyanRouter 网页管理界面：轻量静态页 + busybox httpd CGI 小接口。
 # 默认关：没启用不启动；只绑局域网与 tailnet 地址，不绑 0.0.0.0；
-# 要登录，默认密码 ruinyan（set-password 按需修改）；端口默认
-# 18080，与官方管理界面不打架。SSH 里 enable 后 start 即可。
+# 要登录，默认密码 ruinyan（网页配置页改密码验旧密码；忘了密码
+# SSH 里 reset-password 一键回默认）；端口默认 18080，与官方管理
+# 界面不打架。SSH 里 enable 后 start 即可。hosts/提醒通道逻辑与
+# 网页共用 config-lib.sh。
 set -u
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
@@ -48,6 +50,19 @@ detect_tailnet_ip() {
     ip -4 addr 2>/dev/null | awk '/inet 100\./{sub(/\/.*/,"",$2); print $2; exit}'
 }
 
+# hosts/提醒通道与网页共用一份逻辑；lib 缺失时基础命令照常，
+# 相关子命令明确报错。
+LIB="$SELF_DIR/config-lib.sh"
+[ -f "$LIB" ] || LIB="/data/ruinyan-router/web-ui/config-lib.sh"
+HAVE_LIB=0
+if [ -f "$LIB" ]; then
+    # shellcheck disable=SC1090
+    . "$LIB" && HAVE_LIB=1
+fi
+need_lib() {
+    [ "$HAVE_LIB" = "1" ] || { echo "config-lib.sh 缺失，重新部署 web-ui 目录" >&2; exit 1; }
+}
+
 usage() {
     cat <<EOF
 用法: web-ui.sh <命令>
@@ -55,6 +70,12 @@ usage() {
   enable          启用（默认关，启用后才能 start）
   disable         关闭并停掉
   set-password    修改登录密码（默认 ruinyan；交互输入，或 WEB_UI_PASSWORD 环境变量）
+  reset-password  忘了密码时一键重置回默认 ruinyan（SSH root 兜底，
+                  不验旧密码；重置后登录请马上在配置页改掉）
+  hosts-show      看当前 hosts 与是否已挂载 dnsmasq
+  hosts-apply     校验并挂载 hosts 到 dnsmasq（网页保存没挂上时 SSH 补挂）
+  hosts-rollback  回滚 hosts 到最近一份备份
+  notify-test <webhook|telegram|pushplus>  测试发送提醒通道
   start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT）
   stop            停掉
 EOF
@@ -84,6 +105,42 @@ case "${1:-status}" in
         [ -n "$pw" ] || { echo "密码不能为空" >&2; exit 1; }
         cfg_set password_sha256 "$(sha256_of "$pw")" || exit 1
         echo "密码已设置（只存哈希，配置 600）。"
+        ;;
+    reset-password)
+        # 忘了密码的兜底：能 SSH 进来本身就是 root 权限，不验旧密码，
+        # 一键回默认 ruinyan 并踢掉现有会话；不自动启用/启动网页。
+        cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
+        rm -f "$STATE_DIR/web-session"
+        echo "密码已重置为默认 ruinyan，现有登录会话已失效。"
+        echo "用 ruinyan 登录后请马上到配置页改掉；网页没启用/没启动的话先 enable 再 start。"
+        ;;
+    hosts-show)
+        need_lib
+        echo "hosts 文件: $HOSTS_FILE"
+        if hosts_applied; then echo "dnsmasq 挂载: 已挂载"; else echo "dnsmasq 挂载: 未挂载"; fi
+        if [ -f "$HOSTS_FILE" ]; then cat "$HOSTS_FILE"; else echo "（还没有 hosts 文件，网页配置页里编辑保存）"; fi
+        bak="$(hosts_latest_backup)"
+        [ -n "$bak" ] && echo "最近备份: $bak"
+        ;;
+    hosts-apply)
+        need_lib
+        [ -f "$HOSTS_FILE" ] || { echo "还没有 hosts 文件，先在网页配置页编辑保存" >&2; exit 1; }
+        errs="$(hosts_validate_file "$HOSTS_FILE")" || { printf '%s\n' "$errs" >&2; exit 1; }
+        hosts_apply; rc=$?
+        [ "$rc" = "0" ] || exit 1
+        ;;
+    hosts-rollback)
+        need_lib
+        hosts_rollback; rc=$?
+        [ "$rc" != "1" ] || exit 1
+        ;;
+    notify-test)
+        need_lib
+        case "${2:-}" in webhook|telegram|pushplus) ;; *)
+            echo "用法: web-ui.sh notify-test <webhook|telegram|pushplus>" >&2; exit 2 ;; esac
+        notify_send "$2" "RuiNyanRouter 测试提醒" \
+            "通道 $2 测试发送，收到说明配置通了。$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" \
+            || exit 1
         ;;
     start)
         [ "$(cfg_get enabled 0)" = "1" ] || { echo "网页界面默认关，没启用不启动。先 enable。" >&2; exit 1; }

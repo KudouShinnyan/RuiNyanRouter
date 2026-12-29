@@ -1,0 +1,336 @@
+#!/bin/sh
+# 配置页共享逻辑：改密码/hosts 编辑/提醒通道。api.sh（网页）与
+# web-ui.sh（SSH）共用一份，不各写一套。只做固定动作，不拼自由命令。
+# 私有配置都在 $CONFIG_DIR（默认 /data/ruinyan-router/config，持久），
+# 含密钥的文件 600，不入仓。
+
+CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
+WEB_CONF="$CONFIG_DIR/web-ui.conf"
+NOTIFY_CONF="$CONFIG_DIR/notify.conf"
+HOSTS_FILE="${HOSTS_FILE:-$CONFIG_DIR/hosts}"
+UCI_BIN="${UCI_BIN:-uci}"
+DNSMASQ_INIT="${DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
+CURL_BIN="${CURL_BIN:-curl}"
+HOSTS_MAX_BYTES=65536
+HOSTS_MAX_LINES=2000
+HOSTS_KEEP_BACKUPS=5
+
+cfg_get_from() { # cfg_get_from <文件> <键> <默认>
+    if [ -f "$1" ]; then
+        v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"
+        [ -n "$v" ] && { printf '%s\n' "$v"; return; }
+    fi
+    printf '%s\n' "$3"
+}
+cfg_set_in() { # cfg_set_in <文件> <键> <值>，原子写、600
+    mkdir -p "$CONFIG_DIR" || return 1
+    tmp="$1.tmp.$$"
+    if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi
+    printf '%s=%s\n' "$2" "$3" >> "$tmp"
+    chmod 600 "$tmp" && mv "$tmp" "$1" && chmod 600 "$1"
+}
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | awk '{print $1}';
+    elif command -v openssl >/dev/null 2>&1; then printf '%s' "$1" | openssl dgst -sha256 | awk '{print $NF}';
+    else printf ''; fi
+}
+file_sha256() { # 文件不存在回 none
+    [ -f "$1" ] || { printf 'none\n'; return; }
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
+    elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}';
+    else printf 'unknown\n'; fi
+}
+# JSON 字符串转义（保留换行为 \n，hosts 内容/差异回前端靠它）
+json_escape() {
+    printf '%s' "$1" | awk 'BEGIN{ORS=""}
+        { if (NR>1) printf "\\n";
+          gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\t/,"\\t"); gsub(/\r/,"");
+          printf "%s", $0 }'
+}
+mask_secret() { # 只露末 4 位，短的全遮
+    [ -n "$1" ] || { printf ''; return; }
+    if [ "${#1}" -le 4 ]; then printf '••••'; else printf '••••%s' "$(printf '%s' "$1" | tail -c 4)"; fi
+}
+
+# ---------- 密码 ----------
+# change_password <旧> <新>：成功 rc=0；失败打印原因 rc=1
+change_password() {
+    want="$(cfg_get_from "$WEB_CONF" password_sha256 '')"
+    [ -n "$want" ] || { echo "还没设登录密码"; return 1; }
+    [ "$(sha256_of "$1")" = "$want" ] || { echo "旧密码不对"; return 1; }
+    [ "${#2}" -ge 6 ] || { echo "新密码至少 6 位"; return 1; }
+    [ "$1" != "$2" ] || { echo "新密码和旧密码一样"; return 1; }
+    cfg_set_in "$WEB_CONF" password_sha256 "$(sha256_of "$2")" \
+        || { echo "写入配置失败（权限？）"; return 1; }
+    echo "密码已修改"
+}
+password_is_default() {
+    [ "$(cfg_get_from "$WEB_CONF" password_sha256 '')" = "$(sha256_of ruinyan)" ]
+}
+
+# ---------- hosts ----------
+# 关键域名保护：路由器后台/系统名被 hosts 劫持会进不了后台或解析错乱，
+# 直接拒绝保存（小米后台名来自固件 /tmp/hosts 实测同类）。
+hosts_validate_file() { # 打印逐行错误，rc=1 有错
+    f="$1"
+    [ -f "$f" ] || { echo "hosts 文件不存在"; return 1; }
+    bytes="$(wc -c < "$f" | tr -d ' ')"
+    [ "$bytes" -le "$HOSTS_MAX_BYTES" ] || { echo "hosts 太大（>${HOSTS_MAX_BYTES} 字节）"; return 1; }
+    lines="$(wc -l < "$f" | tr -d ' ')"
+    [ "$lines" -le "$HOSTS_MAX_LINES" ] || { echo "hosts 行数太多（>${HOSTS_MAX_LINES}）"; return 1; }
+    awk '
+        function is_ipv4(ip,   n,a,i) {
+            n=split(ip,a,"."); if (n!=4) return 0
+            for (i=1;i<=4;i++) { if (a[i] !~ /^[0-9]+$/ || a[i]+0>255) return 0
+                if (length(a[i])>1 && substr(a[i],1,1)=="0") return 0 }
+            return 1 }
+        function is_ipv6(ip) {
+            return (ip ~ /^[0-9A-Fa-f:.]+$/ && ip ~ /:/ && ip !~ /:::/ && ip !~ /^\./) }
+        function is_host(h,   n,a,i) {
+            if (length(h)>253 || h ~ /^\./ || h ~ /\.$/ || h ~ /\.\./) return 0
+            n=split(h,a,".")
+            for (i=1;i<=n;i++) if (a[i] !~ /^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?$/) return 0
+            return 1 }
+        function protected(h) {
+            return (h=="localhost" || h=="broadcasthost" || h ~ /\.localhost$/ \
+                || h=="ip6-localhost" || h=="ip6-loopback" || h=="ip6-allnodes" \
+                || h=="ip6-allrouters" || h=="miwifi.com" || h ~ /\.miwifi\.com$/ \
+                || h=="wifi.cmcc" || h=="cmcc.wifi" || h=="router.ctc" \
+                || h=="wowifi.smartont.net") }
+        { line=$0; sub(/#.*/, "", line)
+          n=split(line, f, /[ \t]+/)
+          # split 带前导空白时 f[1] 为空，整体后移
+          if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
+          if (n==0) next
+          if (n<2) { printf "第 %d 行：只有 IP 没域名\n", NR; err=1; next }
+          ip=f[1]
+          if (!is_ipv4(ip) && !is_ipv6(ip)) {
+              printf "第 %d 行：IP 不合法：%s\n", NR, ip; err=1; next }
+          if (is_ipv4(ip)) { split(ip,o,".")
+              if (o[1]+0>=224 && o[1]+0<=239) {
+                  printf "第 %d 行：组播地址不能写 hosts：%s\n", NR, ip; err=1 }
+              if (ip=="255.255.255.255") {
+                  printf "第 %d 行：广播地址不能写 hosts\n", NR; err=1 } }
+          for (i=2;i<=n;i++) { h=tolower(f[i])
+              if (!is_host(f[i])) { printf "第 %d 行：域名不合法：%s\n", NR, f[i]; err=1; continue }
+              if (protected(h)) { printf "第 %d 行：关键域名受保护，不能改：%s\n", NR, f[i]; err=1; continue }
+              if (h in seen) { printf "第 %d 行：域名重复（第 %d 行已有）：%s\n", NR, seen[h], f[i]; err=1 }
+              else seen[h]=NR } }
+        END { exit err }' "$f"
+}
+# 规范化条目（去注释/空行/多余空白）后比差异，输出 +/- 行
+hosts_normalize() {
+    [ -f "$1" ] || return 0
+    sed 's/#.*//; s/[[:space:]][[:space:]]*/ /g; s/^ //; s/ $//' "$1" | grep -v '^$' | sort -u
+}
+hosts_diff() { # hosts_diff <旧文件> <新文件>
+    old_n="$(hosts_normalize "$1")"; new_n="$(hosts_normalize "$2")"
+    printf '%s\n' "$new_n" | while IFS= read -r l; do
+        [ -n "$l" ] || continue
+        printf '%s\n' "$old_n" | grep -Fxq "$l" || printf '+ %s\n' "$l"
+    done
+    printf '%s\n' "$old_n" | while IFS= read -r l; do
+        [ -n "$l" ] || continue
+        printf '%s\n' "$new_n" | grep -Fxq "$l" || printf -- '- %s\n' "$l"
+    done
+}
+hosts_applied() { # UCI addnhosts 里已有我们的文件？
+    command -v "$UCI_BIN" >/dev/null 2>&1 || return 1
+    cur="$("$UCI_BIN" -q get 'dhcp.@dnsmasq[0].addnhosts' 2>/dev/null || true)"
+    case " $cur " in *" $HOSTS_FILE "*) return 0 ;; *) return 1 ;; esac
+}
+# 挂到 dnsmasq：UCI addnhosts 是追加列表，不顶掉固件默认 /tmp/hosts 目录。
+# rc=0 已生效；rc=2 本机没法自动挂（无 uci/init 或权限不足），文件已存待 SSH；
+# rc=1 重启失败，调用方回滚。
+hosts_apply() {
+    if ! command -v "$UCI_BIN" >/dev/null 2>&1 || [ ! -x "$DNSMASQ_INIT" ]; then
+        echo "没找到 uci/dnsmasq 启动脚本，hosts 已保存但没挂载；SSH 里跑 web-ui.sh hosts-apply"
+        return 2
+    fi
+    if ! hosts_applied; then
+        if ! "$UCI_BIN" add_list "dhcp.@dnsmasq[0].addnhosts=$HOSTS_FILE" 2>/dev/null \
+            || ! "$UCI_BIN" commit dhcp 2>/dev/null; then
+            echo "UCI 写入失败（权限不足？），hosts 已保存但没挂载；SSH 里以 root 跑 web-ui.sh hosts-apply"
+            return 2
+        fi
+    fi
+    if "$DNSMASQ_INIT" restart >/dev/null 2>&1; then
+        echo "已挂载到 dnsmasq 并重启生效"
+        return 0
+    fi
+    echo "dnsmasq 重启失败"
+    return 1
+}
+hosts_backup_current() { # 打印备份路径；无现文件打印空
+    [ -f "$HOSTS_FILE" ] || return 0
+    mkdir -p "$CONFIG_DIR" || return 1
+    ts="$(date +%Y%m%d%H%M%S 2>/dev/null || echo manual)"
+    bak="$HOSTS_FILE.bak-$ts"
+    [ -e "$bak" ] && bak="$bak-$$"
+    cp "$HOSTS_FILE" "$bak" || return 1
+    # 只留最近几份，护闪存
+    ls -t "$HOSTS_FILE".bak-* 2>/dev/null | tail -n "+$((HOSTS_KEEP_BACKUPS + 1))" \
+        | while IFS= read -r old; do rm -f "$old"; done
+    printf '%s\n' "$bak"
+}
+hosts_latest_backup() { ls -t "$HOSTS_FILE".bak-* 2>/dev/null | head -n 1; }
+hosts_install_file() { # 原子装入 $1 为正式 hosts
+    mkdir -p "$CONFIG_DIR" || return 1
+    tmp="$HOSTS_FILE.tmp.$$"
+    cp "$1" "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$HOSTS_FILE"
+}
+# hosts_save <新文件>：校验→备份→装入→挂载；挂载失败自动回滚旧版再重启。
+# rc 同 hosts_apply（0 生效/2 已存未挂/1 失败已回滚），消息打 stdout。
+hosts_save() {
+    errs="$(hosts_validate_file "$1")" || { printf '%s\n' "$errs"; return 1; }
+    bak="$(hosts_backup_current)" || { echo "备份旧 hosts 失败，没保存"; return 1; }
+    hosts_install_file "$1" || { echo "写入 hosts 失败（权限？），没保存"; return 1; }
+    out="$(hosts_apply)"; rc=$?
+    if [ "$rc" = "1" ]; then
+        if [ -n "$bak" ] && [ -f "$bak" ]; then hosts_install_file "$bak"; else rm -f "$HOSTS_FILE"; fi
+        "$DNSMASQ_INIT" restart >/dev/null 2>&1 || true
+        echo "$out，已自动回滚到上一版"
+        return 1
+    fi
+    [ -n "$bak" ] && echo "旧版已备份：$(basename "$bak")"
+    echo "$out"
+    return "$rc"
+}
+hosts_rollback() { # 回到最近一份备份；回滚前先把当前版也备份一份
+    bak="$(hosts_latest_backup)"
+    [ -n "$bak" ] && [ -f "$bak" ] || { echo "没有可回滚的备份"; return 1; }
+    cur_bak="$(hosts_backup_current)" || { echo "备份当前版失败，没回滚"; return 1; }
+    hosts_install_file "$bak" || { echo "回滚写入失败"; return 1; }
+    out="$(hosts_apply)"; rc=$?
+    if [ "$rc" = "1" ]; then
+        [ -n "$cur_bak" ] && [ -f "$cur_bak" ] && hosts_install_file "$cur_bak"
+        "$DNSMASQ_INIT" restart >/dev/null 2>&1 || true
+        echo "$out，回滚失败已恢复回滚前版本"
+        return 1
+    fi
+    echo "已回滚到 $(basename "$bak")"
+    echo "$out"
+    return "$rc"
+}
+
+# ---------- 提醒通道 ----------
+# 配置 notify.conf（600），三通道默认关。密钥只存本地、接口只回掩码。
+notify_get() { cfg_get_from "$NOTIFY_CONF" "$1" "$2"; }
+# notify_save：读环境变量 N_*（api.sh 解析参数后传入），校验后整表落盘。
+# 密钥字段空=保留旧值，N_*_CLEAR=1 清除。失败打印原因 rc=1。
+notify_save() {
+    wh_en="${N_WEBHOOK_ENABLED:-0}"; wh_url="${N_WEBHOOK_URL:-}"
+    tg_en="${N_TELEGRAM_ENABLED:-0}"; tg_cred="${N_TELEGRAM_BOT_TOKEN:-}"
+    tg_chat="${N_TELEGRAM_CHAT_ID:-}"
+    pp_en="${N_PUSHPLUS_ENABLED:-0}"; pp_cred="${N_PUSHPLUS_TOKEN:-}"
+    [ -n "$tg_cred" ] || tg_cred="$(notify_get telegram_bot_token '')"
+    [ "${N_TELEGRAM_BOT_TOKEN_CLEAR:-0}" = "1" ] && tg_cred=""
+    [ -n "$pp_cred" ] || pp_cred="$(notify_get pushplus_token '')"
+    [ "${N_PUSHPLUS_TOKEN_CLEAR:-0}" = "1" ] && pp_cred=""
+    for v in "$wh_en" "$tg_en" "$pp_en"; do
+        case "$v" in 0|1) ;; *) echo "开关只能是 0/1"; return 1 ;; esac
+    done
+    if [ -n "$wh_url" ]; then
+        case "$wh_url" in
+            http://*|https://*) ;;
+            *) echo "Webhook 地址要以 http:// 或 https:// 开头"; return 1 ;;
+        esac
+        case "$wh_url" in *[[:space:]\'\"\<\>]*) echo "Webhook 地址含非法字符"; return 1 ;; esac
+    fi
+    [ "$wh_en" = "0" ] || [ -n "$wh_url" ] || { echo "开 Webhook 前先填地址"; return 1; }
+    if [ -n "$tg_cred" ]; then
+        case "$tg_cred" in
+            *[!A-Za-z0-9:_-]*) echo "Telegram Bot Token 格式不对"; return 1 ;;
+            *:*) ;;
+            *) echo "Telegram Bot Token 格式不对（应含冒号）"; return 1 ;;
+        esac
+    fi
+    if [ -n "$tg_chat" ]; then
+        case "$tg_chat" in
+            @*) case "$tg_chat" in *[!A-Za-z0-9_@]*) echo "Telegram Chat ID 格式不对"; return 1 ;; esac ;;
+            -*) case "${tg_chat#-}" in ''|*[!0-9]*) echo "Telegram Chat ID 格式不对"; return 1 ;; esac ;;
+            *[!0-9]*) echo "Telegram Chat ID 格式不对"; return 1 ;;
+        esac
+    fi
+    if [ "$tg_en" = "1" ]; then
+        [ -n "$tg_cred" ] || { echo "开 Telegram 前先填 Bot Token"; return 1; }
+        [ -n "$tg_chat" ] || { echo "开 Telegram 前先填 Chat ID"; return 1; }
+    fi
+    if [ -n "$pp_cred" ]; then
+        case "$pp_cred" in *[!A-Za-z0-9_-]*) echo "PushPlus Token 格式不对"; return 1 ;; esac
+    fi
+    [ "$pp_en" = "0" ] || [ -n "$pp_cred" ] || { echo "开 PushPlus 前先填 Token"; return 1; }
+    mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了"; return 1; }
+    tmp="$NOTIFY_CONF.tmp.$$"
+    {
+        printf 'webhook_enabled=%s\n' "$wh_en"
+        printf 'webhook_url=%s\n' "$wh_url"
+        printf 'telegram_enabled=%s\n' "$tg_en"
+        printf 'telegram_bot_token=%s\n' "$tg_cred"
+        printf 'telegram_chat_id=%s\n' "$tg_chat"
+        printf 'pushplus_enabled=%s\n' "$pp_en"
+        printf 'pushplus_token=%s\n' "$pp_cred"
+    } > "$tmp" || { rm -f "$tmp"; echo "写入失败"; return 1; }
+    chmod 600 "$tmp" && mv "$tmp" "$NOTIFY_CONF" && chmod 600 "$NOTIFY_CONF" \
+        || { echo "写入失败（权限？）"; return 1; }
+    echo "提醒通道已保存"
+}
+notify_configured() { # notify_configured <webhook|telegram|pushplus>
+    case "$1" in
+        webhook) [ -n "$(notify_get webhook_url '')" ] ;;
+        telegram) [ -n "$(notify_get telegram_bot_token '')" ] \
+            && [ -n "$(notify_get telegram_chat_id '')" ] ;;
+        pushplus) [ -n "$(notify_get pushplus_token '')" ] ;;
+        *) return 1 ;;
+    esac
+}
+# notify_send <通道> <标题> <内容>：curl 发送，密钥不进进程参数
+#（JSON 走 stdin、Telegram 地址走 curl -K stdin）。打印结果，rc=0 成功。
+# 测试发送不看开关（配好先测、测通再开），正式提醒由调用方查开关。
+notify_send() {
+    ch="$1"; title="$2"; content="$3"
+    command -v "$CURL_BIN" >/dev/null 2>&1 || { echo "缺 curl，没法发送"; return 1; }
+    notify_configured "$ch" || { echo "这个通道还没配好"; return 1; }
+    secret=""
+    case "$ch" in
+        webhook)
+            url="$(notify_get webhook_url '')"
+            payload="{\"title\":\"$(json_escape "$title")\",\"content\":\"$(json_escape "$content")\",\"source\":\"RuiNyanRouter\"}"
+            out="$(printf '%s' "$payload" | "$CURL_BIN" -sS -m 10 \
+                -H 'Content-Type: application/json' --data-binary @- \
+                -w '\n%{http_code}' "$url" 2>&1)"; rc=$?
+            ;;
+        telegram)
+            secret="$(notify_get telegram_bot_token '')"
+            out="$(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$secret" \
+                | "$CURL_BIN" -sS -m 10 -K - \
+                --data-urlencode "chat_id=$(notify_get telegram_chat_id '')" \
+                --data-urlencode "text=$title
+$content" -w '\n%{http_code}' 2>&1)"; rc=$?
+            ;;
+        pushplus)
+            secret="$(notify_get pushplus_token '')"
+            payload="{\"token\":\"$(json_escape "$secret")\",\"title\":\"$(json_escape "$title")\",\"content\":\"$(json_escape "$content")\"}"
+            out="$(printf '%s' "$payload" | "$CURL_BIN" -sS -m 10 \
+                -H 'Content-Type: application/json' --data-binary @- \
+                -w '\n%{http_code}' "https://www.pushplus.plus/send" 2>&1)"; rc=$?
+            ;;
+        *) echo "未知通道：$ch"; return 1 ;;
+    esac
+    code="$(printf '%s' "$out" | tail -n 1)"
+    body="$(printf '%s' "$out" | sed '$d' | head -c 200)"
+    # 回显里若带密钥（服务端报错可能回带），打码再出
+    if [ -n "$secret" ]; then
+        body="$(printf '%s' "$body" | awk -v s="$secret" '
+            { while ((i=index($0,s))>0) $0=substr($0,1,i-1) "***" substr($0,i+length(s)); print }')"
+    fi
+    if [ "$rc" != "0" ]; then echo "发送失败（curl 退出码 $rc）：$body"; return 1; fi
+    case "$code" in 2*) ;; *) echo "发送失败（HTTP $code）：$body"; return 1 ;; esac
+    case "$ch" in
+        telegram) case "$body" in *'"ok":true'*|*'"ok": true'*) ;; \
+            *) echo "Telegram 返回异常：$body"; return 1 ;; esac ;;
+        pushplus) case "$body" in *'"code":200'*|*'"code": 200'*) ;; \
+            *) echo "PushPlus 返回异常：$body"; return 1 ;; esac ;;
+    esac
+    echo "已发送（HTTP $code）"
+}

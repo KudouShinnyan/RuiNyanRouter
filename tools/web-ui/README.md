@@ -1,4 +1,4 @@
-# 网页管理界面（第一版）
+# 网页管理界面
 
 轻量静态页 + uhttpd/busybox httpd CGI 小接口（小米原厂 busybox
 常没 httpd applet，优先 uhttpd），不上重型框架，补充官方
@@ -15,9 +15,23 @@ sh tools/web-ui/web-ui.sh status
 ```
 
 浏览器打开 `http://<路由器局域网IP>:18080/` 或 tailnet 地址同端口，
-默认密码 `ruinyan`。按需修改：
-`sh tools/web-ui/web-ui.sh set-password`。
-关掉：`sh tools/web-ui/web-ui.sh disable`。
+默认密码 `ruinyan`。关掉：`sh tools/web-ui/web-ui.sh disable`。
+
+## 密码
+
+- 网页改密码：登录后配置页「改密码」，验旧密码、新密码至少
+  6 位；改完旧会话立刻失效。还在用默认密码时配置页会提醒。
+- 忘了密码（SSH 兜底）：SSH 进路由器一键重置回默认 `ruinyan`，
+  不验旧密码（能 SSH 本身就是 root 权限），现有会话一并踢掉；
+  登录后请马上到配置页改掉。重置不自动启用/启动网页。
+
+```sh
+sh tools/web-ui/web-ui.sh reset-password
+# 路由器上已部署的路径一般是：
+sh /data/ruinyan-router/web-ui/web-ui.sh reset-password
+```
+
+SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
 ## 有什么
 
@@ -25,12 +39,48 @@ sh tools/web-ui/web-ui.sh status
   RAM/闪存、在线设备（DHCP 租约）。
 - 工具页：Tailscale 卡片安装/查更新/更新入口（更新要确认，
   逻辑仍在 tailscale-start.sh）、router-ssh 状态。
-- 配置页占位：提醒通道/hosts/设备管控后续逐个实装。
+- 配置页：改密码、hosts 编辑、提醒通道（见下）。
 - 多语言：骨架内置中文兜底断网能用，跟随浏览器语言或手动
   切换，语言包按需拉取（本地 `www/lang/` → 仓库镜像）并缓存。
 
+## hosts 编辑
+
+配置页文本框一行一条 `IP 域名`（`#` 注释）。流程：预览差异
+（校验 + 与当前版的 +/- 差异）→ 确认保存。保存时旧版自动
+备份（`hosts.bak-<时间>`，只留最近 5 份），可一键回滚上一版。
+
+- 文件在 `/data/ruinyan-router/config/hosts`（持久，重启不丢）。
+- 挂载走 UCI `dhcp.@dnsmasq[0].addnhosts` 追加列表，指向上面
+  的文件，再重启 dnsmasq 生效；是追加、不顶掉固件默认的
+  `/tmp/hosts` 目录（小米后台域名在那里面）。UCI 配置在
+  `/etc/config` 持久卷上，重启后挂载还在。
+- 校验：IP/域名格式、重复域名、组播/广播地址拒绝；关键域名
+  受保护不能改（localhost、miwifi.com 及子域、运营商后台名等，
+  劫持了会进不了路由器后台）。
+- dnsmasq 重启失败自动回滚上一版再重启，不留半成品。
+- CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
+  未挂载，SSH 里补挂：`sh tools/web-ui/web-ui.sh hosts-apply`
+  （`hosts-show` 看现状、`hosts-rollback` 回滚）。
+
+## 提醒通道
+
+配置页配 Webhook / Telegram / PushPlus，默认全关，存
+`/data/ruinyan-router/config/notify.conf`（600，不入仓）。
+
+- Webhook：填地址，POST JSON `{"title","content","source"}`。
+- Telegram：Bot Token + Chat ID，走官方 Bot API。
+- PushPlus：Token，走 pushplus.plus。
+- 密钥页面只显示掩码（末 4 位），密钥框留空 = 不改旧值。
+- 每通道有「测试发送」：用已保存配置真发一条（不看开关，
+  配好先测、测通再打开开关保存）。发送走 curl，密钥不进
+  进程参数（JSON/配置走 stdin）。SSH 里也能测：
+  `sh tools/web-ui/web-ui.sh notify-test telegram`。
+
+这是配置与发送基础；断网/来电等监测工具的正式提醒接入
+各自工具的开关，不因这里开了通道就自动发。
+
 密码只存 sha256 哈希在 `/data/ruinyan-router/config/web-ui.conf`
 （600，不入仓）；会话 token 在 /tmp，重启失效。接口只做固定
-动作，不拼自由命令。
+动作，不拼自由命令；网页与 SSH 共用 `config-lib.sh` 一份逻辑。
 
-真机部署等确认后再上路由器；离线自测在仓根 `selftest.sh`。
+离线自测在仓根 `selftest.sh`（假 uci/dnsmasq/curl 全流程）。

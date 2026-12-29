@@ -11,3 +11,9 @@ authorized_keys
 *host*key*
 *.pem
 *.key
+*.tar.gz
+*.tar.gz.sha256
+wifi-qr.html
+tools/*/*.conf
+web-ui.conf
+notify.conf

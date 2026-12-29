@@ -6,7 +6,7 @@
 <title>RuiNyanRouter</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
-@media(prefers-color-scheme:dark){body{background:#222;color:#eee}.card{background:#2e2e2e!important}th,td{border-color:#444!important}.bar{background:#444!important}}
+@media(prefers-color-scheme:dark){body{background:#222;color:#eee}.card{background:#2e2e2e!important}th,td{border-color:#444!important}.bar{background:#444!important}input,textarea{background:#333;color:#eee;border-color:#555!important}}
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
 .card{background:#fff;border-radius:12px;padding:14px;margin:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -19,8 +19,14 @@ th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14p
 .kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:13px}
 button.act{margin:4px 4px 4px 0;padding:8px 14px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer}
+button.act:disabled{opacity:.45;cursor:not-allowed}
 pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);border-radius:8px;padding:10px}
 .muted{opacity:.7;font-size:14px}
+.warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
+label{display:block;margin:8px 0 4px;font-size:14px}
+input[type=text],input[type=password],input[type=url]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+textarea{width:100%;min-height:180px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-family:ui-monospace,monospace}
+code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-break:break-all}
 </style>
 </head>
 <body>
@@ -32,6 +38,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
   <input id="pw" type="password" autocomplete="current-password">
   <button id="do-login" data-i18n="login">登录</button>
   <p id="login-err"></p>
+  <p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 进路由器跑</span>
+  <code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code>
+  <span data-i18n="forgotPw2">一键重置回默认密码 ruinyan，登录后到配置页改掉。</span></p>
 </div>
 <div id="app" hidden>
 <nav>
@@ -43,7 +52,59 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 <div class="card"><h3 data-i18n="devices">在线设备</h3><div id="devices"></div></div></section>
 <section id="page-tools" hidden><div class="grid" id="tool-cards"></div>
 <div class="card" id="tool-out-card" hidden><pre id="tool-out"></pre></div></section>
-<section id="page-config" class="card" hidden><h2 data-i18n="config">配置</h2><div id="config"></div></section>
+<section id="page-config" hidden>
+<div class="card"><h2 data-i18n="config">配置</h2>
+<div class="kv"><span data-i18n="port">端口</span><b id="cfg-port">—</b></div>
+<p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码 ruinyan，建议下面改掉。</p>
+</div>
+
+<div class="card"><h3 data-i18n="changePassword">改密码</h3>
+<label data-i18n="oldPassword">旧密码</label>
+<input id="pw-old" type="password" autocomplete="current-password">
+<label data-i18n="newPassword">新密码（至少 6 位）</label>
+<input id="pw-new" type="password" autocomplete="new-password">
+<label data-i18n="confirmPassword">再输一次新密码</label>
+<input id="pw-new2" type="password" autocomplete="new-password">
+<p><button class="act" id="do-change-pw" data-i18n="changePassword">改密码</button></p>
+<p id="pw-msg"></p>
+<p class="muted"><span data-i18n="forgotPw">忘了密码？SSH 进路由器跑</span>
+<code>sh /data/ruinyan-router/web-ui/web-ui.sh reset-password</code>
+<span data-i18n="forgotPw2">一键重置回默认密码 ruinyan，登录后到配置页改掉。</span></p>
+</div>
+
+<div class="card"><h3>hosts</h3>
+<p class="muted" data-i18n="hostsNote">一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。</p>
+<div class="kv"><span data-i18n="hostsPath">文件</span><code id="hosts-path">—</code></div>
+<div class="kv"><span data-i18n="hostsApplied">dnsmasq 挂载</span><b id="hosts-applied">—</b></div>
+<textarea id="hosts-content" spellcheck="false" placeholder="# 192.168.1.10 nas.lan"></textarea>
+<p><button class="act" id="hosts-preview" data-i18n="previewDiff">预览差异</button>
+<button class="act" id="hosts-save" data-i18n="confirmSave" disabled>确认保存</button>
+<button class="act" id="hosts-rollback" data-i18n="rollback">回滚上一版</button></p>
+<pre id="hosts-diff" hidden></pre>
+<p id="hosts-msg"></p>
+<p class="muted" id="hosts-backups"></p>
+</div>
+
+<div class="card"><h3 data-i18n="notify">提醒通道</h3>
+<p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。</p>
+<h4><label><input type="checkbox" id="wh-enabled"> Webhook</label></h4>
+<label data-i18n="webhookUrl">Webhook 地址</label>
+<input id="wh-url" type="url" placeholder="https://example.com/hook">
+<p><button class="act" data-test="webhook" data-i18n="testSend">测试发送</button></p>
+<h4><label><input type="checkbox" id="tg-enabled"> Telegram</label></h4>
+<label>Bot Token</label>
+<input id="tg-token" type="password" autocomplete="off">
+<label>Chat ID</label>
+<input id="tg-chat" type="text" placeholder="-1001234567890">
+<p><button class="act" data-test="telegram" data-i18n="testSend">测试发送</button></p>
+<h4><label><input type="checkbox" id="pp-enabled"> PushPlus</label></h4>
+<label>Token</label>
+<input id="pp-token" type="password" autocomplete="off">
+<p><button class="act" data-test="pushplus" data-i18n="testSend">测试发送</button></p>
+<p><button class="act" id="notify-save" data-i18n="saveNotify">保存提醒通道</button></p>
+<p id="notify-msg"></p>
+</div>
+</section>
 </div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
@@ -53,10 +114,20 @@ devices:"在线设备",memory:"内存",flash:"闪存",uptime:"已运行",availab
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
 installed:"已安装",notInstalled:"未安装",running:"运行中",webUi:"网页界面",
-configNote:"配置页占位：提醒通道、hosts 编辑、设备管控后续逐个实装。",
-port:"端口",changePw:"改密码在路由器 SSH 里跑 web-ui.sh set-password。",
-days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点"};
-let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null;
+port:"端口",days:"天",hours:"小时",minutes:"分钟",suspected:"疑似外部节点",
+forgotPw:"忘了密码？SSH 进路由器跑",forgotPw2:"一键重置回默认密码 ruinyan，登录后到配置页改掉。",
+defaultPwWarn:"还在用默认密码 ruinyan，建议下面改掉。",
+changePassword:"改密码",oldPassword:"旧密码",newPassword:"新密码（至少 6 位）",
+confirmPassword:"再输一次新密码",pwMismatch:"两次新密码不一致",
+hostsNote:"一行一条：IP 域名。保存前先预览差异确认；旧版自动备份，挂载失败自动回滚。路由器后台等关键域名受保护不能改。",
+hostsPath:"文件",hostsApplied:"dnsmasq 挂载",applied:"已挂载",notApplied:"未挂载",
+previewDiff:"预览差异",confirmSave:"确认保存",rollback:"回滚上一版",
+noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
+notify:"提醒通道",
+notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。",
+webhookUrl:"Webhook 地址",testSend:"测试发送",saveNotify:"保存提醒通道",
+savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…"};
+let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
   if(code!=="zh"){
@@ -102,7 +173,7 @@ function render(){
     const devs=s.devices||[];
     document.getElementById("devices").innerHTML=devs.length?
       `<table><tr><th>${esc(dict.name)}</th><th>IP</th><th>MAC</th></tr>`+
-      devs.map(d=>`<tr><td>${esc(d.name==="*"?"—":d.name)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td></tr>`).join("")+"</table>"
+      devs.map(d=>`<tr><td>${esc(d.name==="*"? "—":d.name)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td></tr>`).join("")+"</table>"
       :`<p class="muted">${esc(dict.noDevices)}</p>`;
   }
   if(lastTools){
@@ -120,39 +191,121 @@ function render(){
     bindCmds();
   }
   if(lastConfig){
-    document.getElementById("config").innerHTML=
-      `<p>${esc(dict.configNote)}</p>
-       <div class="kv"><span>${esc(dict.port)}</span><b>${esc(lastConfig.port)}</b></div>
-       <p class="muted">${esc(dict.changePw)}</p>`;
+    document.getElementById("cfg-port").textContent=lastConfig.port;
+    document.getElementById("cfg-default-pw").hidden=!lastConfig.password_is_default;
   }
 }
 async function api(action,opts={}){
   const r=await fetch("cgi-bin/api.sh?action="+action,opts);
-  if(r.status===401){document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;}
+  if(r.status===401&&action!=="login"){document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;}
   return r.json().catch(()=>({ok:false}));
+}
+const post=(action,params)=>api(action,{method:"POST",
+  headers:{"Content-Type":"application/x-www-form-urlencoded"},
+  body:new URLSearchParams(params).toString()});
+async function loadConfigPage(){
+  const h=await api("hosts");
+  if(h.ok){
+    document.getElementById("hosts-path").textContent=h.path;
+    document.getElementById("hosts-applied").textContent=h.applied?dict.applied:dict.notApplied;
+    document.getElementById("hosts-content").value=h.content||"";
+    hostsBaseHash=h.base_hash;
+    document.getElementById("hosts-save").disabled=true;
+    document.getElementById("hosts-diff").hidden=true;
+    document.getElementById("hosts-backups").textContent=
+      h.backups&&h.backups.length?dict.backups+": "+h.backups.join(", "):dict.noBackups;
+  }
+  const n=await api("notify");
+  if(n.ok){
+    document.getElementById("wh-enabled").checked=!!n.webhook.enabled;
+    document.getElementById("wh-url").value=n.webhook.url||"";
+    document.getElementById("tg-enabled").checked=!!n.telegram.enabled;
+    document.getElementById("tg-token").value="";
+    document.getElementById("tg-token").placeholder=n.telegram.bot_token_masked||"";
+    document.getElementById("tg-chat").value=n.telegram.chat_id||"";
+    document.getElementById("pp-enabled").checked=!!n.pushplus.enabled;
+    document.getElementById("pp-token").value="";
+    document.getElementById("pp-token").placeholder=n.pushplus.token_masked||"";
+  }
 }
 async function refresh(){
   const s=await api("status"); if(!s.ok)return;
   document.getElementById("login").hidden=true;document.getElementById("app").hidden=false;
   lastStatus=s; lastTools=await api("tools"); lastConfig=await api("config");
-  render();
+  render(); loadConfigPage();
 }
 document.getElementById("do-login").onclick=async()=>{
-  const r=await api("login",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:"password="+encodeURIComponent(document.getElementById("pw").value)});
-  if(r.ok)refresh(); else document.getElementById("login-err").textContent=dict.badPw;
+  const r=await post("login",{password:document.getElementById("pw").value});
+  if(r.ok)refresh(); else document.getElementById("login-err").textContent=r.error||dict.badPw;
 };
-document.getElementById("logout").onclick=async()=>{await api("logout",{method:"POST"});location.reload()};
+document.getElementById("logout").onclick=async()=>{await post("logout",{});location.reload()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);});
 function bindCmds(){
   document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
     if(b.dataset.confirm&&!confirm(dict.confirm))return;
-    const r=await api("tailscale",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-      body:"cmd="+b.dataset.cmd+(b.dataset.confirm?"&confirm=1":"")});
+    const r=await post("tailscale",{cmd:b.dataset.cmd,...(b.dataset.confirm?{confirm:"1"}:{})});
     document.getElementById("tool-out-card").hidden=false;
     document.getElementById("tool-out").textContent=r.output||(r.ok?"OK":dict.unknown); refresh();});
 }
+document.getElementById("do-change-pw").onclick=async()=>{
+  const msg=document.getElementById("pw-msg");
+  const np=document.getElementById("pw-new").value;
+  if(np!==document.getElementById("pw-new2").value){msg.textContent=dict.pwMismatch;return;}
+  const r=await post("change-password",
+    {old_password:document.getElementById("pw-old").value,new_password:np});
+  msg.textContent=r.message||r.error||dict.unknown;
+  if(r.ok){document.getElementById("pw-old").value="";
+    document.getElementById("pw-new").value="";
+    document.getElementById("pw-new2").value="";
+    lastConfig=await api("config"); render();}
+};
+document.getElementById("hosts-content").addEventListener("input",()=>{
+  document.getElementById("hosts-save").disabled=true;});
+document.getElementById("hosts-preview").onclick=async()=>{
+  const msg=document.getElementById("hosts-msg"),diff=document.getElementById("hosts-diff");
+  const r=await post("hosts-preview",{content:document.getElementById("hosts-content").value});
+  if(r.ok){
+    hostsBaseHash=r.base_hash;
+    diff.hidden=false; diff.textContent=r.diff||dict.noDiff;
+    document.getElementById("hosts-save").disabled=false; msg.textContent="";
+  }else{
+    diff.hidden=true; document.getElementById("hosts-save").disabled=true;
+    msg.textContent=r.error||dict.unknown;
+  }
+};
+document.getElementById("hosts-save").onclick=async()=>{
+  if(!confirm(dict.confirm))return;
+  const r=await post("hosts-save",{content:document.getElementById("hosts-content").value,
+    confirm:"1",base_hash:hostsBaseHash||""});
+  document.getElementById("hosts-msg").textContent=r.message||r.error||dict.unknown;
+  if(r.ok)loadConfigPage();
+};
+document.getElementById("hosts-rollback").onclick=async()=>{
+  if(!confirm(dict.confirm))return;
+  const r=await post("hosts-rollback",{confirm:"1"});
+  document.getElementById("hosts-msg").textContent=r.message||r.error||dict.unknown;
+  if(r.ok)loadConfigPage();
+};
+document.getElementById("notify-save").onclick=async()=>{
+  const r=await post("notify-save",{
+    webhook_enabled:document.getElementById("wh-enabled").checked?"1":"0",
+    webhook_url:document.getElementById("wh-url").value.trim(),
+    telegram_enabled:document.getElementById("tg-enabled").checked?"1":"0",
+    telegram_bot_token:document.getElementById("tg-token").value.trim(),
+    telegram_chat_id:document.getElementById("tg-chat").value.trim(),
+    pushplus_enabled:document.getElementById("pp-enabled").checked?"1":"0",
+    pushplus_token:document.getElementById("pp-token").value.trim()});
+  document.getElementById("notify-msg").textContent=
+    r.ok?(r.message||dict.savedHint):(r.error||dict.unknown);
+  if(r.ok)loadConfigPage();
+};
+document.querySelectorAll("[data-test]").forEach(b=>b.onclick=async()=>{
+  const msg=document.getElementById("notify-msg");
+  msg.textContent=dict.testing;
+  const r=await post("notify-test",{channel:b.dataset.test});
+  msg.textContent=r.message||r.error||dict.unknown;
+});
 refresh();
 </script>
 </body>
