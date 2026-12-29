@@ -209,7 +209,7 @@ do_start(){ mins="${1:-30}"; case "$mins" in *[!0-9]*|'') echo "分钟要数字"
   tok="$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-' | cut -c1-24)"
   [ -n "$tok" ] || tok="$(head -c 32 /dev/urandom 2>/dev/null | md5sum 2>/dev/null | awk '{print $1}')"
   [ -n "$tok" ] || tok="t$(date +%s)$$"
-  cfg_set token "$tok"; cfg_set expire_epoch $(( $(now_epoch)+mins*60 ))
+  cfg_set token "$tok"; cfg_set ip "$ip"; cfg_set expire_epoch $(( $(now_epoch)+mins*60 ))
   mkdir -p "$SHARE_DIR/www/$tok" "$SHARE_DIR/signal"; chmod 700 "$SHARE_DIR"
   write_page "$SHARE_DIR/www/$tok" "$mins"
   write_cgis "$SHARE_DIR/www/$tok"
@@ -225,7 +225,15 @@ do_start(){ mins="${1:-30}"; case "$mins" in *[!0-9]*|'') echo "分钟要数字"
 do_stop(){ [ -f "$SHARE_DIR/pid" ] && kill "$(cat "$SHARE_DIR/pid")" 2>/dev/null; rm -rf "$SHARE_DIR"
   cfg_set token ''; state_set last_result stopped; echo "快传已停，信令目录已清。"; }
 case "${1:-status}" in
-  status) base_status; echo "running=$([ -f "$SHARE_DIR/pid" ] && kill -0 "$(cat "$SHARE_DIR/pid")" 2>/dev/null && echo 1 || echo 0)"
+  status) base_status
+    _run=0; [ -f "$SHARE_DIR/pid" ] && kill -0 "$(cat "$SHARE_DIR/pid")" 2>/dev/null && _run=1
+    echo "running=$_run"
+    if [ "$_run" = "1" ] && [ -n "$(token)" ]; then
+      _ip="$(cfg_get ip '')"; [ -n "$_ip" ] || _ip="$(lan_ip)"
+      [ -n "$_ip" ] && echo "url=http://$_ip:$(cfg_get port 18081)/$(token)/"
+      _left=$(( $(cfg_get expire_epoch 0) - $(now_epoch) ))
+      [ "$_left" -gt 0 ] && echo "expire_in_min=$(( (_left+59)/60 ))"
+    fi
     echo "mode=direct-only（WebRTC 设备直传，路由器只中转信令，不存文件）";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;

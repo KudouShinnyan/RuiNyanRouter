@@ -246,5 +246,9 @@
  "tool-guest-ssid": "訪客 SSID 定時",
  "desc-guest-ssid": "按時段開/關訪客 WiFi，只在變化時重載；沒設 SSID 先去官方後台設。",
  "tool-custom-scripts": "自訂腳本",
- "desc-custom-scripts": "主人專屬：腳本以 root 跑，執行二次確認+審計；新增走 SSH，網頁不收腳本內容。"
+ "desc-custom-scripts": "主人專屬：腳本以 root 跑，執行二次確認+審計；新增走 SSH，網頁不收腳本內容。",
+ "shareLink": "直傳連結（兩台裝置都打開）",
+ "copyLink": "複製連結",
+ "copiedLink": "已複製",
+ "openLink": "打開"
 }

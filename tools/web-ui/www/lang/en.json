@@ -246,5 +246,9 @@
  "tool-guest-ssid": "Guest SSID schedule",
  "desc-guest-ssid": "Turn guest WiFi on/off by time window; reloads only on change. Set SSID in the official UI first if missing.",
  "tool-custom-scripts": "Custom scripts",
- "desc-custom-scripts": "Owner only: scripts run as root, run needs confirmation + audit. Add via SSH; web never accepts script content."
+ "desc-custom-scripts": "Owner only: scripts run as root, run needs confirmation + audit. Add via SSH; web never accepts script content.",
+ "shareLink": "Direct link (open on both devices)",
+ "copyLink": "Copy link",
+ "copiedLink": "Copied",
+ "openLink": "Open"
 }

@@ -246,5 +246,9 @@
  "tool-guest-ssid": "ゲストSSID定時",
  "desc-guest-ssid": "時間帯でゲストWiFiをオン/オフ。変化時のみリロード。SSID未設定なら先に公式UIで。",
  "tool-custom-scripts": "カスタムスクリプト",
- "desc-custom-scripts": "所有者専用：root実行、実行は確認+監査。追加はSSHから、Webは内容を受け付けない。"
+ "desc-custom-scripts": "所有者専用：root実行、実行は確認+監査。追加はSSHから、Webは内容を受け付けない。",
+ "shareLink": "直伝リンク（両方の端末で開く）",
+ "copyLink": "リンクをコピー",
+ "copiedLink": "コピー済み",
+ "openLink": "開く"
 }

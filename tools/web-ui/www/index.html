@@ -42,6 +42,8 @@ a:visited{color:#b45309}
 @media(prefers-color-scheme:dark){a,a:visited{color:#fbbf24}}
 .tool-desc{margin:4px 0 8px}
 .tool-detail{font-size:12px;margin:8px 0}
+.share-link{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.share-link input{flex:1 1 220px;min-width:0}
 .tool-fields{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tool-fields input{flex:1 1 140px;min-width:0}
 .badge.off{background:rgba(127,127,127,.18);color:inherit}
@@ -217,6 +219,7 @@ fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
+shareLink:"直传链接（两台设备都打开）",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",
 guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:"审计日志",scheduleNow:"设定时",
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
@@ -508,6 +511,13 @@ function toolCard(it){
     body=`<button class="act" data-tool="${esc(it.id)}" data-op="enable">${esc(dict.enableTool)}</button>`;
   }else if(it.present){
     if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
+    if(it.id==="file-share"&&it.detail){
+      const m=it.detail.match(/^url=(https?:\/\/\S+)$/m);
+      if(m)body+=`<div class="share-link"><span>${esc(dict.shareLink||"直传链接")}</span>`+
+        `<input readonly value="${esc(m[1])}" id="share-url" onclick="this.select()">`+
+        `<a href="${esc(m[1])}" target="_blank" rel="noopener">${esc(dict.openLink||"打开")}</a>`+
+        `<button class="act" id="share-copy">${esc(dict.copyLink||"复制链接")}</button></div>`;
+    }
     if(meta.fields&&meta.fields.length)
       body+=`<div class="tool-fields">`+meta.fields.map(f=>
         `<input id="f-${esc(it.id)}-${esc(f[0])}" type="${esc(f[2])}" placeholder="${esc(dict[f[1]]||f[1])}${f[3]?"（"+esc(f[3])+"）":""}" aria-label="${esc(dict[f[1]]||f[1])}">`).join("")+"</div>";
@@ -522,6 +532,13 @@ function toolCard(it){
    <p class="muted tool-desc">${esc(desc)}</p><p>${badge}</p>${body}</div>`;
 }
 function bindToolOps(){
+  const sc=document.getElementById("share-copy");
+  if(sc)sc.onclick=async()=>{
+    const inp=document.getElementById("share-url"); if(!inp)return;
+    inp.select();
+    try{await navigator.clipboard.writeText(inp.value);}catch(e){document.execCommand("copy");}
+    sc.textContent=dict.copiedLink||"已复制";
+  };
   const go=document.getElementById("tool-go-config");
   if(go)go.onclick=()=>document.querySelector('nav button[data-page="config"]').click();
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=async()=>{

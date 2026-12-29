@@ -1107,6 +1107,9 @@ out="$(printf 'x' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=offer
 case "$out" in *"413"*) ok "share 信令超大拒绝";; *) bad "share 信令超大拒绝";; esac
 out="$(sh "$ROOT/tools/file-share/file-share.sh" status)"
 case "$out" in *"mode=direct-only"*) ok "share status 直传模式";; *) bad "share status 直传模式";; esac
+case "$out" in *"url=http://192.168.1.1:18081/$tok/"*) ok "share status 带完整直传链接";; *) bad "share status 带完整直传链接";; esac
+grep -q 'share-url' "$ROOT/tools/web-ui/www/index.html" && grep -q 'share-copy' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "share 网页卡片显示可复制链接" || bad "share 网页卡片显示可复制链接"
 sh "$ROOT/tools/file-share/file-share.sh" stop >/dev/null
 [ ! -e "$TMP/share-test" ] && ok "share stop清信令目录" || bad "share stop清信令目录"
 sh "$ROOT/tools/file-share/file-share.sh" disable >/dev/null
