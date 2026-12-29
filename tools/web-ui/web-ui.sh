@@ -121,6 +121,7 @@ case "${1:-status}" in
         if [ -f "$HOSTS_FILE" ]; then cat "$HOSTS_FILE"; else echo "（还没有 hosts 文件，网页配置页里编辑保存）"; fi
         bak="$(hosts_latest_backup)"
         [ -n "$bak" ] && echo "最近备份: $bak"
+        true
         ;;
     hosts-apply)
         need_lib
