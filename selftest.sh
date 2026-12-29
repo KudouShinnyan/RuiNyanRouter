@@ -257,9 +257,10 @@ else
 fi
 API="$ROOT/tools/web-ui/www/cgi-bin/api.sh"
 printf 'MemTotal: 262144 kB\nMemAvailable: 131072 kB\n' > "$TMP/meminfo"
-printf '1700000000 aa:bb:cc:dd:ee:ff 192.168.1.50 phone-1 01:aa\n' > "$TMP/dhcp.leases"
+printf '1700000000 3c:07:54:11:22:33 192.168.1.50 phone-1 01:aa\n1700000000 02:2e:cb:44:55:66 192.168.1.51 * 01:bb\n1700000000 64:09:80:77:88:99 192.168.1.52 * 01:cc\n1700000000 00:11:22:33:44:55 192.168.1.53 * 01:dd\n' > "$TMP/dhcp.leases"
+printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.1.60     0x1         0x2         b8:27:eb:aa:bb:cc     *        br-lan\n192.168.1.50     0x1         0x2         3c:07:54:11:22:33     *        br-lan\n192.168.1.61     0x1         0x0         00:00:00:00:00:00     *        br-lan\n' > "$TMP/arp"
 cgi() { env REQUEST_METHOD="${1:-GET}" QUERY_STRING="${2:-}" CONTENT_LENGTH="${3:-0}" \
-    HTTP_COOKIE="${4:-}" PROC_MEMINFO="$TMP/meminfo" DHCP_LEASES="$TMP/dhcp.leases" \
+    HTTP_COOKIE="${4:-}" PROC_MEMINFO="$TMP/meminfo" DHCP_LEASES="$TMP/dhcp.leases" ARP_FILE="$TMP/arp" \
     RUINYAN_DATA_DIR="$TMP" sh "$API"; }
 out="$(cgi GET 'action=status')"
 case "$out" in *"401"*) ok "web 未登录 401" ;; *) bad "web 未登录 401" ;; esac
@@ -270,10 +271,15 @@ case "$out" in *"ruinyan_session="*'"ok":true'*) ok "web 登录成功发 cookie"
 token="$(cat "$TMP/webstate/web-session")"
 out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
 case "$out" in *'"mem_total_kb":262144'*'phone-1'*) ok "web 状态含内存与在线设备" ;; *) bad "web 状态含内存与在线设备" ;; esac
+case "$out" in *'"name":"未知设备（随机MAC）","name_kind":"random"'*) ok "web 设备名随机MAC兜底" ;; *) bad "web 设备名随机MAC兜底" ;; esac
+case "$out" in *'"name":"Xiaomi 设备","name_kind":"vendor","vendor":"Xiaomi"'*) ok "web 设备名厂商兜底" ;; *) bad "web 设备名厂商兜底" ;; esac
+case "$out" in *'"name":"未知设备","name_kind":"unknown"'*) ok "web 设备名未知兜底不留空" ;; *) bad "web 设备名未知兜底不留空" ;; esac
+case "$out" in *'"name":"Raspberry Pi 设备"'*'"source":"arp"'*) ok "web ARP 设备并入" ;; *) bad "web ARP 设备并入" ;; esac
+case "$out" in *'"name":"*"'*) bad "web 设备名不出现星号" ;; *) ok "web 设备名不出现星号" ;; esac
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
 case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具页接口" ;; esac
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
-case "$out" in *'"placeholder":true'*) ok "web 配置页占位" ;; *) bad "web 配置页占位" ;; esac
+case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 out="$(printf 'cmd=update' | cgi POST 'action=tailscale' 10 "ruinyan_session=$token")"
 case "$out" in *"400"*) ok "web 更新须确认" ;; *) bad "web 更新须确认" ;; esac
 out="$(printf 'cmd=rm%%20-rf' | cgi POST 'action=tailscale' 12 "ruinyan_session=$token")"
@@ -287,6 +293,371 @@ fi
 python3 -c "import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))" \
     "$ROOT/tools/web-ui/www/lang/en.json" "$ROOT/tools/web-ui/www/lang/ja.json" \
     && ok "web 语言包 JSON 合法" || bad "web 语言包 JSON 合法"
+
+
+# --- 配置页：改密码/hosts/提醒通道（假 uci/dnsmasq/curl，不碰真机）---
+cat > "$TMP/bin/uci" <<'EOS'
+#!/bin/sh
+state="${UCI_STATE:?}"
+case "$1 $2" in
+  "-q get") cat "$state" 2>/dev/null || exit 1 ;;
+  "add_list"*) printf '%s ' "${2#*=}" >> "$state"; echo "add_list $2" >> "$state.log" ;;
+  "commit"*) echo "commit $2" >> "$state.log" ;;
+esac
+exit 0
+EOS
+cat > "$TMP/bin/dnsmasq-init" <<'EOS'
+#!/bin/sh
+echo "dnsmasq $1" >> "${UCI_STATE:?}.log"
+[ -f "$UCI_STATE.fail" ] && exit 1
+exit 0
+EOS
+cat > "$TMP/bin/curl" <<'EOS'
+#!/bin/sh
+# 记录参数与 stdin（密钥应在 stdin/配置里，不在参数里），回固定成功
+{ echo "args: $*"; echo "stdin:"; cat; echo "---"; } >> "${CURL_LOG:?}"
+printf '{"ok":true,"code":200}\n200'
+EOS
+chmod +x "$TMP/bin/uci" "$TMP/bin/dnsmasq-init" "$TMP/bin/curl"
+export UCI_BIN="$TMP/bin/uci" DNSMASQ_INIT="$TMP/bin/dnsmasq-init" \
+    CURL_BIN="$TMP/bin/curl" UCI_STATE="$TMP/uci-state" CURL_LOG="$TMP/curl.log"
+: > "$CURL_LOG"
+urlenc() { python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$1"; }
+post_cgi() { # post_cgi <action> <body>
+    printf '%s' "$2" | cgi POST "action=$1" "${#2}" "ruinyan_session=$token"
+}
+# 改密码：旧密码错拒绝、对了换新且旧会话失效
+out="$(post_cgi change-password 'old_password=wrong&new_password=newpass99')"
+case "$out" in *"旧密码不对"*) ok "web 改密码验旧密码" ;; *) bad "web 改密码验旧密码" ;; esac
+out="$(post_cgi change-password 'old_password=testpass&new_password=short')"
+case "$out" in *"至少 6 位"*) ok "web 新密码太短拒绝" ;; *) bad "web 新密码太短拒绝" ;; esac
+out="$(post_cgi change-password 'old_password=testpass&new_password=newpass99')"
+case "$out" in *'"ok":true'*) ok "web 改密码成功" ;; *) bad "web 改密码成功" ;; esac
+old_token="$token"; token="$(cat "$TMP/webstate/web-session")"
+[ "$token" != "$old_token" ] && ok "web 改密码轮换会话" || bad "web 改密码轮换会话"
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$old_token")"
+case "$out" in *"401"*) ok "web 旧会话失效" ;; *) bad "web 旧会话失效" ;; esac
+out="$(printf 'password=testpass' | cgi POST 'action=login' 17)"
+case "$out" in *"401"*) ok "web 旧密码登不上" ;; *) bad "web 旧密码登不上" ;; esac
+# hosts：预览校验/关键域名/差异，保存须确认+base_hash，挂载走假 uci
+hosts_v1='192.168.1.10 nas.lan'
+out="$(post_cgi hosts-preview "content=$(urlenc '10.0.0.1 miwifi.com')")"
+case "$out" in *"关键域名受保护"*) ok "hosts 关键域名保护" ;; *) bad "hosts 关键域名保护" ;; esac
+out="$(post_cgi hosts-preview "content=$(urlenc '999.1.1.1 bad.lan')")"
+case "$out" in *"IP 不合法"*) ok "hosts 校验坏 IP" ;; *) bad "hosts 校验坏 IP" ;; esac
+out="$(post_cgi hosts-preview "content=$(urlenc "$hosts_v1")")"
+case "$out" in *'"valid":true'*'+ 192.168.1.10 nas.lan'*) ok "hosts 预览差异" ;; *) bad "hosts 预览差异" ;; esac
+base_hash="$(printf '%s' "$out" | sed -n 's/.*"base_hash":"\([^"]*\)".*/\1/p')"
+out="$(post_cgi hosts-save "content=$(urlenc "$hosts_v1")&base_hash=$base_hash")"
+case "$out" in *"400"*"先预览"*) ok "hosts 保存须确认" ;; *) bad "hosts 保存须确认" ;; esac
+out="$(post_cgi hosts-save "content=$(urlenc "$hosts_v1")&confirm=1&base_hash=deadbeef")"
+case "$out" in *"409"*) ok "hosts base_hash 不符拒绝" ;; *) bad "hosts base_hash 不符拒绝" ;; esac
+out="$(post_cgi hosts-save "content=$(urlenc "$hosts_v1")&confirm=1&base_hash=$base_hash")"
+case "$out" in *'"ok":true'*'"applied":true'*) ok "hosts 保存并挂载" ;; *) bad "hosts 保存并挂载" ;; esac
+grep -q 'add_list dhcp.@dnsmasq\[0\].addnhosts=' "$UCI_STATE.log" \
+    && grep -q 'dnsmasq restart' "$UCI_STATE.log" \
+    && ok "hosts 走 UCI addnhosts+重启 dnsmasq" || bad "hosts 走 UCI addnhosts+重启 dnsmasq"
+out="$(cgi GET 'action=hosts' 0 "ruinyan_session=$token")"
+case "$out" in *'"applied":true'*'nas.lan'*) ok "hosts 读取回显" ;; *) bad "hosts 读取回显" ;; esac
+# 第二版保存生成备份；dnsmasq 重启失败自动回滚上一版
+base_hash="$(printf '%s' "$out" | sed -n 's/.*"base_hash":"\([^"]*\)".*/\1/p')"
+hosts_v2='192.168.1.10 nas.lan
+192.168.1.11 printer.lan'
+out="$(post_cgi hosts-save "content=$(urlenc "$hosts_v2")&confirm=1&base_hash=$base_hash")"
+case "$out" in *'"ok":true'*'旧版已备份'*) ok "hosts 保存备份旧版" ;; *) bad "hosts 保存备份旧版" ;; esac
+ls "$RUINYAN_ROUTER_CONFIG"/hosts.bak-* >/dev/null 2>&1 \
+    && ok "hosts 备份文件存在" || bad "hosts 备份文件存在"
+out="$(cgi GET 'action=hosts' 0 "ruinyan_session=$token")"
+base_hash="$(printf '%s' "$out" | sed -n 's/.*"base_hash":"\([^"]*\)".*/\1/p')"
+: > "$UCI_STATE.fail"
+out="$(post_cgi hosts-save "content=$(urlenc '192.168.1.12 other.lan')&confirm=1&base_hash=$base_hash")"
+case "$out" in *'"ok":false'*'已自动回滚'*) ok "hosts 挂载失败自动回滚" ;; *) bad "hosts 挂载失败自动回滚" ;; esac
+grep -q 'printer.lan' "$RUINYAN_ROUTER_CONFIG/hosts" \
+    && ok "hosts 回滚后是上一版内容" || bad "hosts 回滚后是上一版内容"
+rm -f "$UCI_STATE.fail"
+out="$(post_cgi hosts-rollback 'confirm=1')"
+case "$out" in *'"ok":true'*'已回滚到'*) ok "hosts 手动回滚备份" ;; *) bad "hosts 手动回滚备份" ;; esac
+# 提醒通道：默认关、保存 600、回显掩码不漏密钥、测试发送走假 curl
+out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
+case "$out" in *'"webhook":{"enabled":false'*'"telegram":{"enabled":false'*'"pushplus":{"enabled":false'*) ok "notify 默认全关" ;; *) bad "notify 默认全关" ;; esac
+out="$(post_cgi notify-test 'channel=webhook')"
+case "$out" in *'"ok":false'*'还没配好'*) ok "notify 未配置测试拒绝" ;; *) bad "notify 未配置测试拒绝" ;; esac
+out="$(post_cgi notify-save 'webhook_enabled=1&webhook_url=https%3A%2F%2Fexample.com%2Fhook&telegram_enabled=1&telegram_bot_token=123456%3AAATESTTOKENVALUE&telegram_chat_id=-100123&pushplus_enabled=0&pushplus_token=pp-test-token-9876')"
+case "$out" in *'"ok":true'*) ok "notify 保存" ;; *) bad "notify 保存" ;; esac
+[ "$(stat -c %a "$RUINYAN_ROUTER_CONFIG/notify.conf")" = "600" ] \
+    && ok "notify 配置 600" || bad "notify 配置 600"
+out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
+case "$out" in *'AATESTTOKENVALUE'*|*'pp-test-token-9876'*) bad "notify 回显不漏密钥" ;; *'••••ALUE'*'••••9876'*) ok "notify 回显掩码" ;; *) bad "notify 回显掩码" ;; esac
+out="$(post_cgi notify-save 'webhook_enabled=1&webhook_url=ftp%3A%2F%2Fexample.com&telegram_enabled=0&telegram_bot_token=&telegram_chat_id=&pushplus_enabled=0&pushplus_token=')"
+case "$out" in *"400"*) ok "notify 坏 Webhook 地址拒绝" ;; *) bad "notify 坏 Webhook 地址拒绝" ;; esac
+# 密钥框留空保留旧值（上一条失败没落盘，再存一条合法的验证保留）
+out="$(post_cgi notify-save 'webhook_enabled=1&webhook_url=https%3A%2F%2Fexample.com%2Fhook&telegram_enabled=1&telegram_bot_token=&telegram_chat_id=-100123&pushplus_enabled=1&pushplus_token=')"
+case "$out" in *'"ok":true'*) ok "notify 密钥留空保留旧值保存" ;; *) bad "notify 密钥留空保留旧值保存" ;; esac
+grep -q '^telegram_bot_token=123456:AATESTTOKENVALUE$' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
+    && grep -q '^pushplus_token=pp-test-token-9876$' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
+    && ok "notify 旧密钥未被清空" || bad "notify 旧密钥未被清空"
+for ch in webhook telegram pushplus; do
+    out="$(post_cgi notify-test "channel=$ch")"
+    case "$out" in *'"ok":true'*'已发送'*) ok "notify 测试发送 $ch" ;; *) bad "notify 测试发送 $ch" ;; esac
+done
+grep -q 'api.telegram.org' "$CURL_LOG" && grep -q 'pushplus.plus' "$CURL_LOG" \
+    && grep -q 'example.com/hook' "$CURL_LOG" \
+    && ok "notify 三通道都真发了请求" || bad "notify 三通道都真发了请求"
+if grep '^args:' "$CURL_LOG" | grep -q 'AATESTTOKENVALUE\|pp-test-token'; then
+    bad "notify 密钥不进 curl 参数"
+else
+    ok "notify 密钥不进 curl 参数"
+fi
+check "web reset-password 示例" sh "$ROOT/tools/web-ui/web-ui.sh" reset-password
+out="$(printf 'password=ruinyan' | cgi POST 'action=login' 16)"
+case "$out" in *'"ok":true'*) ok "web 重置后默认密码能登录" ;; *) bad "web 重置后默认密码能登录" ;; esac
+grep -q 'reset-password' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 页面写明 SSH 重置密码" || bad "web 页面写明 SSH 重置密码"
+
+
+# --- 纯 shell 工具批：默认关/监测/唤醒/备份/提醒/审计/二维码/信道/流量 ---
+export RUINYAN_ROUTER_CONFIG="$TMP/toolconfig"
+export RUINYAN_ROUTER_STATE="$TMP/toolstate"
+export RUINYAN_ROUTER_LOG="$TMP/toollog"
+mkdir -p "$TMP/toolbin"
+cat > "$TMP/toolbin/notify" <<EOS
+#!/bin/sh
+echo "\$1 \$2" >> "$TMP/notify.log"
+EOS
+cat > "$TMP/toolbin/ping" <<'EOS'
+#!/bin/sh
+for a in "$@"; do last="$a"; done
+case "$last" in
+  *bad*) echo "3 packets transmitted, 0 received, 100% packet loss"; exit 1 ;;
+  *slow*) printf '3 packets transmitted, 3 received, 0%% packet loss\nround-trip min/avg/max = 300.1/350.5/400.9 ms\n' ;;
+  *) printf '3 packets transmitted, 3 received, 0%% packet loss\nrtt min/avg/max/mdev = 10.1/12.5/15.9/1.0 ms\n' ;;
+esac
+EOS
+cat > "$TMP/toolbin/nc" <<EOS
+#!/bin/sh
+echo "args:\$*" >> "$TMP/nc.log"
+cat > "$TMP/packet.bin"
+EOS
+chmod +x "$TMP/toolbin/notify" "$TMP/toolbin/ping" "$TMP/toolbin/nc"
+export RUINYAN_NOTIFY_CMD="$TMP/toolbin/notify"
+: > "$TMP/notify.log"
+
+# 管理器转发与工具列表
+out="$(sh "$ROOT/ruinyan-router.sh" tools)"
+case "$out" in *net-monitor*wifi-qr*traffic-stats*) ok "管理器工具列表含新工具" ;; *) bad "管理器工具列表含新工具" ;; esac
+check "管理器 net status" sh "$ROOT/ruinyan-router.sh" net status
+check "管理器 wol list" sh "$ROOT/ruinyan-router.sh" wol list
+
+# 默认关：tick 类工具未 enable 不执行
+for t in net-monitor device-watch config-backup power-notify temp-alert exposure-audit firmware-ssh-check channel-scan traffic-stats; do
+    out="$(sh "$ROOT/tools/$t/$t.sh" tick 2>&1)"
+    case "$out" in *"默认关"*) ok "$t 默认关 tick 不执行" ;; *) bad "$t 默认关 tick 不执行" ;; esac
+done
+
+# net-monitor：ok/degraded/down/恢复边沿通知不重复
+export PING_BIN="$TMP/toolbin/ping"
+out="$(sh "$ROOT/tools/net-monitor/net-monitor.sh" check)"
+case "$out" in *"result=ok"*) ok "net check 正常" ;; *) bad "net check 正常" ;; esac
+sh "$ROOT/tools/net-monitor/net-monitor.sh" set targets slow1 >/dev/null
+out="$(sh "$ROOT/tools/net-monitor/net-monitor.sh" check)"
+case "$out" in *"result=degraded"*) ok "net 高延迟 degraded" ;; *) bad "net 高延迟 degraded" ;; esac
+sh "$ROOT/tools/net-monitor/net-monitor.sh" set targets bad1 bad2 >/dev/null
+if sh "$ROOT/tools/net-monitor/net-monitor.sh" check >/dev/null; then bad "net 断网退出码"; else ok "net 断网退出码"; fi
+sh "$ROOT/tools/net-monitor/net-monitor.sh" enable >/dev/null
+sh "$ROOT/tools/net-monitor/net-monitor.sh" set targets good1 >/dev/null
+check "net tick 恢复" sh "$ROOT/tools/net-monitor/net-monitor.sh" tick
+grep -q "net-monitor 网络恢复" "$TMP/notify.log" && ok "net 恢复通知" || bad "net 恢复通知"
+n1="$(grep -c . "$TMP/notify.log")"
+sh "$ROOT/tools/net-monitor/net-monitor.sh" tick >/dev/null
+n2="$(grep -c . "$TMP/notify.log")"
+[ "$n1" = "$n2" ] && ok "net 同状态不重复通知" || bad "net 同状态不重复通知"
+[ "$(stat -c %a "$RUINYAN_ROUTER_CONFIG/net-monitor.conf")" = "600" ] && ok "工具配置 600" || bad "工具配置 600"
+
+# device-watch：list/基线/上下线通知
+printf '1700000000 aa:bb:cc:dd:ee:01 192.168.1.50 phone-1 01:aa\n1700000000 aa:bb:cc:dd:ee:02 192.168.1.51 laptop *\n' > "$TMP/dhcp2.leases"
+printf 'IP address HW type Flags HW address Mask Device\n192.168.1.50 0x1 0x2 aa:bb:cc:dd:ee:01 * br-lan\n' > "$TMP/arp2"
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/device-watch/device-watch.sh" list)"
+case "$out" in *phone-1*在线*laptop*离线*) ok "devices list 在线判定" ;; *) bad "devices list 在线判定" ;; esac
+sh "$ROOT/tools/device-watch/device-watch.sh" enable >/dev/null
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/device-watch/device-watch.sh" check)"
+case "$out" in *"首次快照"*) ok "devices 首次基线不通知" ;; *) bad "devices 首次基线不通知" ;; esac
+printf 'IP address HW type Flags HW address Mask Device\n192.168.1.51 0x1 0x2 aa:bb:cc:dd:ee:02 * br-lan\n' > "$TMP/arp2"
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/device-watch/device-watch.sh" check)"
+case "$out" in *"新上线"*ee:02*"已离线"*ee:01*) ok "devices 上下线检出" ;; *) bad "devices 上下线检出" ;; esac
+grep -q "device-watch 设备上下线" "$TMP/notify.log" && ok "devices 变化通知" || bad "devices 变化通知"
+
+# wol：存设备/魔术包 102 字节/非法 MAC 拒绝
+export NC_BIN="$TMP/toolbin/nc"
+check "wol add" sh "$ROOT/tools/wol/wol.sh" add desktop aa:bb:cc:dd:ee:ff
+out="$(sh "$ROOT/tools/wol/wol.sh" list)"
+case "$out" in *"desktop aa:bb:cc:dd:ee:ff"*) ok "wol list" ;; *) bad "wol list" ;; esac
+check "wol wake" sh "$ROOT/tools/wol/wol.sh" wake desktop
+[ "$(wc -c < "$TMP/packet.bin")" = "102" ] && ok "wol 魔术包 102 字节" || bad "wol 魔术包 102 字节"
+head -c 12 "$TMP/packet.bin" | od -An -tx1 | grep -q "ff ff ff ff ff ff aa bb cc dd ee ff" \
+    && ok "wol 魔术包内容" || bad "wol 魔术包内容"
+if sh "$ROOT/tools/wol/wol.sh" add bad not-a-mac >/dev/null 2>&1; then bad "wol 非法 MAC 拒绝"; else ok "wol 非法 MAC 拒绝"; fi
+
+# config-backup：备份/轮转/dry-run 不落文件/confirm 恢复/校验拦截
+mkdir -p "$TMP/backupsrc/sub"; echo hello-backup > "$TMP/backupsrc/sub/file.txt"
+export RUINYAN_BACKUP_SOURCES="$TMP/backupsrc" RUINYAN_BACKUP_DIR="$TMP/backupdir"
+check "backup 当场备" sh "$ROOT/tools/config-backup/config-backup.sh" backup
+bf="$(ls "$TMP/backupdir"/ruinyan-backup-*.tar.gz | head -n 1)"
+[ -f "$bf.sha256" ] && ok "backup sha256 sidecar" || bad "backup sha256 sidecar"
+out="$(sh "$ROOT/tools/config-backup/config-backup.sh" restore "$bf" --dry-run)"
+case "$out" in *"[dry-run]"*file.txt*) ok "backup restore dry-run 列内容" ;; *) bad "backup restore dry-run 列内容" ;; esac
+[ ! -e "$TMP/restored" ] && ok "backup dry-run 不落文件" || bad "backup dry-run 不落文件"
+check "backup restore confirm" env RUINYAN_RESTORE_ROOT="$TMP/restored" \
+    sh "$ROOT/tools/config-backup/config-backup.sh" restore "$bf" --confirm
+grep -rq hello-backup "$TMP/restored" && ok "backup 恢复内容一致" || bad "backup 恢复内容一致"
+echo tampered >> "$bf"
+if sh "$ROOT/tools/config-backup/config-backup.sh" restore "$bf" --dry-run >/dev/null 2>&1; then
+    bad "backup 篡改校验拦截"
+else ok "backup 篡改校验拦截"; fi
+sh "$ROOT/tools/config-backup/config-backup.sh" set keep 2 >/dev/null
+touch -t 202001010000 "$TMP/backupdir/ruinyan-backup-20200101-000000.tar.gz"
+touch -t 202101010000 "$TMP/backupdir/ruinyan-backup-20210101-000000.tar.gz"
+sh "$ROOT/tools/config-backup/config-backup.sh" backup >/dev/null
+[ "$(ls "$TMP/backupdir"/ruinyan-backup-*.tar.gz | wc -l)" = "2" ] && ok "backup 轮转保留份数" || bad "backup 轮转保留份数"
+sh "$ROOT/tools/config-backup/config-backup.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/config-backup/config-backup.sh" tick)"
+case "$out" in *"跳过"*) ok "backup tick 间隔内跳过" ;; *) bad "backup tick 间隔内跳过" ;; esac
+
+# power-notify：基线/同开机/重启通知带停机估算
+echo boot-aaa > "$TMP/boot_id"; echo "3600.00 7000.00" > "$TMP/uptime"
+export BOOT_ID_FILE="$TMP/boot_id" PROC_UPTIME="$TMP/uptime"
+sh "$ROOT/tools/power-notify/power-notify.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/power-notify/power-notify.sh" check)"
+case "$out" in *"首次记录"*) ok "power 首次基线" ;; *) bad "power 首次基线" ;; esac
+out="$(sh "$ROOT/tools/power-notify/power-notify.sh" check)"
+case "$out" in *"没重启"*) ok "power 同开机" ;; *) bad "power 同开机" ;; esac
+# 把心跳拨回 2 小时前，再换 boot_id 模拟停电重启
+sed -i "s/^last_seen_epoch=.*/last_seen_epoch=$(( $(date +%s) - 7200 ))/" "$RUINYAN_ROUTER_STATE/power-notify.state"
+echo boot-bbb > "$TMP/boot_id"; echo "60.00 100.00" > "$TMP/uptime"
+out="$(sh "$ROOT/tools/power-notify/power-notify.sh" check)"
+case "$out" in *"重启/来电恢复"*"分钟"*) ok "power 重启检出" ;; *) bad "power 重启检出" ;; esac
+grep -q "power-notify 路由器重启" "$TMP/notify.log" && ok "power 来电通知" || bad "power 来电通知"
+
+# temp-alert：过热首报/恢复/无传感器 unknown
+mkdir -p "$TMP/thermal/thermal_zone0"
+echo cpu-thermal > "$TMP/thermal/thermal_zone0/type"; echo 91000 > "$TMP/thermal/thermal_zone0/temp"
+export THERMAL_DIR="$TMP/thermal"
+sh "$ROOT/tools/temp-alert/temp-alert.sh" enable >/dev/null
+if sh "$ROOT/tools/temp-alert/temp-alert.sh" check >/dev/null; then bad "temp 过热退出码"; else ok "temp 过热退出码"; fi
+grep -q "temp-alert 路由器过热" "$TMP/notify.log" && ok "temp 过热首报通知" || bad "temp 过热首报通知"
+echo 70000 > "$TMP/thermal/thermal_zone0/temp"
+check "temp 恢复" sh "$ROOT/tools/temp-alert/temp-alert.sh" check
+grep -q "temp-alert 路由器温度恢复" "$TMP/notify.log" && ok "temp 恢复通知" || bad "temp 恢复通知"
+out="$(env THERMAL_DIR="$TMP/no-thermal" sh "$ROOT/tools/temp-alert/temp-alert.sh" check || true)"
+case "$out" in *"result=unknown"*) ok "temp 无传感器 unknown" ;; *) bad "temp 无传感器 unknown" ;; esac
+
+# exposure-audit：发现/不重复/干净
+printf 'tcp 0 0 0.0.0.0:23 0.0.0.0:* LISTEN\ntcp 0 0 192.168.1.1:80 0.0.0.0:* LISTEN\n' > "$TMP/netstat-audit.txt"
+printf -- '-A MINIUPNPD -d 192.168.1.50/32 -p tcp --dport 8080 -j DNAT --to-destination 192.168.1.50:8080\n' > "$TMP/iptables-audit.txt"
+sh "$ROOT/tools/exposure-audit/exposure-audit.sh" enable >/dev/null
+out="$(env NETSTAT_FILE="$TMP/netstat-audit.txt" IPTABLES_FILE="$TMP/iptables-audit.txt" sh "$ROOT/tools/exposure-audit/exposure-audit.sh" check || true)"
+case "$out" in *"23 (Telnet)"*"UPnP 自动转发"*) ok "audit 发现暴露" ;; *) bad "audit 发现暴露" ;; esac
+grep -q "exposure-audit 端口暴露审计有新发现" "$TMP/notify.log" && ok "audit 新发现通知" || bad "audit 新发现通知"
+n1="$(grep -c . "$TMP/notify.log")"
+env NETSTAT_FILE="$TMP/netstat-audit.txt" IPTABLES_FILE="$TMP/iptables-audit.txt" sh "$ROOT/tools/exposure-audit/exposure-audit.sh" check >/dev/null 2>&1 || true
+n2="$(grep -c . "$TMP/notify.log")"
+[ "$n1" = "$n2" ] && ok "audit 同批不重复通知" || bad "audit 同批不重复通知"
+printf 'tcp 0 0 192.168.1.1:22 0.0.0.0:* LISTEN\n' > "$TMP/netstat-audit.txt"; : > "$TMP/iptables-audit.txt"
+out="$(env NETSTAT_FILE="$TMP/netstat-audit.txt" IPTABLES_FILE="$TMP/iptables-audit.txt" sh "$ROOT/tools/exposure-audit/exposure-audit.sh" check)"
+case "$out" in *"审计通过"*) ok "audit 干净通过" ;; *) bad "audit 干净通过" ;; esac
+
+# firmware-ssh-check：基线/通过/固件变化通知/公钥缺失
+mkdir -p "$TMP/router-ssh-test"; touch "$TMP/router-ssh-test/restore-ssh.sh"
+echo 'ssh-rsa AAAATESTKEY test@example' > "$TMP/authorized_keys_test"
+printf 'DISTRIB_RELEASE="1.0.0"\n' > "$TMP/fw_release"
+printf 'tcp 0 0 192.168.1.1:22 0.0.0.0:* LISTEN\n' > "$TMP/netstat-fw.txt"
+export FIRMWARE_FILE="$TMP/fw_release" AUTHORIZED_KEYS="$TMP/authorized_keys_test" \
+    ROUTER_SSH_DIR="$TMP/router-ssh-test" NETSTAT_FILE="$TMP/netstat-fw.txt"
+check "fw record 基线" sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" record
+check "fw check 通过" sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" check
+printf 'DISTRIB_RELEASE="1.1.0"\n' > "$TMP/fw_release"
+sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" enable >/dev/null
+if sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" check >/dev/null; then
+    bad "fw 固件变化退出码"
+else ok "fw 固件变化退出码"; fi
+grep -q "firmware-ssh-check 固件版本变了" "$TMP/notify.log" && ok "fw 固件变化通知" || bad "fw 固件变化通知"
+sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" record >/dev/null
+out="$(env AUTHORIZED_KEYS="$TMP/no-keys" sh "$ROOT/tools/firmware-ssh-check/firmware-ssh-check.sh" check || true)"
+case "$out" in *"公钥文件不存在"*) ok "fw 公钥缺失检出" ;; *) bad "fw 公钥缺失检出" ;; esac
+
+# wifi-qr：载荷转义/终端图/SVG/分享页/矩阵尺寸/超长拒绝
+out="$(sh "$ROOT/tools/wifi-qr/wifi-qr.sh" payload --ssid 'Example;WiFi' --password 'p@ss:word,1')"
+[ "$out" = 'WIFI:T:WPA;S:Example\;WiFi;P:p@ss\:word\,1;;' ] && ok "wifi-qr 载荷转义" || bad "wifi-qr 载荷转义"
+out="$(sh "$ROOT/tools/wifi-qr/wifi-qr.sh" text --ssid ExampleWiFi --password example-password)"
+case "$out" in *█*) ok "wifi-qr 终端二维码" ;; *) bad "wifi-qr 终端二维码" ;; esac
+out="$(sh "$ROOT/tools/wifi-qr/wifi-qr.sh" svg --ssid ExampleWiFi --password example-password)"
+case "$out" in *'<svg'*'</svg>'*) ok "wifi-qr SVG" ;; *) bad "wifi-qr SVG" ;; esac
+check "wifi-qr html 分享页" sh "$ROOT/tools/wifi-qr/wifi-qr.sh" html --ssid ExampleWiFi --password example-password
+grep -q ExampleWiFi "$RUINYAN_ROUTER_STATE/wifi-qr.html" && ok "wifi-qr 分享页含 SSID" || bad "wifi-qr 分享页含 SSID"
+[ "$(stat -c %a "$RUINYAN_ROUTER_STATE/wifi-qr.html")" = "600" ] && ok "wifi-qr 分享页 600" || bad "wifi-qr 分享页 600"
+lines="$(sh "$ROOT/tools/wifi-qr/wifi-qr.sh" matrix --ssid ExampleWiFi --password example-password | wc -l)"
+[ "$lines" = "33" ] && ok "wifi-qr 矩阵版本4尺寸" || bad "wifi-qr 矩阵版本4尺寸"
+if sh "$ROOT/tools/wifi-qr/wifi-qr.sh" svg --ssid "$(printf 'A%.0s' $(seq 1 80))" --password "$(printf 'B%.0s' $(seq 1 80))" >/dev/null 2>&1; then
+    bad "wifi-qr 超长载荷拒绝"
+else ok "wifi-qr 超长载荷拒绝"; fi
+
+# channel-scan：拥堵打分与建议
+cat > "$TMP/iwscan.txt" <<'EOF'
+BSS aa:bb:cc:dd:ee:01(on wlan0)
+	freq: 2412
+	signal: -40.00 dBm
+	SSID: NeighborA
+	DS Parameter set: channel 1
+BSS aa:bb:cc:dd:ee:02(on wlan0)
+	freq: 2437
+	signal: -80.00 dBm
+	SSID: NeighborB
+	DS Parameter set: channel 6
+BSS aa:bb:cc:dd:ee:03(on wlan0)
+	freq: 5180
+	signal: -60.00 dBm
+	SSID: Neighbor5G
+EOF
+out="$(env IW_SCAN_FILE="$TMP/iwscan.txt" CURRENT_CHANNEL=1 sh "$ROOT/tools/channel-scan/channel-scan.sh" scan)"
+case "$out" in *"建议：2.4G 用信道 11"*"当前信道：1"*) ok "channel 扫描建议" ;; *) bad "channel 扫描建议" ;; esac
+
+# traffic-stats：采样增量/日统计/每设备/setup 门禁
+cat > "$TMP/netdev" <<'EOF'
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 1000 10 0 0 0 0 0 0 1000 10 0 0 0 0 0 0
+  eth0: 1048576 100 0 0 0 0 0 0 524288 50 0 0 0 0 0 0
+EOF
+export PROC_NET_DEV="$TMP/netdev"
+out="$(sh "$ROOT/tools/traffic-stats/traffic-stats.sh" sample)"
+case "$out" in *eth0*"首次采样"*) ok "traffic 首次采样" ;; *) bad "traffic 首次采样" ;; esac
+sed -i 's/1048576 100/3145728 300/; s/524288 50/1048576 100/' "$TMP/netdev"
+out="$(sh "$ROOT/tools/traffic-stats/traffic-stats.sh" sample)"
+case "$out" in *"收+2.00MB"*) ok "traffic 增量计算" ;; *) bad "traffic 增量计算" ;; esac
+out="$(sh "$ROOT/tools/traffic-stats/traffic-stats.sh" daily)"
+case "$out" in *eth0*"2.00MB"*) ok "traffic 日统计" ;; *) bad "traffic 日统计" ;; esac
+cat > "$TMP/ipt-traffic.txt" <<'EOF'
+Chain RUINYAN_TRAFFIC (1 references)
+ pkts bytes target prot opt in out source destination
+  100 1048576 RETURN all -- * * 192.168.1.50 0.0.0.0/0
+  200 2097152 RETURN all -- * * 0.0.0.0/0 192.168.1.50
+EOF
+out="$(env IPTABLES_FILE="$TMP/ipt-traffic.txt" sh "$ROOT/tools/traffic-stats/traffic-stats.sh" devices)"
+case "$out" in *"192.168.1.50"*"上传 1.00MB"*"下载 2.00MB"*) ok "traffic 每设备计数" ;; *) bad "traffic 每设备计数" ;; esac
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" sh "$ROOT/tools/traffic-stats/traffic-stats.sh" setup --dry-run)"
+case "$out" in *"[dry-run]"*RUINYAN_TRAFFIC*) ok "traffic setup dry-run" ;; *) bad "traffic setup dry-run" ;; esac
+if sh "$ROOT/tools/traffic-stats/traffic-stats.sh" setup --confirm >/dev/null 2>&1; then
+    bad "traffic setup 未 enable 拒绝"
+else ok "traffic setup 未 enable 拒绝"; fi
+
+# README 示例原样（仓库根目录相对路径，假数据源已注入）
+out="$(cd "$ROOT" && sh tools/net-monitor/net-monitor.sh status)"
+case "$out" in *"tool=net-monitor"*) ok "示例 net-monitor status" ;; *) bad "示例 net-monitor status" ;; esac
+out="$(cd "$ROOT" && sh tools/wifi-qr/wifi-qr.sh payload --ssid ExampleWiFi --password example-password)"
+[ "$out" = 'WIFI:T:WPA;S:ExampleWiFi;P:example-password;;' ] && ok "示例 wifi-qr payload" || bad "示例 wifi-qr payload"
+out="$(cd "$ROOT" && IW_SCAN_FILE="$TMP/iwscan.txt" CURRENT_CHANNEL=1 sh tools/channel-scan/channel-scan.sh scan)"
+case "$out" in *"建议"*) ok "示例 channel-scan scan" ;; *) bad "示例 channel-scan scan" ;; esac
+out="$(cd "$ROOT" && sh tools/traffic-stats/traffic-stats.sh sample)"
+case "$out" in *eth0*) ok "示例 traffic-stats sample" ;; *) bad "示例 traffic-stats sample" ;; esac
 
 
 echo "selftest: $PASS passed, $FAIL failed"
