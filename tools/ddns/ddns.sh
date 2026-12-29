@@ -130,7 +130,7 @@ do_update(){ force=0; [ "${1:-}" = "--force" ] && force=1
     is_enabled && notify "DDNS 已更新 $host -> $ip4"
   else state_set last_result fail; echo "DDNS 更新失败（rc=$rc），稍后 tick 会重试。" >&2; return 1; fi; }
 case "${1:-status}" in
-  status) base_status; echo "host=$(cfg_get host '')"; echo "url_set=$([ -n "$(cfg_get url '')" ] && echo 1 || echo 0)"; echo "last_ip=$(state_get last_ip '')";;
+  status) base_status; echo "host=$(cfg_get host '')"; echo "url=$(cfg_get url '')"; echo "url_set=$([ -n "$(cfg_get url '')" ] && echo 1 || echo 0)"; echo "last_ip=$(state_get last_ip '')";;
   enable|disable) base_cmd "$1";;
   set) case "${2:-}" in url|host|wan_dev) cfg_set "$2" "${3:-}"; echo "已设 $2（配置 600）。";; *) echo "set 只认 url/host/wan_dev" >&2; exit 2;; esac;;
   check) do_check;;

@@ -140,7 +140,7 @@ do_apply(){ dry=0; [ "${1:-}" = "--dry-run" ] && dry=1
 do_unmount(){ if mounted; then "$UCI_BIN" del_list "dhcp.@dnsmasq[0].addnhosts=$FILTER_FILE" 2>/dev/null; "$UCI_BIN" commit dhcp 2>/dev/null
   /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true; fi; echo "已卸挂载（规则文件保留）。"; }
 case "${1:-status}" in
-  status) base_status; echo "entries=$([ -f "$FILTER_FILE" ] && grep -c . "$FILTER_FILE" || echo 0)"; echo "mounted=$(mounted && echo 1 || echo 0)";;
+  status) base_status; echo "urls=$(cfg_get urls '')"; echo "entries=$([ -f "$FILTER_FILE" ] && grep -c . "$FILTER_FILE" || echo 0)"; echo "mounted=$(mounted && echo 1 || echo 0)";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_unmount;;
   set) case "${2:-}" in urls) shift 2; cfg_set urls "$*"; echo "规则源已设。";; max_entries) cfg_set max_entries "${3:-30000}"; echo ok;; *) echo "set 只认 urls/max_entries" >&2; exit 2;; esac;;

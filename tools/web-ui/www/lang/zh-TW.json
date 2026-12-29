@@ -74,7 +74,6 @@
  "desc-topology": "只看局域網一層，不編造交換機層級。",
  "desc-traffic-stats": "接口計數與日統計，可選每設備記賬。",
  "desc-udp-relay": "UDP-over-TCP 中繼卡片，只綁回環/區域網/tailnet，token 鑑權。",
- "desc-web-ui": "就是這個界面，端口/密碼/hosts 在設定頁。",
  "desc-wifi-qr": "生成客人掃碼連 WiFi 的分享頁，含密碼別公開掛。",
  "desc-wol": "發 Wake-on-LAN 魔術包喚醒電腦，無常駐。",
  "deviceSuffix": "裝置",
@@ -282,7 +281,6 @@
  "tool-topology": "網絡拓撲",
  "tool-traffic-stats": "流量統計",
  "tool-udp-relay": "UDP 中繼",
- "tool-web-ui": "網頁界面",
  "tool-wifi-qr": "WiFi 二維碼",
  "tool-wol": "遠程喚醒",
  "tools": "工具",
@@ -481,5 +479,9 @@
  "navDevices": "裝置",
  "navProxy": "代理",
  "navExtras": "Extras",
- "navFiles": "下載/檔案"
+ "navFiles": "下載/檔案",
+ "keepBlank": "留空不改",
+ "groupWan": "寬頻（WAN）",
+ "groupLan": "區域網路 / DHCP",
+ "groupNetOther": "IPv6 / DMZ / UPnP / 模式"
 }

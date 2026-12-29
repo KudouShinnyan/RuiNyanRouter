@@ -74,7 +74,6 @@
  "desc-topology": "LAN layer only; does not invent switch hierarchy.",
  "desc-traffic-stats": "Interface counters and daily stats; optional per-device accounting.",
  "desc-udp-relay": "UDP-over-TCP relay card, loopback/LAN/tailnet only, token auth.",
- "desc-web-ui": "This interface; port/password/hosts live on the Config page.",
  "desc-wifi-qr": "Guest WiFi share page; contains the password, do not post publicly.",
  "desc-wol": "Sends a magic packet to wake a computer; no daemon.",
  "deviceSuffix": "device",
@@ -282,7 +281,6 @@
  "tool-topology": "Topology",
  "tool-traffic-stats": "Traffic stats",
  "tool-udp-relay": "UDP relay",
- "tool-web-ui": "Web UI",
  "tool-wifi-qr": "WiFi QR code",
  "tool-wol": "Wake-on-LAN",
  "tools": "Tools",
@@ -488,5 +486,9 @@
  "navDevices": "Devices",
  "navProxy": "Proxy",
  "navExtras": "Extras",
- "navFiles": "Downloads / files"
+ "navFiles": "Downloads / files",
+ "keepBlank": "Leave blank to keep",
+ "groupWan": "Broadband (WAN)",
+ "groupLan": "LAN / DHCP",
+ "groupNetOther": "IPv6 / DMZ / UPnP / Mode"
 }

@@ -20,23 +20,23 @@
 | Tailscale 卡片 | 已⁠实⁠装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已⁠实⁠装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
-| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层九分类（首页/设备/网络/WiFi/代理/Extras/下载文件/工具/配置）单层导航+搜索筛选，代理/Extras/官方网络配置整宽表单，日志框可拖动兼终端，配置页端口/密码/hosts/提醒 |
+| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层九分类（首页/设备/网络/WiFi/代理/Extras/下载文件/工具/配置）单层导航+搜索筛选，代理/Extras/官方网络配置整宽表单，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
-| 网络唤醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
+| 网络唤醒 | 已⁠实⁠装 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
 | 配置备份 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/config-backup/`，备份路由器配置与工具配置，管理器 `backup` |
 | 来电提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/power-notify/`，路由器开机/来电后发提醒，管理器 `power` |
 | 温度提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/temp-alert/`，温度超阈值提醒，管理器 `temp` |
-| 暴露审计 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/exposure-audit/`，查哪些端口/服务暴露在外，管理器 `audit` |
-| 固件 SSH 检测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/firmware-ssh-check/`，检测固件 SSH 状态与固化情况，管理器 `fw-ssh` |
-| WiFi 二维码 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-qr/`，纯 shell 生成二维码，2.4G/5G 双频切换，卡片内显示+带令牌分享页，密码不出路由器，管理器 `wifi-qr` |
-| 信道扫描 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/channel-scan/`，扫周边 WiFi 信道占用帮选信道，管理器 `channel` |
+| 暴露审计 | 已⁠实⁠装 | `tools/exposure-audit/`，查哪些端口/服务暴露在外，管理器 `audit` |
+| 固件 SSH 检测 | 已⁠实⁠装 | `tools/firmware-ssh-check/`，检测固件 SSH 状态与固化情况，管理器 `fw-ssh` |
+| WiFi 二维码 | 已⁠实⁠装 | `tools/wifi-qr/`，纯 shell 生成二维码，2.4G/5G 双频切换，卡片内显示+带令牌分享页，密码不出路由器，管理器 `wifi-qr` |
+| 信道扫描 | 已⁠实⁠装 | `tools/channel-scan/`，扫周边 WiFi 信道占用帮选信道，管理器 `channel` |
 | 流量统计 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/traffic-stats/`，接口/设备流量统计，管理器 `traffic` |
 | 设备管控 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-control/`，按设备禁网/限速（iptables+tc），到期自动解除，管理器 `control` |
 | DDNS | 已⁠实⁠装<br>默⁠认⁠关 | `tools/ddns/`，动态域名解析更新，管理器 `ddns` |
 | DNS 过滤 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/dns-filter/`，域名黑名单过滤，管理器 `dns-filter` |
-| 测速 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/speedtest/`，路由器侧测速，管理器 `speed` |
-| 拓扑 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/topology/`，局域网设备拓扑展示，管理器 `topology` |
+| 测速 | 已⁠实⁠装 | `tools/speedtest/`，路由器侧测速，管理器 `speed` |
+| 拓扑 | 已⁠实⁠装 | `tools/topology/`，局域网设备拓扑展示，管理器 `topology` |
 | 快传 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/file-share/`，两台设备打开同一条带令牌链接牵线直传（WebRTC），文件不经路由器中转，管理器 `share` |
 | 访客 portal | 实⁠验<br>默⁠认⁠关 | `tools/guest-portal/`，访客认证放行页，管理器 `guest` |
 | MQTT | 已⁠实⁠装<br>默⁠认⁠关 | `tools/mqtt/`，MQTT 发布/订阅，需自备 mosquitto，管理器 `mqtt` |
@@ -46,8 +46,8 @@
 | UDP 中继卡片 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/udp-relay/`，UDP-over-TCP 中继管理层，已有部署自动认领不打断，只绑回环/局域网/tailnet，token 鉴权，管理器 `udp-relay` |
 | 端口转发 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/port-forward/`，UCI firewall redirect 只动自有前缀段，敏感端口须确认，没公网 IP 时明说外网连不进来，管理器 `forward` |
 | 定时重启 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/scheduled-reboot/`，按时段/星期重启，开机不满 10 分钟跳过、同日只重启一次，管理器 `reboot` |
-| 日志查看 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/log-viewer/`，只读白名单来源（系统/内核/工具/中继），行数上限、敏感串打码，管理器 `logs` |
-| 固件API/兼容模式 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/firmware-api/`，六项功能逐项探固件 API 路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto 默认跟固件自动选、api/compat 可强制切换，管理器 `fw-api` |
+| 日志查看 | 已⁠实⁠装 | `tools/log-viewer/`，只读白名单来源（系统/内核/工具/中继），行数上限、敏感串打码，管理器 `logs` |
+| 固件API/兼容模式 | 已⁠实⁠装 | `tools/firmware-api/`，六项功能逐项探固件 API 路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto 默认跟固件自动选、api/compat 可强制切换，管理器 `fw-api` |
 | WiFi 定时开关 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-schedule/`，主 WiFi 按时段/星期开关，手动覆盖，关后有线/tailnet 仍可进，管理器 `wifi-sched` |
 | 指示灯 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/led-control/`，夜间关灯通用 sysfs，没 LED 明说，管理器 `led` |
 | WiFi 设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-settings/`，SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI、apply 生效，管理器 `wifi-set` |
@@ -57,7 +57,7 @@
 | QoS 总限速 | 实⁠验<br>默⁠认⁠关 | `tools/qos/`，总带宽封顶不是智能 QoS，管理器 `qos` |
 | USB/Samba/FTP | 已⁠实⁠装<br>默⁠认⁠关 | `tools/usb-share/`，外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
 | VPN 客户端 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/vpn-client/`，已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
-| 固件版本检查 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
+| 固件版本检查 | 已⁠实⁠装 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
 | 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：Extras 按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
 | Extras 组件 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 

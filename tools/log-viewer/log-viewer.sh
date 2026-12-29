@@ -74,18 +74,15 @@ case "${1:-status}" in
     enable) cfg_set enabled 1; echo "日志查看已启用。" ;;
     disable) cfg_set enabled 0; echo "日志查看已关闭。" ;;
     list)
-        is_enabled || { echo "日志查看默认关，先 enable。" >&2; exit 1; }
         echo "system 系统日志（logread）"
         echo "kernel 内核日志（dmesg）"
         echo "tools  RuiNyanRouter 各工具日志"
         echo "relay  UDP 中继日志" ;;
     show)
-        is_enabled || { echo "日志查看默认关，先 enable。" >&2; exit 1; }
         src="${2:-system}"; lines="$(valid_lines "${3:-50}")"
         case "$src" in system|kernel|tools|relay) ;; *) echo "来源只认 system/kernel/tools/relay。" >&2; exit 2 ;; esac
         source_lines "$src" "$lines" | redact ;;
     search)
-        is_enabled || { echo "日志查看默认关，先 enable。" >&2; exit 1; }
         src="${2:-}"; kw="${3:-}"
         [ -n "$kw" ] || { echo "用法: search <来源> <词>" >&2; exit 2; }
         case "$src" in system|kernel|tools|relay) ;; *) echo "来源只认 system/kernel/tools/relay。" >&2; exit 2 ;; esac

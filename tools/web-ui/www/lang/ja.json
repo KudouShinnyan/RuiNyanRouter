@@ -74,7 +74,6 @@
  "desc-topology": "LAN一層のみ。スイッチ階層は作らない。",
  "desc-traffic-stats": "インターフェース集計と日別統計。端末別は任意。",
  "desc-udp-relay": "UDP-over-TCPリレー。ループバック/LAN/tailnetのみ、トークン認証。",
- "desc-web-ui": "この画面。ポート/パスワード/hostsは設定ページ。",
  "desc-wifi-qr": "ゲスト用WiFi共有ページ。パスワード含むので公開禁止。",
  "desc-wol": "マジックパケットでPCを起こす。常駐なし。",
  "deviceSuffix": "デバイス",
@@ -282,7 +281,6 @@
  "tool-topology": "トポロジ",
  "tool-traffic-stats": "通信量統計",
  "tool-udp-relay": "UDPリレー",
- "tool-web-ui": "Web UI",
  "tool-wifi-qr": "WiFi QR",
  "tool-wol": "Wake-on-LAN",
  "tools": "ツール",
@@ -481,5 +479,9 @@
  "navDevices": "デバイス",
  "navProxy": "プロキシ",
  "navExtras": "Extras",
- "navFiles": "ダウンロード/ファイル"
+ "navFiles": "ダウンロード/ファイル",
+ "keepBlank": "空欄は変更なし",
+ "groupWan": "WAN",
+ "groupLan": "LAN / DHCP",
+ "groupNetOther": "IPv6 / DMZ / UPnP / モード"
 }

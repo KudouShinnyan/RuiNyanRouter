@@ -127,7 +127,7 @@ do_run(){ url="$(cfg_get url '')"; secs="$(cfg_get seconds 10)"
   echo "测速：下载 ${mbps} Mbps，延迟 ${lat} ms（只测下载，源站限速会影响结果）"
   is_enabled && notify "测速 下载 ${mbps} Mbps 延迟 ${lat}ms"; }
 case "${1:-status}" in
-  status) base_status; echo "url_set=$([ -n "$(cfg_get url '')" ] && echo 1 || echo 0)";;
+  status) base_status; echo "url=$(cfg_get url '')"; echo "seconds=$(cfg_get seconds 10)"; echo "url_set=$([ -n "$(cfg_get url '')" ] && echo 1 || echo 0)";;
   enable|disable) base_cmd "$1";;
   set) case "${2:-}" in url|seconds) cfg_set "$2" "${3:-}"; echo "已设 $2。";; *) echo "set 只认 url/seconds" >&2; exit 2;; esac;;
   run) do_run;;

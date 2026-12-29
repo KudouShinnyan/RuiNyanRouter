@@ -183,7 +183,7 @@ do_restore() {
 case "${1:-status}" in
     status)
         base_status
-        echo "backup_dir=$BACKUP_DIR"
+        echo "interval=$(cfg_get interval_hours 24)"; echo "keep=$(cfg_get keep 7)"; echo "backup_dir=$BACKUP_DIR"
         n=0; [ -d "$BACKUP_DIR" ] && n="$(ls "$BACKUP_DIR"/ruinyan-backup-*.tar.gz 2>/dev/null | wc -l)"
         echo "backups=$n" ;;
     enable|disable) base_cmd "$1" ;;

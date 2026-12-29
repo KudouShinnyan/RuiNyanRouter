@@ -137,7 +137,7 @@ $IPTABLES_BIN -C FORWARD -j RUINYAN_GUEST 2>/dev/null || $IPTABLES_BIN -I FORWAR
   printf '%s\n' "$cmds" | sh && echo "访客放行规则已落（硬件加速可能绕过）。"; }
 do_clear(){ "$IPTABLES_BIN" -D FORWARD -j RUINYAN_GUEST 2>/dev/null; "$IPTABLES_BIN" -F RUINYAN_GUEST 2>/dev/null; echo "访客规则已撤。"; }
 case "${1:-status}" in
-  status) base_status; codes_touch; echo "codes=$(grep -c . "$CODES" || true)";;
+  status) base_status; codes_touch; echo "owner_mac=$(cfg_get owner_mac '')"; echo "codes=$(grep -c . "$CODES" || true)";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_clear;;
   set) [ "${2:-}" = owner_mac ] && { cfg_set owner_mac "$(printf '%s' "${3:-}"|tr 'A-Z' 'a-z')"; echo ok; } || { echo "set 只认 owner_mac" >&2; exit 2; };;

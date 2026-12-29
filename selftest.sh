@@ -301,7 +301,7 @@ case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具�
 for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
     device-control ddns dns-filter speedtest topology file-share guest-portal \
-    mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api router-ssh web-ui; do
+    mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api router-ssh; do
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
 ok "web 工具页全部 30 个工具露面（含 Tailscale 卡）"
@@ -1492,10 +1492,9 @@ sleep 3
     && ok "scheduled-reboot 到点重启同日只一次" || bad "scheduled-reboot 到点重启同日只一次"
 sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" disable >/dev/null
 
-# log-viewer：默认关/白名单/打码/搜索
-if sh "$ROOT/tools/log-viewer/log-viewer.sh" show tools >/dev/null 2>&1; then
-    bad "log-viewer 默认关拒绝"; else ok "log-viewer 默认关拒绝"; fi
-sh "$ROOT/tools/log-viewer/log-viewer.sh" enable >/dev/null
+# log-viewer：只读直接可用/白名单/打码/搜索
+if sh "$ROOT/tools/log-viewer/log-viewer.sh" list >/dev/null 2>&1; then
+    ok "log-viewer 直接可用无开关"; else bad "log-viewer 直接可用无开关"; fi
 mkdir -p "$RUINYAN_ROUTER_LOG"
 echo "hello token=abc123secret world" > "$RUINYAN_ROUTER_LOG/selftest.log"
 out="$(sh "$ROOT/tools/log-viewer/log-viewer.sh" show tools)"
@@ -2025,5 +2024,12 @@ grep -q 'TOP_PAGES=\["home","devices","network","wifi","proxy","extras","files",
   && grep -q '"navDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"navProxy"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && ok "网页顶层九分类单层导航+四语" || bad "网页顶层九分类单层导航+四语"
+! grep -q '"tool-web-ui"' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'config:\["firmware-api","router-ssh","web-ui"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'prefillValue' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'wan_username' "$ROOT/tools/network-settings/network-settings.sh" \
+  && grep -q 'groupWan' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'field-row' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "无网页界面重复卡+配置表单预填现有值" || bad "无网页界面重复卡+配置表单预填现有值"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
