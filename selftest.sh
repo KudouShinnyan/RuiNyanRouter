@@ -458,6 +458,14 @@ case "$out" in *'"name":"pi-box","name_kind":"ethers"'*) ok "web 设备名ethers
 case "$out" in *'"connection":"wifi-5g","signal_dbm":-49'*) ok "web 设备WiFi频段与信号" ;; *) bad "web 设备WiFi频段与信号" ;; esac
 out="$(env DHCP_LEASES="$TMP/dhcp.leases" PROC_NET_ARP="$TMP/arp" UCI_BIN="$TMP/bin/uci" ETHERS_FILE="$TMP/ethers" sh "$ROOT/tools/device-watch/device-watch.sh" list)"
 case "$out" in *'My Phone'*) case "$out" in *'nas-box'*) ok "device-watch 列表用别名与静态名" ;; *) bad "device-watch 列表用别名与静态名" ;; esac ;; *) bad "device-watch 列表用别名与静态名" ;; esac
+_body='mac=02%3A2e%3Acb%3A44%3A55%3A66&hidden=1'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-hide' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"hidden":true'*) ok "web 设备可隐藏" ;; *) bad "web 设备可隐藏" ;; esac
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
+case "$out" in *'"name":"My Phone"'*'"hidden":true'*) ok "web 隐藏设备状态回显" ;; *) bad "web 隐藏设备状态回显" ;; esac
+_body='mac=02%3A2e%3Acb%3A44%3A55%3A66&hidden=0'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-hide' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"hidden":false'*) ok "web 设备可取消隐藏" ;; *) bad "web 设备可取消隐藏" ;; esac
 rm -f "$TMP/bin/iwinfo" "$TMP/bin/uci"
 unset ETHERS_FILE HOSTS_SYS_FILE
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"

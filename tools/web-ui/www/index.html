@@ -206,7 +206,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 // 内置中文兜底：断网/语言包拉不到也能用
 const ZH={login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
-devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
+devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
 peers:"外部节点",noDevices:"暂无设备记录",name:"名称",sshRestore:"SSH 自动恢复",
 installed:"已安装",notInstalled:"未安装",running:"运行中",webUi:"网页界面",
@@ -517,7 +517,9 @@ function render(){
        <div class="kv"><span>${esc(dict.uptime)}</span><span>${esc(uptimeText(s.uptime_s))}</span></div></div>`
       +usageCard(dict.memory,s.mem_avail_kb,s.mem_total_kb)
       +usageCard(dict.flash,s.flash_avail_kb,s.flash_total_kb);
-    const devs=s.devices||[];
+    const allDevs=s.devices||[];
+    const hiddenCount=allDevs.filter(d=>d.hidden).length;
+    const devs=allDevs.filter(d=>!d.hidden||window._showHiddenDevs);
     const connText=d=>{
       const base=d.connection==="wired"?dict.connWired
         :d.connection==="wifi-5g"?"WiFi 5G"
@@ -527,8 +529,17 @@ function render(){
     };
     document.getElementById("devices").innerHTML=devs.length?
       `<table><tr><th>${esc(dict.name)}</th><th>${esc(dict.connection)}</th><th>IP</th><th>MAC</th><th></th></tr>`+
-      devs.map(d=>`<tr><td>${esc(deviceName(d))} <span class="badge ${d.online?"on":"off"}">${esc(d.online?dict.onlineState:dict.offlineState)}</span></td><td>${esc(connText(d))}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td><button class="act ghost" data-rename="${esc(d.mac)}" data-cur="${esc(deviceName(d))}">${esc(dict.renameDevice)}</button></td></tr>`).join("")+"</table>"
+      devs.map(d=>`<tr><td>${esc(deviceName(d))} <span class="badge ${d.online?"on":"off"}">${esc(d.online?dict.onlineState:dict.offlineState)}</span></td><td>${esc(connText(d))}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td><button class="act ghost" data-rename="${esc(d.mac)}" data-cur="${esc(deviceName(d))}">${esc(dict.renameDevice)}</button> <button class="act ghost" data-hide="${esc(d.mac)}" data-hidden="${d.hidden?1:0}">${esc(d.hidden?dict.unhideDevice:dict.hideDevice)}</button></td></tr>`).join("")+"</table>"
+      +(hiddenCount?`<p><button class="act ghost" id="toggle-hidden-devs">${esc(window._showHiddenDevs?dict.hideHiddenDevices:dict.showHiddenDevices)} (${hiddenCount})</button></p>`:"")
       :`<p class="muted">${esc(dict.noDevices)}</p>`;
+    const th=document.getElementById("toggle-hidden-devs");
+    if(th)th.onclick=()=>{window._showHiddenDevs=!window._showHiddenDevs;render();};
+    document.querySelectorAll("[data-hide]").forEach(btn=>{
+      btn.onclick=async()=>{
+        const r=await post("device-hide",{mac:btn.dataset.hide,hidden:btn.dataset.hidden==="1"?"0":"1"});
+        if(r&&r.ok)refresh(); else alert((r&&r.error)||dict.cmdFailed);
+      };
+    });
     document.querySelectorAll("[data-rename]").forEach(btn=>{
       btn.onclick=async()=>{
         const name=prompt(dict.renamePrompt,btn.dataset.cur);

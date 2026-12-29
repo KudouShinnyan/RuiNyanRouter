@@ -302,7 +302,10 @@ wifi_qr_token_ok() {
 # 连接方式/信号来自 iwinfo assoclist（标准与厂商表格两种格式都认），
 # ARP 接口 eth* 判有线。
 DEVICE_NAMES_CONF="$CONFIG_DIR/device-names.conf"
+DEVICE_HIDDEN_CONF="$CONFIG_DIR/device-hidden.conf"
 devices_json() {
+    _hidden=""
+    [ -f "$DEVICE_HIDDEN_CONF" ] && _hidden="$(tr 'A-Z' 'a-z' < "$DEVICE_HIDDEN_CONF")"
     _names=""
     if [ -f "$DEVICE_NAMES_CONF" ]; then
         _names="$(awk -F= 'NF>=2 && $1!="" {n=$0; sub(/^[^=]*=/,"",n);
@@ -345,7 +348,7 @@ $_w"
         done
     fi
     awk -v leases="$DHCP_LEASES" -v arp="$ARP_FILE" \
-        -v names="$_names" -v hosts="$_hosts" -v wifi="$_wifi" '
+        -v names="$_names" -v hosts="$_hosts" -v wifi="$_wifi" -v hidden="$_hidden" '
         function vendor(mac,   oui) {
             oui=toupper(substr(mac,1,8))
             if (oui in V) return V[oui]
@@ -365,8 +368,9 @@ $_w"
             else if (mac in arp_iface) { on="true";
                 if (arp_iface[mac] ~ /^eth/) conn="wired";
                 else if (arp_iface[mac] ~ /^wl/) conn="wifi" }
-            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\",\"online\":%s,\"connection\":\"%s\",\"signal_dbm\":%s,\"rx_rate\":%s,\"tx_rate\":%s,\"conn_s\":%s,\"lease_expires\":%s}",
-                (count++?",":""), mac, ip, esc(disp), kind, vend, source, on, conn, sig,
+            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\",\"online\":%s,\"hidden\":%s,\"connection\":\"%s\",\"signal_dbm\":%s,\"rx_rate\":%s,\"tx_rate\":%s,\"conn_s\":%s,\"lease_expires\":%s}",
+                (count++?",":""), mac, ip, esc(disp), kind, vend, source, on,
+                (mac in hidden_set ? "true" : "false"), conn, sig,
                 (wrx[mac] ~ /^[0-9.]+$/ ? wrx[mac] : "null"),
                 (wtx[mac] ~ /^[0-9.]+$/ ? wtx[mac] : "null"),
                 (wconn[mac] ~ /^[0-9]+$/ ? wconn[mac] : "null"),
@@ -381,6 +385,8 @@ $_w"
               "00:15:5D Microsoft|7C:1E:52 Microsoft|00:14:22 Dell|F8:BC:12 Dell|54:EE:75 Lenovo|" \
               "1C:87:2C ASUSTek|00:0C:76 Foxconn|00:15:AF AzureWave|00:04:4B NVIDIA|00:1D:0F TP-Link", pairs, "|")
             for (i in pairs) { split(pairs[i], kv, " "); V[kv[1]]=substr(pairs[i],10) }
+            nn=split(hidden, lines, "\n")
+            for (i=1;i<=nn;i++) if (lines[i]!="") hidden_set[lines[i]]=1
             nn=split(names, lines, "\n")
             for (i=1;i<=nn;i++) { if (split(lines[i], f, "\t")>=3 && !(f[1] in alias)) {
                 alias[f[1]]=f[2]; alias_kind[f[1]]=f[3] } }
@@ -464,7 +470,7 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -682,6 +688,25 @@ $cron_note"
                 chmod 600 "$_tmp"; mv "$_tmp" "$DEVICE_NAMES_CONF"; chmod 600 "$DEVICE_NAMES_CONF"
                 header_json
                 printf '{"ok":true,"mac":"%s","name":"%s"}\n' "$_mac" "$(json_escape_text "$_name")"
+                ;;
+            device-hide)
+                need_post
+                _mac="$(param mac | tr 'A-Z' 'a-z')"
+                case "$_mac" in
+                    [0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]) ;;
+                    *) fail 400 "MAC 不对" ;;
+                esac
+                _hid="$(param hidden)"
+                case "$_hid" in 0|1) ;; *) fail 400 "hidden 只能是 0 或 1" ;; esac
+                mkdir -p "$CONFIG_DIR" || fail 500 "配置目录写不了"
+                _tmp="$DEVICE_HIDDEN_CONF.tmp.$$"
+                if [ -f "$DEVICE_HIDDEN_CONF" ]; then
+                    grep -vi "^$_mac$" "$DEVICE_HIDDEN_CONF" > "$_tmp" || true
+                else : > "$_tmp"; fi
+                [ "$_hid" = "1" ] && printf '%s\n' "$_mac" >> "$_tmp"
+                chmod 600 "$_tmp"; mv "$_tmp" "$DEVICE_HIDDEN_CONF"; chmod 600 "$DEVICE_HIDDEN_CONF"
+                header_json
+                printf '{"ok":true,"mac":"%s","hidden":%s}\n' "$_mac" "$([ "$_hid" = "1" ] && echo true || echo false)"
                 ;;
             terminal-state)
                 header_json
