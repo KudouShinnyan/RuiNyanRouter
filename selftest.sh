@@ -544,6 +544,7 @@ case "$out" in *'"ok":true'*'冲突的 1 条保留我们的'*) ok "hosts 冲突�
 grep -q '192.168.1.99 tv.lan' "$RUINYAN_ROUTER_CONFIG/hosts" \
     && ok "hosts keep 后增量有冲突条" || bad "hosts keep 后增量有冲突条"
 grep -q 'id="hosts-system"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '<details id="hosts-system-details">' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'hosts-system.*hidden=!sys.exists' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"hostsSystemTitle"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q '"hostsConflictDrop"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \

@@ -26,6 +26,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 label{display:block;margin:8px 0 4px;font-size:14px}
 input[type=text],input[type=password],input[type=url],input[type=search]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
 #hosts-system-q{width:260px;max-width:100%}
+#hosts-system-details{margin-top:10px}
+#hosts-system-details summary{cursor:pointer;padding:6px 0}
 #pw{width:220px;max-width:100%}
 textarea{width:100%;min-height:180px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;font-family:ui-monospace,monospace}
 code{background:rgba(127,127,127,.15);border-radius:4px;padding:1px 5px;word-break:break-all}
@@ -99,13 +101,14 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 <p id="hosts-msg"></p>
 <p class="muted" id="hosts-backups"></p>
 <div id="hosts-system" hidden>
-<h4 data-i18n="hostsSystemTitle">米家 hosts（只读）</h4>
+<details id="hosts-system-details">
+<summary><b data-i18n="hostsSystemTitle">米家 hosts（只读）</b> · <b id="hosts-system-entries">—</b> <span data-i18n="hostsEntries">条数</span></summary>
 <p class="muted" data-i18n="hostsSystemNote">固件/米家那份不改，只读查看；保存我们的增量时以它为基准去重，冲突会提示选。</p>
 <div class="kv"><span data-i18n="hostsPath">文件</span><code id="hosts-system-path">—</code></div>
-<div class="kv"><span data-i18n="hostsEntries">条数</span><b id="hosts-system-entries">—</b></div>
 <p><input id="hosts-system-q" type="search" data-i18n-ph="hostsSystemSearchPh" placeholder="搜域名或 IP">
 <button class="act" id="hosts-system-search" data-i18n="search">搜索</button></p>
 <pre id="hosts-system-results" hidden></pre>
+</details>
 </div>
 </div>
 
