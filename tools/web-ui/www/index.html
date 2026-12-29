@@ -40,6 +40,13 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 a{color:#b45309;text-underline-offset:2px;word-break:break-all}
 a:visited{color:#b45309}
 @media(prefers-color-scheme:dark){a,a:visited{color:#fbbf24}}
+.tool-desc{margin:4px 0 8px}
+.tool-detail{font-size:12px;margin:8px 0}
+.tool-fields{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tool-fields input{flex:1 1 140px;min-width:0}
+.badge.off{background:rgba(127,127,127,.18);color:inherit}
+.badge.on{background:#d1fae5;color:#065f46}
+@media(prefers-color-scheme:dark){.badge.on{background:#064e3b;color:#a7f3d0}}
 .access{display:grid;grid-template-columns:118px 1fr;gap:6px 14px;padding:6px 0;font-size:14px;align-items:start}
 .access .links{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
 .access .links .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -190,7 +197,47 @@ homeStateActive:"已生效",homeStateSystem:"米家 hosts 已有（去重）",ho
 homeStateStale:"局域网 IP 变了，待更新",homeStateConflict:"有冲突，未覆盖",homeStateNoLan:"没检测到局域网 IP",
 homeTsUnknown:"MagicDNS 名/tailnet IP 同端口（本机没查到，先确认 Tailscale 已登录）",
 confirmHomeEnsure:"写入 ruinyan.home 映射并挂 dnsmasq？会重启 dnsmasq。",
-confirmHomeRemove:"移除我们 hosts 里的 ruinyan.home？米家那份不动。会重启 dnsmasq。"};
+confirmHomeRemove:"移除我们 hosts 里的 ruinyan.home？米家那份不动。会重启 dnsmasq。",
+enableTool:"启用",disableTool:"关闭",enabledState:"已启用",disabledState:"未启用",
+manualTool:"手动工具，无需启用",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
+goConfig:"去配置页",checkNow:"当场检查",scanNow:"扫描",listNow:"列表",runNow:"当场运行",
+backupNow:"当场备份",wakeNow:"唤醒",addDevice:"存设备",removeDevice:"删设备",
+generatePage:"生成分享页",viewTopology:"看拓扑",startNow:"启动",stopNow:"停止",
+applyNow:"应用",applyDry:"先看将执行什么",clearRules:"撤下规则",genCodes:"生成兑换码",
+recordBaseline:"记为基线",dryRun:"先看将做什么",installSsh:"安装/更新备份",
+restoreDry:"恢复预览",restoreConfirm:"确认恢复",setupDry:"建链预览",setupConfirm:"建记账链",
+teardown:"删记账链",sampleNow:"采一轮",dailyStats:"日统计",deviceTraffic:"每设备流量",
+updateNow:"更新",historyNow:"历史",blockNow:"禁网",unblockNow:"解除禁网",limitNow:"限速",
+allowNow:"加白名单",saveSetting:"保存设置",confirmToolOp:"确认执行这个操作？",
+fieldTarget:"目标 MAC/IP",fieldMinutes:"分钟（0=长期）",fieldIp:"IP",fieldKbps:"kbps（0=解除）",
+fieldName:"名字",fieldMac:"MAC",fieldFile:"备份文件路径",fieldHours:"小时",
+fieldCount:"数量",fieldUrl:"地址/模板",fieldHost:"域名",fieldDomain:"域名",
+fieldSeconds:"秒",fieldThreshold:"阈值",fieldTargets:"目标 IP（空格分隔）",
+fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
+fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
+fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
+"desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
+"tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
+"tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
+"tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转，恢复默认先预览。",
+"tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
+"tool-temp-alert":"温度告警","desc-temp-alert":"温度过阈提醒，没传感器明说未知。",
+"tool-exposure-audit":"暴露审计","desc-exposure-audit":"只查 UPnP/敏感端口暴露，不自动改。",
+"tool-firmware-ssh-check":"固件/SSH 固化检测","desc-firmware-ssh-check":"固件变了提醒复查 SSH 固化。",
+"tool-wifi-qr":"WiFi 二维码","desc-wifi-qr":"生成客人扫码连 WiFi 的分享页，含密码别公开挂。",
+"tool-channel-scan":"信道扫描","desc-channel-scan":"扫周边 AP 给信道建议，不自动改信道。",
+"tool-traffic-stats":"流量统计","desc-traffic-stats":"接口计数与日统计，可选每设备记账。",
+"tool-device-control":"设备管控","desc-device-control":"禁网/限速，硬件加速可能绕过，实验慎用。",
+"tool-ddns":"DDNS","desc-ddns":"IP 变了更新域名；私网/CGNAT 外面连不进来。",
+"tool-dns-filter":"DNS 过滤","desc-dns-filter":"规则源生成过滤 hosts 挂 dnsmasq，白名单优先。",
+"tool-speedtest":"定时测速","desc-speedtest":"只测下载+延迟，吃带宽别太密，须自配测速地址。",
+"tool-topology":"网络拓扑","desc-topology":"只看局域网一层，不编造交换机层级。",
+"tool-file-share":"临时快传","desc-file-share":"局域网令牌链接传文件，到期自动停。",
+"tool-guest-portal":"访客兑换码","desc-guest-portal":"实验：兑换码放行访客 MAC，配错可能断访客网。",
+"tool-mqtt":"MQTT","desc-mqtt":"mosquitto 管理层，只绑局域网、必须设账号。",
+"tool-pxe":"PXE 网络启动","desc-pxe":"实验：dnsmasq TFTP+DHCP 启动选项，启动文件自备。",
+"tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
+"tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
@@ -256,18 +303,17 @@ function render(){
   if(lastTools){
     const t=lastTools,ts=t.tailscale||{};
     const tsInstalled=ts.installed===true||ts.form==="native"||ts.form==="docker";
-    document.getElementById("tool-cards").innerHTML=
+    let html=
       `<div class="card"><h3>Tailscale</h3>
+       <p class="muted tool-desc">${esc(dict["desc-tailscale"]||"")}</p>
        <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText(ts.form))}</b></div>
        ${tsInstalled?`<button class="act" data-cmd="check-update">${esc(dict.checkUpdate)}</button>
        <button class="act" data-cmd="update">${esc(dict.update)}</button>
        <button class="act" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
-       :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</div>
-       <div class="card"><h3>${esc(dict.sshRestore)}</h3>
-       <span class="badge">${esc(t.router_ssh==="installed"?dict.installed:dict.notInstalled)}</span></div>
-       <div class="card"><h3>${esc(dict.webUi)}</h3>
-       <span class="badge">${esc(dict.running)}</span></div>`;
-    bindCmds();
+       :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</div>`;
+    html+=(t.items||[]).map(toolCard).join("");
+    document.getElementById("tool-cards").innerHTML=html;
+    bindCmds(); bindToolOps();
   }
   if(lastConfig){
     if(lastConfig.home)renderHome(lastConfig.home);
@@ -382,6 +428,121 @@ function askUninstall(){
     document.getElementById("uninstall-cancel").onclick=()=>done(null);
     document.getElementById("uninstall-ok").onclick=()=>done(box.checked);
     modal.onclick=e=>{if(e.target===modal)done(null);};
+  });
+}
+
+// 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
+// 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
+const TOOL_CONFIRM_ENABLE=["device-control","guest-portal","pxe"];
+const TOOL_META={
+"net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
+ ops:[["check","checkNow"],["set-targets","saveSetting",0,["targets"]],["set-threshold","saveSetting",0,["threshold"]]]},
+"device-watch":{ops:[["list","listNow"],["check","checkNow"]]},
+"wol":{fields:[["name","fieldName","text",""],["mac","fieldMac","text","aa:bb:cc:dd:ee:ff"]],
+ ops:[["list","listNow"],["wake","wakeNow",0,["mac"]],["add","addDevice",0,["name","mac"]],["remove","removeDevice",0,["name"]]]},
+"config-backup":{fields:[["file","fieldFile","text",""],["interval","fieldInterval","number","24"],["keep","fieldKeep","number","7"]],
+ ops:[["backup","backupNow"],["list","listNow"],["restore-dry","restoreDry",0,["file"]],
+ ["restore-confirm","restoreConfirm",1,["file"]],["set-interval","saveSetting",0,["interval"]],["set-keep","saveSetting",0,["keep"]]]},
+"power-notify":{ops:[["check","checkNow"]]},
+"temp-alert":{fields:[["threshold","fieldThreshold","number","85"]],
+ ops:[["check","checkNow"],["set-threshold","saveSetting",0,["threshold"]]]},
+"exposure-audit":{ops:[["check","checkNow"]]},
+"firmware-ssh-check":{ops:[["check","checkNow"],["record","recordBaseline"]]},
+"wifi-qr":{ops:[["generate","generatePage"]]},
+"channel-scan":{ops:[["scan","scanNow"]]},
+"traffic-stats":{ops:[["sample","sampleNow"],["daily","dailyStats"],["devices","deviceTraffic"],
+ ["setup-dry","setupDry"],["setup-confirm","setupConfirm",1],["teardown","teardown",1]]},
+"device-control":{fields:[["target","fieldTarget","text",""],["minutes","fieldMinutes","number","0"],
+ ["ip","fieldIp","text",""],["kbps","fieldKbps","number",""]],
+ ops:[["list","listNow"],["block","blockNow",1,["target","minutes"]],["unblock","unblockNow",0,["target"]],
+ ["limit","limitNow",0,["ip","kbps"]],["apply-dry","applyDry"],["apply","applyNow",1],["clear","clearRules",1]]},
+"ddns":{fields:[["url","fieldUrl","text","https://…?ip={ip}"],["host","fieldHost","text",""]],
+ ops:[["check","checkNow"],["update","updateNow"],["set-url","saveSetting",0,["url"]],["set-host","saveSetting",0,["host"]]]},
+"dns-filter":{fields:[["urls","fieldUrls","text",""],["domain","fieldDomain","text",""]],
+ ops:[["update","updateNow"],["apply-dry","applyDry"],["apply","applyNow",1],
+ ["set-urls","saveSetting",0,["urls"]],["allow","allowNow",0,["domain"]]]},
+"speedtest":{fields:[["url","fieldUrl","text",""],["seconds","fieldSeconds","number","10"]],
+ ops:[["run","runNow"],["history","historyNow"],["set-url","saveSetting",0,["url"]],["set-seconds","saveSetting",0,["seconds"]]]},
+"topology":{ops:[["view","viewTopology"],["generate","generatePage"]]},
+"file-share":{fields:[["minutes","fieldMinutes","number","30"]],
+ ops:[["start","startNow",0,["minutes"]],["list","listNow"],["stop","stopNow",1]]},
+"guest-portal":{fields:[["count","fieldCount","number","1"],["hours","fieldHours","number","24"],
+ ["owner","fieldOwnerMac","text",""],["mac","fieldMac","text",""]],
+ ops:[["gen","genCodes",0,["count","hours"]],["list","listNow"],["set-owner","saveSetting",0,["owner"]],
+ ["revoke","removeDevice",0,["mac"]],["apply-dry","applyDry"],["apply","applyNow",1]]},
+"mqtt":{fields:[["port","fieldPort","number","1883"],["user","fieldUser","text",""],["pass","fieldPass","password",""]],
+ ops:[["start","startNow"],["stop","stopNow"],["set-port","saveSetting",0,["port"]],
+ ["set-user","saveSetting",0,["user"]],["set-pass","saveSetting",0,["pass"]]]},
+"pxe":{fields:[["boot","fieldBootFile","text","ipxe.efi"],["server","fieldServerIp","text",""]],
+ ops:[["check","checkNow"],["set-boot","saveSetting",0,["boot"]],["set-server","saveSetting",0,["server"]],
+ ["apply-dry","applyDry"],["apply","applyNow",1]]},
+"router-ssh":{ops:[["dry-run","dryRun"],["install","installSsh",1]]},
+"web-ui":{ops:[]}};
+function toolCard(it){
+  const meta=TOOL_META[it.id]||{ops:[]};
+  const title=dict["tool-"+it.id]||it.id;
+  const desc=dict["desc-"+it.id]||"";
+  let badge;
+  if(!it.present)badge=`<span class="badge off">${esc(dict.notDeployed)}</span>`;
+  else if(it.kind==="manual")badge=`<span class="badge on">${esc(dict.manualTool)}</span>`;
+  else if(it.id==="router-ssh")badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.installed:dict.notInstalled)}</span>`;
+  else if(it.id==="web-ui")badge=`<span class="badge on">${esc(dict.running)}</span>`;
+  else badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.enabledState:dict.disabledState)}</span>`;
+  if(it.cron===true)badge+=` <span class="badge">${esc(dict.cronOn)}</span>`;
+  else if(it.cron===false&&it.enabled)badge+=` <span class="badge off">${esc(dict.cronOff)}</span>`;
+  let body="";
+  if(it.present&&it.kind==="switch"&&!it.enabled){
+    body=`<button class="act" data-tool="${esc(it.id)}" data-op="enable">${esc(dict.enableTool)}</button>`;
+  }else if(it.present){
+    if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
+    if(meta.fields&&meta.fields.length)
+      body+=`<div class="tool-fields">`+meta.fields.map(f=>
+        `<input id="f-${esc(it.id)}-${esc(f[0])}" type="${esc(f[2])}" placeholder="${esc(dict[f[1]]||f[1])}${f[3]?"（"+esc(f[3])+"）":""}" aria-label="${esc(dict[f[1]]||f[1])}">`).join("")+"</div>";
+    body+=(meta.ops||[]).map(o=>
+      `<button class="act" data-tool="${esc(it.id)}" data-op="${esc(o[0])}" data-confirm="${o[2]?1:0}" data-args="${esc((o[3]||[]).join(","))}">${esc(dict[o[1]]||o[1])}</button>`).join("");
+    if(it.id==="web-ui")
+      body+=`<button class="act" id="tool-go-config">${esc(dict.goConfig)}</button>`;
+    if(it.kind==="switch")
+      body+=`<button class="act ghost" data-tool="${esc(it.id)}" data-op="disable">${esc(dict.disableTool)}</button>`;
+  }
+  return `<div class="card"><h3>${esc(title)}</h3>
+   <p class="muted tool-desc">${esc(desc)}</p><p>${badge}</p>${body}</div>`;
+}
+function bindToolOps(){
+  const go=document.getElementById("tool-go-config");
+  if(go)go.onclick=()=>document.querySelector('nav button[data-page="config"]').click();
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=async()=>{
+    if(cmdBusy)return;
+    const tid=b.dataset.tool,op=b.dataset.op;
+    const needConfirm=b.dataset.confirm==="1"
+      ||(op==="enable"&&TOOL_CONFIRM_ENABLE.includes(tid))
+      ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt"].includes(tid));
+    if(needConfirm&&!confirm(dict.confirmToolOp))return;
+    const params={tool:tid,op};
+    if(needConfirm)params.confirm="1";
+    (b.dataset.args?b.dataset.args.split(","):[]).forEach((name,i)=>{
+      const el=document.getElementById("f-"+tid+"-"+name);
+      params["arg"+(i+1)]=el?el.value.trim():"";});
+    cmdBusy=true;
+    const btns=[...document.querySelectorAll("[data-tool],[data-cmd]")];
+    btns.forEach(x=>x.disabled=true);
+    const label=b.textContent; b.textContent=dict.runningCmd;
+    const outCard=document.getElementById("tool-out-card"),out=document.getElementById("tool-out");
+    outCard.hidden=false; out.textContent=dict.runningCmd;
+    outCard.scrollIntoView({behavior:"smooth",block:"nearest"});
+    try{
+      const r=await post("tool",params);
+      out.textContent=r.output||r.error||dict.cmdFailed;
+    }catch(e){out.textContent=dict.cmdFailed;}
+    finally{
+      cmdBusy=false;
+      btns.forEach(x=>x.disabled=false);
+      b.textContent=label;
+      const keep=out.textContent;
+      await refresh();
+      document.getElementById("tool-out-card").hidden=false;
+      document.getElementById("tool-out").textContent=keep;
+    }
   });
 }
 function bindCmds(){

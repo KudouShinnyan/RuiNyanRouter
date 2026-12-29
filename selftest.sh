@@ -269,9 +269,18 @@ API="$ROOT/tools/web-ui/www/cgi-bin/api.sh"
 printf 'MemTotal: 262144 kB\nMemAvailable: 131072 kB\n' > "$TMP/meminfo"
 printf '1700000000 3c:07:54:11:22:33 192.168.1.50 phone-1 01:aa\n1700000000 02:2e:cb:44:55:66 192.168.1.51 * 01:bb\n1700000000 64:09:80:77:88:99 192.168.1.52 * 01:cc\n1700000000 00:11:22:33:44:55 192.168.1.53 * 01:dd\n' > "$TMP/dhcp.leases"
 printf 'IP address       HW type     Flags       HW address            Mask     Device\n192.168.1.60     0x1         0x2         b8:27:eb:aa:bb:cc     *        br-lan\n192.168.1.50     0x1         0x2         3c:07:54:11:22:33     *        br-lan\n192.168.1.61     0x1         0x0         00:00:00:00:00:00     *        br-lan\n' > "$TMP/arp"
+printf '*/5 * * * * system-job\n' > "$TMP/crontab"
+# 假 busybox timeout：只认 -t 秒（真机语法，防接口写死 GNU 形式）
+cat > "$TMP/bin/timeout" <<'EOS'
+#!/bin/sh
+[ "$1" = "-t" ] || { echo "timeout: can't execute '$1'" >&2; exit 1; }
+shift 2; exec "$@"
+EOS
+chmod +x "$TMP/bin/timeout"
 cgi() { env REQUEST_METHOD="${1:-GET}" QUERY_STRING="${2:-}" CONTENT_LENGTH="${3:-0}" \
     HTTP_COOKIE="${4:-}" PROC_MEMINFO="$TMP/meminfo" DHCP_LEASES="$TMP/dhcp.leases" ARP_FILE="$TMP/arp" \
-    RUINYAN_DATA_DIR="$TMP" sh "$API"; }
+    RUINYAN_DATA_DIR="$TMP" RUINYAN_CRONTAB_FILE="$TMP/crontab" \
+    RUINYAN_ROUTER_STATE="$TMP/toolstate" PATH="$TMP/bin:$PATH" sh "$API"; }
 out="$(cgi GET 'action=status')"
 case "$out" in *"401"*) ok "web 未登录 401" ;; *) bad "web 未登录 401" ;; esac
 out="$(printf 'password=wrong' | cgi POST 'action=login' 14)"
@@ -288,6 +297,54 @@ case "$out" in *'"name":"Raspberry Pi 设备"'*'"source":"arp"'*) ok "web ARP �
 case "$out" in *'"name":"*"'*) bad "web 设备名不出现星号" ;; *) ok "web 设备名不出现星号" ;; esac
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
 case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具页接口" ;; esac
+# 工具页全部工具露面：未启用只给启用、已启用给状态+操作、手动工具直给操作
+for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
+    exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
+    device-control ddns dns-filter speedtest topology file-share guest-portal \
+    mqtt pxe router-ssh web-ui; do
+    case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
+done
+ok "web 工具页全部 23 个工具露面（含 Tailscale 卡）"
+case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":false'*)
+    ok "web 未启用工具 enabled=false" ;; *) bad "web 未启用工具 enabled=false" ;; esac
+case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
+    ok "web 手动工具无需启用" ;; *) bad "web 手动工具无需启用" ;; esac
+out="$(printf 'tool=net-monitor&op=check' | cgi POST 'action=tool' 25 "ruinyan_session=$token")"
+case "$out" in *'400'*'先启用'*) ok "web 未启用拒绝操作" ;; *) bad "web 未启用拒绝操作" ;; esac
+out="$(printf 'tool=guest-portal&op=enable' | cgi POST 'action=tool' 27 "ruinyan_session=$token")"
+case "$out" in *'400'*'要确认'*) ok "web 实验工具启用须确认" ;; *) bad "web 实验工具启用须确认" ;; esac
+out="$(printf 'tool=net-monitor&op=enable' | cgi POST 'action=tool' 26 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'定时已挂 cron'*) ok "web 启用工具并挂 cron" ;; *) bad "web 启用工具并挂 cron" ;; esac
+grep -q 'RuiNyanRouter tool:net-monitor' "$TMP/crontab" \
+    && grep -q '^*/5 \* \* \* \* system-job$' "$TMP/crontab" \
+    && ok "web cron 只加标记行保留系统行" || bad "web cron 只加标记行保留系统行"
+out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
+case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":true,"cron":true'*)
+    ok "web 已启用显示状态与定时" ;; *) bad "web 已启用显示状态与定时" ;; esac
+out="$(printf 'tool=device-watch&op=enable' | cgi POST 'action=tool' 27 "ruinyan_session=$token")"
+out="$(printf 'tool=device-watch&op=list' | cgi POST 'action=tool' 25 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*) ok "web 已启用工具可操作" ;; *) bad "web 已启用工具可操作" ;; esac
+out="$(printf 'tool=net-monitor&op=disable' | cgi POST 'action=tool' 27 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'cron 行已摘'*) ok "web 关闭工具摘 cron" ;; *) bad "web 关闭工具摘 cron" ;; esac
+if grep -q 'RuiNyanRouter tool:net-monitor' "$TMP/crontab"; then
+    bad "web 关闭后 cron 行没了"
+else
+    ok "web 关闭后 cron 行没了"
+fi
+grep -q '^*/5 \* \* \* \* system-job$' "$TMP/crontab" \
+    && ok "web 摘 cron 不动系统行" || bad "web 摘 cron 不动系统行"
+out="$(printf 'tool=topology&op=view' | cgi POST 'action=tool' 21 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*) ok "web 手动工具直接操作" ;; *) bad "web 手动工具直接操作" ;; esac
+out="$(printf 'tool=nope&op=enable' | cgi POST 'action=tool' 19 "ruinyan_session=$token")"
+case "$out" in *'400'*) ok "web 未知工具拒绝" ;; *) bad "web 未知工具拒绝" ;; esac
+out="$(printf 'tool=wol&op=rm%%20-rf' | cgi POST 'action=tool' 20 "ruinyan_session=$token")"
+case "$out" in *'400'*) ok "web 工具操作白名单拒绝自由命令" ;; *) bad "web 工具操作白名单拒绝自由命令" ;; esac
+grep -q 'TOOL_META' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-op="enable"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"tool-device-control"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"desc-pxe"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"enableTool"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 工具卡片与四语词条齐" || bad "web 工具卡片与四语词条齐"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认

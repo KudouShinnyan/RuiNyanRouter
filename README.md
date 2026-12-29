@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
 | SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
 | 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
-| 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；配置页含改端口/改密码/hosts 编辑/提醒通道，显示局域网与 Tailscale 两种打开地址 |
+| 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；工具页全部工具露面（未启用显示启用、已启用显示状态与操作，网页启停同步挂/摘 cron tick）；配置页含改端口/改密码/hosts 编辑/提醒通道，显示局域网与 Tailscale 两种打开地址 |
 | 断网监测/设备检测/唤醒/备份/来电/温度/暴露审计/固件SSH检测/WiFi二维码/信道扫描/流量统计 | 已实装，默认关 | `tools/` 下同名目录，纯 shell，管理器 `net/devices/wol/backup/power/temp/audit/fw-ssh/wifi-qr/channel/traffic` 转发，真机待验 |
 | 设备管控/DDNS/DNS过滤/测速/拓扑/快传/访客portal/MQTT/PXE | 已实装或实验，默认关 | `tools/` 下同名目录，管理器 `control/ddns/dns-filter/speed/topology/share/guest/mqtt/pxe` 转发；访客/PXE 标实验，MQTT 需自备 mosquitto，真机待验 |
 

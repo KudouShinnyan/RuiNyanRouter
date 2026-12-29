@@ -1,6 +1,6 @@
 #!/bin/sh
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
-# action=status|tools|config|set-port|login|logout|tailscale|change-password|
+# action=status|tools|tool|config|set-port|login|logout|tailscale|change-password|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
 #        home-host|
 #        notify|notify-save|notify-test
@@ -133,6 +133,129 @@ cross_json() { # cross_json <报告> <dup|conflict>
                     (c++?",":""), $2, $3, $4 }'
 }
 
+
+# --- 工具页：全部工具清单/启停/固定操作（白名单，不拼自由命令）---
+# 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
+# /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
+CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe router-ssh web-ui"
+tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
+    _id="$1"; _name="$_id.sh"
+    [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
+    for _base in "${RUINYAN_TOOLS_DIR:-}" "$WEB_DIR/../.." \
+        "/data/ruinyan-router/tools" "/data/ruinyan-router" "$TOOLS_DIR"; do
+        [ -n "$_base" ] || continue
+        [ -f "$_base/$_id/$_name" ] && { printf '%s\n' "$_base/$_id/$_name"; return; }
+        [ -f "$_base/tools/$_id/$_name" ] && { printf '%s\n' "$_base/tools/$_id/$_name"; return; }
+    done
+}
+tool_kind() { # switch=有启停开关 manual=手动工具无常驻 special=单独状态
+    case "$1" in
+        wol|wifi-qr|topology) echo manual ;;
+        router-ssh|web-ui) echo special ;;
+        *) echo switch ;;
+    esac
+}
+tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
+    [ "$(cfg_get_from "$CONFIG_DIR/$1.conf" enabled 0)" = "1" ]
+}
+tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
+    case "$1" in
+        net-monitor|file-share) echo '* * * * *' ;;
+        device-watch|power-notify|temp-alert|traffic-stats|device-control) echo '*/5 * * * *' ;;
+        ddns) echo '*/10 * * * *' ;;
+        config-backup) echo '17 * * * *' ;;
+        guest-portal) echo '7 * * * *' ;;
+        exposure-audit) echo '23 4 * * *' ;;
+        firmware-ssh-check) echo '37 4 * * *' ;;
+        channel-scan) echo '47 4 * * *' ;;
+        dns-filter) echo '13 5 * * *' ;;
+        speedtest) echo '53 5 * * *' ;;
+        *) echo '' ;;
+    esac
+}
+cron_marker() { printf '# RuiNyanRouter tool:%s' "$1"; }
+cron_has() { [ -f "$CRONTAB_FILE" ] && grep -qF "$(cron_marker "$1")" "$CRONTAB_FILE" 2>/dev/null; }
+# 网页启用/关闭时同步挂/摘我们自己的 tick 行（只动带标记的行，
+# 系统行原样保留；首次改动前备份一份 .ruinyan-bak）。
+cron_sync() { # cron_sync <id> <on|off> <脚本路径>
+    _id="$1"; _mode="$2"; _script="$3"
+    _sched="$(tool_tick_schedule "$_id")"
+    [ -n "$_sched" ] || return 0
+    case "$_script" in *' '*|'') echo "脚本路径异常，cron 没挂（$_script），定时需手动挂 tick。"; return 1 ;; esac
+    _dir="$(dirname "$CRONTAB_FILE")"
+    mkdir -p "$_dir" 2>/dev/null || { echo "crontab 目录写不了，定时需手动挂 tick。"; return 1; }
+    [ -f "$CRONTAB_FILE" ] || : > "$CRONTAB_FILE" 2>/dev/null \
+        || { echo "crontab 写不了，定时需手动挂 tick。"; return 1; }
+    [ -f "$CRONTAB_FILE.ruinyan-bak" ] || cp "$CRONTAB_FILE" "$CRONTAB_FILE.ruinyan-bak" 2>/dev/null
+    _tmp="$CRONTAB_FILE.ruinyan-tmp.$$"
+    grep -vF "$(cron_marker "$_id")" "$CRONTAB_FILE" > "$_tmp" 2>/dev/null || true
+    if [ "$_mode" = "on" ]; then
+        printf '%s sh %s tick >/dev/null 2>&1 %s\n' "$_sched" "$_script" "$(cron_marker "$_id")" >> "$_tmp"
+    fi
+    # 写回原文件保住 inode/权限，crond 下一分钟自己重读
+    if cat "$_tmp" > "$CRONTAB_FILE" 2>/dev/null; then
+        rm -f "$_tmp"
+        if [ "$_mode" = "on" ]; then echo "定时已挂 cron（$_sched tick）。"
+        else echo "定时 cron 行已摘。"; fi
+        return 0
+    fi
+    rm -f "$_tmp"
+    echo "crontab 写失败，定时需手动挂 tick。"
+    return 1
+}
+json_escape_text() { # 多行文本 JSON 转义（保留换行）
+    printf '%s' "$1" | awk 'BEGIN{ORS=""}
+        { gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\t/,"\\t"); gsub(/\r/,"")
+          if (NR>1) printf "\\n"; printf "%s", $0 }'
+}
+
+run_with_timeout() { # run_with_timeout <秒> <命令...>
+    # busybox timeout 只认 -t 秒，GNU 只认位置参数，真机实测过
+    _secs="$1"; shift
+    if ! command -v timeout >/dev/null 2>&1; then "$@"; return; fi
+    if timeout -t 1 true 2>/dev/null; then timeout -t "$_secs" "$@"
+    else timeout "$_secs" "$@"; fi
+}
+tool_detail() { # 已启用/手动工具的状态详情（脚本 status，截断防爆）
+    _script="$(tool_script "$1")"
+    [ -n "$_script" ] || return 0
+    run_with_timeout 5 sh "$_script" status 2>&1 | head -c 4000
+}
+tools_items_json() {
+    _first=1
+    for _id in $TOOL_IDS; do
+        _kind="$(tool_kind "$_id")"
+        _script="$(tool_script "$_id")"
+        _present=false; [ -n "$_script" ] && _present=true
+        _enabled=false; _detail=""
+        case "$_id" in
+            router-ssh)
+                if [ -d "${ROUTER_SSH_DIR:-/data/router-ssh}" ]; then
+                    _enabled=true; _detail="installed=${ROUTER_SSH_DIR:-/data/router-ssh}"
+                fi ;;
+            web-ui)
+                _enabled=true
+                _detail="port=$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)" ;;
+            *)
+                if [ "$_kind" = "manual" ]; then _enabled=true
+                elif tool_enabled "$_id"; then _enabled=true; fi
+                [ "$_enabled" = "true" ] && [ "$_present" = "true" ] \
+                    && _detail="$(tool_detail "$_id")" ;;
+        esac
+        _sched="$(tool_tick_schedule "$_id")"
+        _cron=null
+        if [ -n "$_sched" ]; then
+            if cron_has "$_id"; then _cron=true; else _cron=false; fi
+        fi
+        [ "$_first" = "1" ] || printf ','
+        _first=0
+        printf '{"id":"%s","kind":"%s","present":%s,"enabled":%s,"cron":%s,"detail":"%s"}' \
+            "$_id" "$_kind" "$_present" "$_enabled" "$_cron" \
+            "$(json_escape_text "$_detail")"
+    done
+}
+
 action="$(param action)"; [ -n "$action" ] || action=status
 
 case "$action" in
@@ -153,7 +276,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -212,10 +335,128 @@ case "$action" in
             tools)
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
                 ssh_state="not-installed"
-                [ -d /data/router-ssh ] && ssh_state="installed"
-                [ -n "${ROUTER_SSH_DIR:-}" ] && [ -d "$ROUTER_SSH_DIR" ] && ssh_state="installed"
+                [ -d "${ROUTER_SSH_DIR:-/data/router-ssh}" ] && ssh_state="installed"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"router_ssh":"%s","web_ui":"running"}\n' "$card_json" "$ssh_state"
+                printf '{"ok":true,"tailscale":%s,"router_ssh":"%s","web_ui":"running","items":[%s]}\n' \
+                    "$card_json" "$ssh_state" "$(tools_items_json)"
+                ;;
+            tool)
+                need_post
+                tid="$(param tool)"; top="$(param op)"
+                a1="$(param arg1)"; a2="$(param arg2)"; a3="$(param arg3)"
+                case " $TOOL_IDS " in *" $tid "*) ;; *) fail 400 "未知工具" ;; esac
+                for _a in "$a1" "$a2" "$a3"; do
+                    [ "${#_a}" -le 512 ] || fail 400 "参数太长"
+                    case "$_a" in *"
+"*) fail 400 "参数不能带换行" ;; esac
+                done
+                tscript="$(tool_script "$tid")"
+                [ -n "$tscript" ] || fail 400 "这个工具还没部署到路由器（脚本不在）"
+                # 危险/改网络的操作必须带 confirm=1（前端弹确认）
+                case "$tid:$top" in
+                    device-control:enable|device-control:disable|device-control:block|\
+                    device-control:apply|device-control:clear|\
+                    guest-portal:enable|guest-portal:disable|guest-portal:apply|\
+                    pxe:enable|pxe:disable|pxe:apply|\
+                    dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
+                    config-backup:restore-confirm|file-share:stop|\
+                    router-ssh:install)
+                        [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
+                esac
+                # 开关类工具未启用只许 enable，其余操作先启用
+                if [ "$(tool_kind "$tid")" = "switch" ] && [ "$top" != "enable" ] \
+                    && ! tool_enabled "$tid"; then
+                    fail 400 "先启用这个工具"
+                fi
+                # 白名单：tool:op -> 固定 argv，参数只作单独 argv 传，
+                # 不拼 shell 字符串、不 eval
+                set -- __invalid__
+                case "$tid:$top" in
+                    net-monitor:enable|net-monitor:disable|net-monitor:check) set -- "$top" ;;
+                    net-monitor:set-targets) set -- set targets "$a1" ;;
+                    net-monitor:set-threshold) set -- set threshold_ms "$a1" ;;
+                    device-watch:enable|device-watch:disable|device-watch:list|device-watch:check) set -- "$top" ;;
+                    wol:list) set -- list ;;
+                    wol:wake) set -- wake "$a1" ;;
+                    wol:add) set -- add "$a1" "$a2" ;;
+                    wol:remove) set -- remove "$a1" ;;
+                    config-backup:enable|config-backup:disable|config-backup:backup|config-backup:list) set -- "$top" ;;
+                    config-backup:restore-dry) set -- restore "$a1" --dry-run ;;
+                    config-backup:restore-confirm) set -- restore "$a1" --confirm ;;
+                    config-backup:set-interval) set -- set interval_hours "$a1" ;;
+                    config-backup:set-keep) set -- set keep "$a1" ;;
+                    power-notify:enable|power-notify:disable|power-notify:check) set -- "$top" ;;
+                    temp-alert:enable|temp-alert:disable|temp-alert:check) set -- "$top" ;;
+                    temp-alert:set-threshold) set -- set threshold_c "$a1" ;;
+                    exposure-audit:enable|exposure-audit:disable|exposure-audit:check) set -- "$top" ;;
+                    firmware-ssh-check:enable|firmware-ssh-check:disable|firmware-ssh-check:check|firmware-ssh-check:record) set -- "$top" ;;
+                    wifi-qr:generate) set -- html ;;
+                    channel-scan:enable|channel-scan:disable|channel-scan:scan) set -- "$top" ;;
+                    traffic-stats:enable|traffic-stats:disable|traffic-stats:sample|traffic-stats:daily|traffic-stats:devices) set -- "$top" ;;
+                    traffic-stats:setup-dry) set -- setup --dry-run ;;
+                    traffic-stats:setup-confirm) set -- setup --confirm ;;
+                    traffic-stats:teardown) set -- teardown --confirm ;;
+                    device-control:enable|device-control:disable|device-control:list|device-control:clear) set -- "$top" ;;
+                    device-control:block) set -- block "$a1" "${a2:-0}" ;;
+                    device-control:unblock) set -- unblock "$a1" ;;
+                    device-control:limit) set -- limit "$a1" "$a2" ;;
+                    device-control:apply-dry) set -- apply --dry-run ;;
+                    device-control:apply) set -- apply ;;
+                    ddns:enable|ddns:disable|ddns:check|ddns:update) set -- "$top" ;;
+                    ddns:set-url) set -- set url "$a1" ;;
+                    ddns:set-host) set -- set host "$a1" ;;
+                    dns-filter:enable|dns-filter:disable|dns-filter:update) set -- "$top" ;;
+                    dns-filter:set-urls) set -- set urls "$a1" ;;
+                    dns-filter:allow) set -- allow "$a1" ;;
+                    dns-filter:apply-dry) set -- apply --dry-run ;;
+                    dns-filter:apply) set -- apply ;;
+                    speedtest:enable|speedtest:disable|speedtest:run|speedtest:history) set -- "$top" ;;
+                    speedtest:set-url) set -- set url "$a1" ;;
+                    speedtest:set-seconds) set -- set seconds "$a1" ;;
+                    topology:view) set -- text ;;
+                    topology:generate) set -- html ;;
+                    file-share:enable|file-share:disable|file-share:stop|file-share:list) set -- "$top" ;;
+                    file-share:start) set -- start "${a1:-30}" ;;
+                    guest-portal:enable|guest-portal:disable|guest-portal:list) set -- "$top" ;;
+                    guest-portal:gen) set -- gen "${a1:-1}" "${a2:-24}" ;;
+                    guest-portal:set-owner) set -- set owner_mac "$a1" ;;
+                    guest-portal:revoke) set -- revoke "$a1" ;;
+                    guest-portal:apply-dry) set -- apply --dry-run ;;
+                    guest-portal:apply) set -- apply ;;
+                    mqtt:enable|mqtt:disable|mqtt:start|mqtt:stop) set -- "$top" ;;
+                    mqtt:set-port) set -- set port "$a1" ;;
+                    mqtt:set-user) set -- set user "$a1" ;;
+                    mqtt:set-pass) set -- set pass "$a1" ;;
+                    pxe:enable|pxe:disable|pxe:check) set -- "$top" ;;
+                    pxe:set-boot) set -- set boot_file "$a1" ;;
+                    pxe:set-server) set -- set server_ip "$a1" ;;
+                    pxe:apply-dry) set -- apply --dry-run ;;
+                    pxe:apply) set -- apply ;;
+                    router-ssh:dry-run) set -- --dry-run ;;
+                    router-ssh:install) set -- ;;
+                    web-ui:status) set -- status ;;
+                    *) fail 400 "不支持的操作" ;;
+                esac
+                # 退出码单独带回（管道后 $? 是 head 的，恒 0 会假报成功）
+                out="$(run_with_timeout 120 sh "$tscript" "$@" 2>&1; echo "__RR_RC__$?")"
+                rc="$(printf '%s' "$out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
+                out="$(printf '%s' "$out" | sed '/^__RR_RC__/d' | head -c 8000)"
+                case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
+                # 启用/关闭同步 cron tick（有 tick 的工具）
+                if [ "$top" = "enable" ] && tool_enabled "$tid"; then
+                    cron_note="$(cron_sync "$tid" on "$tscript")"
+                    [ -n "$cron_note" ] && out="$out
+$cron_note"
+                elif [ "$top" = "disable" ]; then
+                    cron_note="$(cron_sync "$tid" off "$tscript")"
+                    [ -n "$cron_note" ] && out="$out
+$cron_note"
+                fi
+                [ -n "$out" ] || out="执行完成。"
+                header_json
+                printf '{"ok":%s,"output":"%s"}\n' \
+                    "$([ "$rc" = "0" ] && echo true || echo false)" \
+                    "$(json_escape_text "$out")"
                 ;;
             config)
                 need_lib
