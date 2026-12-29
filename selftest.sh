@@ -251,7 +251,7 @@ else
     ok "web 默认关拒绝启动"
 fi
 out="$(env WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
-case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*"Tailscale"*) ok "web enable 写入 ruinyan.home 并明说两种打开方式" ;; *) bad "web enable 写入 ruinyan.home 并明说两种打开方式" ;; esac
+case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*) ok "web enable 写入 ruinyan.home 并显示完整地址" ;; *) bad "web enable 写入 ruinyan.home 并显示完整地址" ;; esac
 grep -q '^192.168.1.1 ruinyan.home # RuiNyanRouter$' "$RUINYAN_ROUTER_CONFIG/hosts" \
     && ok "web enable 映射进我们自己的 hosts" || bad "web enable 映射进我们自己的 hosts"
 # 没设密码 start 时落默认密码 ruinyan（绑公网被拒也已落盘）
@@ -556,6 +556,10 @@ grep -q 'id="hosts-system"' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 米家只读区无文件隐藏+文案语言包齐" || bad "web 米家只读区无文件隐藏+文案语言包齐"
 export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
 # ruinyan.home：ensure 写入/幂等/IP 变更新标记条/米家去重冲突/移除
+# 没装 Tailscale：只展示局域网 IP+域名，不报错不硬凑 tailnet IP
+out="$(env TAILSCALE_BIN="$TMP/no-tailscale" WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
+case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*) ok "没装 Tailscale 展示局域网 IP+域名" ;; *) bad "没装 Tailscale 展示局域网 IP+域名" ;; esac
+case "$out" in *"Tailscale 打开"*|*"Tailscale IP 打开"*) bad "没装 Tailscale 不硬凑 tailnet 地址" ;; *) ok "没装 Tailscale 不硬凑 tailnet 地址" ;; esac
 cat > "$TMP/bin/tailscale" <<'EOS'
 #!/bin/sh
 echo '{"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":["100.64.0.5"],"PrimaryRoutes":["192.168.1.0/24"]}}'
@@ -563,7 +567,7 @@ EOS
 chmod +x "$TMP/bin/tailscale"
 export TAILSCALE_BIN="$TMP/bin/tailscale" WEB_UI_LAN_IP=192.168.1.1
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
-case "$out" in *"ruinyan.home 已写入"*"已挂载到 dnsmasq"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
+case "$out" in *"ruinyan.home 已"*"已挂载到 dnsmasq"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
 [ "$(grep -c 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts")" = "1" ] \
     && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
@@ -624,6 +628,17 @@ sh "$ROOT/tools/web-ui/web-ui.sh" enable >/dev/null
 # disable 的 stop 会踢掉会话，重新登录再测提醒通道
 out="$(printf 'password=newpass99' | cgi POST 'action=login' 18)"
 token="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([^;]*\).*/\1/p')"
+# 事后装 Tailscale（卡片安装成功）自动补映射与 tailnet 地址展示
+cat > "$TMP/fake-card.sh" <<'EOS'
+#!/bin/sh
+[ "$1" = "install" ] && { echo installed; exit 0; }
+echo '{"form":"native","installed":true}'
+EOS
+chmod +x "$TMP/fake-card.sh"
+out="$(TAILSCALE_CARD="$TMP/fake-card.sh" post_cgi tailscale 'cmd=install')"
+case "$out" in *'"home":{"host":"ruinyan.home"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "事后装 Tailscale 自动补 tailnet 地址" ;; *) bad "事后装 Tailscale 自动补 tailnet 地址" ;; esac
+grep -q 'home-ts-row.*hidden=!h.tailscale_url' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "没装 Tailscale 配置页隐藏 tailnet 行" || bad "没装 Tailscale 配置页隐藏 tailnet 行"
 grep -q 'id="home-lan-url"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'id="home-ts-url"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"homeHostNote"' "$ROOT/tools/web-ui/www/lang/en.json" \

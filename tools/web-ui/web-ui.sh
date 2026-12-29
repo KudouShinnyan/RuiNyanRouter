@@ -147,9 +147,8 @@ ensure_home_host() {
     if [ -n "$ts_ip" ]; then
         echo "Tailscale IP 打开: http://$ts_ip:$port/"
     fi
-    if [ -z "$ts_dns" ] && [ -z "$ts_ip" ]; then
-        echo "Tailscale 打开: 用路由器的 MagicDNS 名或 tailnet IP 加端口 $port（本机没查到，先确认 Tailscale 已登录）"
-    fi
+    # 没装 Tailscale 就只展示局域网 IP+域名，不报错不硬凑 tailnet IP；
+    # 事后装上后下次 enable/start/status/界面刷新自动补展示
 }
 
 case "${1:-status}" in
@@ -220,10 +219,11 @@ case "${1:-status}" in
                 ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
                 ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
                 ts_subnet="$(printf '%s' "$ts_info" | cut -f3)"
-                if [ -n "$ts_dns" ]; then echo "Tailscale 打开: http://$ts_dns:$port/（MagicDNS）";
-                elif [ -n "$ts_ip" ]; then echo "Tailscale 打开: http://$ts_ip:$port/（tailnet IP）";
-                else echo "Tailscale 打开: MagicDNS 名/tailnet IP 同端口（本机没查到）"; fi
-                echo "ruinyan.home 经 tailnet 打开需 Tailscale 后台 Split DNS 把 home 域指向路由器 DNS 且子网路由已批准（子网路由广播: ${ts_subnet:-未知}）。"
+                if [ -n "$ts_dns" ]; then echo "Tailscale 打开: http://$ts_dns:$port/（MagicDNS）"; fi
+                if [ -n "$ts_ip" ]; then echo "Tailscale IP 打开: http://$ts_ip:$port/"; fi
+                if [ -n "$ts_dns" ] || [ -n "$ts_ip" ]; then
+                    echo "ruinyan.home 经 tailnet 打开需 Tailscale 后台 Split DNS 把 home 域指向路由器 DNS 且子网路由已批准（子网路由广播: ${ts_subnet:-未知}）。"
+                fi
                 ;;
             ensure) home_host_ensure; rc=$?; [ "$rc" = "0" ] || exit 1 ;;
             remove) home_host_remove; rc=$?; [ "$rc" = "0" ] || [ "$rc" = "2" ] || exit 1 ;;

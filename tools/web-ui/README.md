@@ -95,7 +95,11 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开；想在
   tailnet 里也用 `ruinyan.home`，要在 Tailscale 后台给 `home`
   域配 Split DNS 指向路由器 DNS，并批准子网路由（本地脚本
-  改不了后台，界面与 `home-host status` 会明说）。
+  改不了后台，界面与 `home-host status` 会明说）。没装
+  Tailscale 时只展示局域网 IP+域名，不报错不硬凑 tailnet IP；
+  事后装上（经卡片或自己装官方包/Docker 都算）界面打开/切页
+  刷新时探测 tailnet IP/MagicDNS 自动补展示，卡片安装成功也
+  自动补映射与完整地址。
 - CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
   未挂载，页面上点「挂载到 dnsmasq」补挂（文件还没有会先建
   空文件），或 SSH 里补挂：`sh tools/web-ui/web-ui.sh hosts-apply`

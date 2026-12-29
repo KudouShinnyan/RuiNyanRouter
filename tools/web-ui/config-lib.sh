@@ -528,7 +528,14 @@ home_host_tailnet_info() {
         /tmp/tailscale-bin/tailscale "$(command -v tailscale 2>/dev/null)"; do
         [ -n "$cand" ] && [ -x "$cand" ] && { bin="$cand"; break; }
     done
-    [ -n "$bin" ] || { printf '\t\t\n'; return; }
+    if [ -z "$bin" ]; then
+        # 不是经 RuiNyanRouter 装的（官方包/Docker 等）CLI 可能不在
+        # 已知路径：从接口地址里探 tailnet IP 补展示，不硬凑 MagicDNS
+        tip="$(ip -4 addr 2>/dev/null | awk '/inet 100\./{a=$2; sub(/\/.*/,"",a); print a; exit}')"
+        case "$tip" in 100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
+            *) tip="" ;; esac
+        printf '\t%s\t\n' "$tip"; return
+    fi
     sock=""
     for cand in "${TAILSCALE_SOCKET:-}" /tmp/tailscaled.sock \
         /var/run/tailscale/tailscaled.sock; do
@@ -536,7 +543,12 @@ home_host_tailnet_info() {
     done
     # shellcheck disable=SC2086
     json="$("$bin" $sock status --json 2>/dev/null || true)"
-    [ -n "$json" ] || { printf '\t\t\n'; return; }
+    if [ -z "$json" ]; then
+        tip="$(ip -4 addr 2>/dev/null | awk '/inet 100\./{a=$2; sub(/\/.*/,"",a); print a; exit}')"
+        case "$tip" in 100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
+            *) tip="" ;; esac
+        printf '\t%s\t\n' "$tip"; return
+    fi
     dns="$(printf '%s' "$json" | sed -n 's/.*"DNSName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/\.$//')"
     tip="$(printf '%s' "$json" | sed -n 's/.*"TailscaleIPs"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
     case "$tip" in 100.*) ;; *) tip="" ;; esac

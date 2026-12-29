@@ -71,7 +71,7 @@ button.act.ghost{background:transparent;color:inherit;border:1px solid #bbb}
 <p id="port-msg"></p>
 <p id="cfg-default-pw" class="warn" hidden data-i18n="defaultPwWarn">还在用默认密码，建议下面改掉。</p>
 <div class="kv"><span data-i18n="lanAccess">局域网打开</span><span><a id="home-lan-url" href="#" target="_blank" rel="noreferrer">http://ruinyan.home/</a> <b id="home-state"></b></span></div>
-<div class="kv"><span data-i18n="tailscaleAccess">Tailscale 打开</span><span id="home-ts-url">—</span></div>
+<div class="kv" id="home-ts-row" hidden><span data-i18n="tailscaleAccess">Tailscale 打开</span><span id="home-ts-url">—</span></div>
 <p class="muted" data-i18n="homeHostNote">ruinyan.home 写在我们自己的 hosts 里指向局域网 IP 并挂 dnsmasq；Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开。想在 tailnet 里也用 ruinyan.home，要在 Tailscale 后台给 home 域配 Split DNS 指向路由器 DNS，并批准子网路由。</p>
 <p><button class="act" id="home-ensure" data-i18n="homeEnsure" hidden>写入 ruinyan.home 映射</button>
 <button class="act" id="home-remove" data-i18n="homeRemove" hidden>移除映射</button></p>
@@ -293,9 +293,12 @@ function renderHome(h){
   document.getElementById("home-state").textContent=
     st+(h.lan_ip?" ("+h.lan_ip+")":"")+(h.applied?"":" · "+dict.notApplied);
   const ts=document.getElementById("home-ts-url");
+  // 没装 Tailscale 只展示局域网 IP+域名，不硬凑 tailnet 地址；
+  // 事后装上（不管经不经 RuiNyanRouter）刷新即探测补上
+  document.getElementById("home-ts-row").hidden=!h.tailscale_url;
   if(h.tailscale_url){ts.innerHTML='<a href="'+esc(h.tailscale_url)+'" target="_blank" rel="noreferrer">'+esc(h.tailscale_url)+"</a>"
-    +(h.magicdns?" (MagicDNS)":"");}
-  else ts.textContent=dict.homeTsUnknown;
+    +(h.magicdns?" (MagicDNS)":"")
+    +(h.tailnet_ip&&h.magicdns?"<br>http://"+esc(h.tailnet_ip)+":"+esc((h.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/":"");}
   document.getElementById("home-ensure").hidden=
     !(h.state==="missing"||h.state==="stale"||(h.state==="active"&&!h.applied));
   document.getElementById("home-remove").hidden=!h.our_ip;
@@ -346,8 +349,13 @@ document.getElementById("do-login").onclick=async()=>{
   if(r.ok)refresh(); else document.getElementById("login-err").textContent=r.error||dict.badPw;
 };
 document.getElementById("logout").onclick=async()=>{await post("logout",{});location.reload()};
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
-  ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=async()=>{
+  ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);
+  // 切页即刷新探测：事后装的 Tailscale（经不经 RuiNyanRouter 都算）
+  // 自动补 tailnet 地址展示；配置页只补地址不重载 hosts 编辑框
+  if(b.dataset.page==="config"){const c=await api("config");
+    if(c.ok){lastConfig=c;render();}}
+  else refresh();});
 let cmdBusy=false;
 // 卸载确认对话框：保留配置勾选只在这里出现（默认勾上），
 // 勾选状态决定说明文案；取消/点遮罩/Esc 都不执行。
@@ -422,6 +430,15 @@ function bindCmds(){
         else if(x.bin==="latest")lines.push(tpl(dict.binLatest,x));
         else if(x.bin==="ahead")lines.push(tpl(dict.binAhead,x));
         else lines.push(dict.checkFailed);
+        return lines.join("\n");
+      }
+      if(r.home){
+        const lines=[r.output||"OK",dict.lanAccess+": "+(r.home.lan_url||"")];
+        if(r.home.lan_ip)lines.push("http://"+r.home.lan_ip+":"+
+          ((r.home.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/");
+        if(r.home.tailscale_url)lines.push(dict.tailscaleAccess+": "+r.home.tailscale_url);
+        if(r.home.tailnet_ip&&r.home.magicdns)lines.push("http://"+r.home.tailnet_ip+":"+
+          ((r.home.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/");
         return lines.join("\n");
       }
       return null;
