@@ -47,6 +47,11 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
 - 首页状态：Tailscale 连接/版本/节点（调卡片 `status --json`）、
   RAM/闪存、在线设备（DHCP 租约 + ARP 并入静态 IP 设备）。
+  设备列表参考米家呈现自研：名字按用户别名（页面改名，落
+  `config/device-names.conf` 600）> UCI 静态租约名 > /etc/ethers >
+  DHCP 主机名 > hosts 对应名 > 厂商/随机 MAC/未知兜底；带在线
+  状态、连接方式（WiFi 2.4G/5G/有线，iwinfo assoclist 两种
+  格式都认）与信号强度。不抄厂商代码/资源。
   没报主机名的设备（多是手机随机 MAC，本地无其他名字来源：
   小米 devicelist 只有时间戳、无 mDNS）按「未知设备（随机
   MAC）」/OUI 厂商/「未知设备」兜底显示，不留空。

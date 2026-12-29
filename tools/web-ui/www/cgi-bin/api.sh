@@ -19,6 +19,10 @@ if [ ! -f "$CARD" ] && [ -n "${SCRIPT_FILENAME:-}" ]; then
 fi
 [ -f "$CARD" ] || CARD="/data/ruinyan-router/tailscale-card/tailscale-card.sh"
 DHCP_LEASES="${DHCP_LEASES:-/tmp/dhcp.leases}"
+ETHERS_FILE="${ETHERS_FILE:-/etc/ethers}"
+HOSTS_SYS_FILE="${HOSTS_SYS_FILE:-/etc/hosts}"
+UCI_BIN="${UCI_BIN:-uci}"
+IWINFO_BIN="${IWINFO_BIN:-iwinfo}"
 ARP_FILE="${ARP_FILE:-/proc/net/arp}"
 PROC_MEMINFO="${PROC_MEMINFO:-/proc/meminfo}"
 DATA_DIR="${RUINYAN_DATA_DIR:-/data}"
@@ -291,6 +295,118 @@ wifi_qr_token_ok() {
     [ -n "$_want" ] && [ "$(param token)" = "${_want##*token=}" ]
 }
 
+# --- 在线设备：参考米家设备列表的呈现（名字/在线/连接方式/信号），
+# 全部用通用来源自研实现，不抄厂商代码/资源。名字优先级：
+# 用户别名(config/device-names.conf) > UCI 静态租约名 > /etc/ethers >
+# DHCP 主机名 > hosts 里 IP 对应名 > OUI 厂商/随机MAC/未知兜底。
+# 连接方式/信号来自 iwinfo assoclist（标准与厂商表格两种格式都认），
+# ARP 接口 eth* 判有线。
+DEVICE_NAMES_CONF="$CONFIG_DIR/device-names.conf"
+devices_json() {
+    _names=""
+    if [ -f "$DEVICE_NAMES_CONF" ]; then
+        _names="$(awk -F= 'NF>=2 && $1!="" {n=$0; sub(/^[^=]*=/,"",n);
+            printf "%s\t%s\talias\n", tolower($1), n}' "$DEVICE_NAMES_CONF")"
+    fi
+    if command -v "$UCI_BIN" >/dev/null 2>&1; then
+        _uci="$("$UCI_BIN" -q show dhcp 2>/dev/null | awk '
+            function unq(v){ gsub(/^'\''|'\''$/,"",v); return v }
+            /\.mac=/ { sec=$0; sub(/\.mac=.*/,"",sec); mac[sec]=tolower(unq(substr($0,index($0,"=")+1))) }
+            /\.name=/ { sec=$0; sub(/\.name=.*/,"",sec); nm[sec]=unq(substr($0,index($0,"=")+1)) }
+            END { for (k in mac) if (nm[k]!="") printf "%s\t%s\tstatic\n", mac[k], nm[k] }')"
+        [ -n "$_uci" ] && _names="$_names
+$_uci"
+    fi
+    if [ -f "$ETHERS_FILE" ]; then
+        _eth="$(awk '$1 ~ /:/ && $2!="" && $1!~/^#/ {printf "%s\t%s\tethers\n", tolower($1), $2}' "$ETHERS_FILE")"
+        [ -n "$_eth" ] && _names="$_names
+$_eth"
+    fi
+    _hosts=""
+    for _hf in "$HOSTS_SYS_FILE" "$CONFIG_DIR/hosts"; do
+        [ -f "$_hf" ] || continue
+        _h="$(awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && $2!="" && $2!="localhost" && $2!="ruinyan.home" && $2!="broadcasthost" {printf "%s\t%s\n", $1, $2}' "$_hf")"
+        [ -n "$_h" ] && _hosts="$_hosts
+$_h"
+    done
+    _wifi=""
+    if command -v "$IWINFO_BIN" >/dev/null 2>&1; then
+        for _if in $("$IWINFO_BIN" 2>/dev/null | awk '/^[a-zA-Z]/ {print $1}'); do
+            _assoc="$("$IWINFO_BIN" "$_if" assoclist 2>/dev/null)" || continue
+            [ -n "$_assoc" ] || continue
+            _w="$(printf '%s\n' "$_assoc" | awk '
+                /^channel:/ { ch=$2 }
+                /^CLIENT_MAC/ { vendor=1; next }
+                vendor && $1 ~ /:/ { band=(ch!="" && ch<=14)?"wifi-2.4g":"wifi-5g";
+                    printf "%s\t%s\t%s\t%s\t%s\t%s\n", tolower($1), band, $4, $7, $12, $19; next }
+                $1 ~ /:/ && $3=="dBm" { printf "%s\twifi\t%s\t\t\t\n", tolower($1), $2 }')"
+            [ -n "$_w" ] && _wifi="$_wifi
+$_w"
+        done
+    fi
+    awk -v leases="$DHCP_LEASES" -v arp="$ARP_FILE" \
+        -v names="$_names" -v hosts="$_hosts" -v wifi="$_wifi" '
+        function vendor(mac,   oui) {
+            oui=toupper(substr(mac,1,8))
+            if (oui in V) return V[oui]
+            return "" }
+        function esc(t) { gsub(/\\/,"\\\\",t); gsub(/"/,"\\\"",t); return t }
+        function emit(mac, ip, host, source, expires,   kind, disp, vend, conn, sig, on) {
+            mac=tolower(mac); vend=vendor(mac)
+            if (mac in alias) { kind=alias_kind[mac]; disp=alias[mac] }
+            else if (host!="" && host!="*") { kind="hostname"; disp=host }
+            else if (ip in hostname_by_ip) { kind="hosts"; disp=hostname_by_ip[ip] }
+            else if (substr(mac,2,1) ~ /[26AaEe]/) { kind="random"; disp="未知设备（随机MAC）" }
+            else if (vend!="") { kind="vendor"; disp=vend " 设备" }
+            else { kind="unknown"; disp="未知设备" }
+            conn="unknown"; sig="null"; on="false"
+            if (mac in wband) { conn=wband[mac]; on="true";
+                if (wsig[mac] ~ /^-?[0-9]+$/) sig=wsig[mac] }
+            else if (mac in arp_iface) { on="true";
+                if (arp_iface[mac] ~ /^eth/) conn="wired";
+                else if (arp_iface[mac] ~ /^wl/) conn="wifi" }
+            printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\",\"online\":%s,\"connection\":\"%s\",\"signal_dbm\":%s,\"rx_rate\":%s,\"tx_rate\":%s,\"conn_s\":%s,\"lease_expires\":%s}",
+                (count++?",":""), mac, ip, esc(disp), kind, vend, source, on, conn, sig,
+                (wrx[mac] ~ /^[0-9.]+$/ ? wrx[mac] : "null"),
+                (wtx[mac] ~ /^[0-9.]+$/ ? wtx[mac] : "null"),
+                (wconn[mac] ~ /^[0-9]+$/ ? wconn[mac] : "null"),
+                (expires ~ /^[0-9]+$/ ? expires : "null") }
+        BEGIN {
+            split("00:03:93 Apple|00:0A:27 Apple|3C:07:54 Apple|AC:DE:48 Apple|F0:18:98 Apple|" \
+              "00:12:47 Samsung|5C:3C:27 Samsung|8C:77:12 Samsung|00:E0:FC Huawei|48:DB:50 Huawei|F4:DC:F9 Honor|" \
+              "64:09:80 Xiaomi|78:11:DC Xiaomi|F8:A4:5F Xiaomi|50:C7:BF TP-Link|64:66:B3 TP-Link|" \
+              "00:1B:21 Intel|3C:FD:FE Intel|8C:8D:28 Intel|00:E0:4C Realtek|24:0A:C4 Espressif|" \
+              "30:AE:A4 Espressif|84:CC:A8 Espressif|B8:27:EB Raspberry Pi|DC:A6:32 Raspberry Pi|" \
+              "E4:5F:01 Raspberry Pi|3C:5A:B4 Google|F4:F5:D8 Google|00:FC:8B Amazon|44:65:0D Amazon|" \
+              "00:15:5D Microsoft|7C:1E:52 Microsoft|00:14:22 Dell|F8:BC:12 Dell|54:EE:75 Lenovo|" \
+              "1C:87:2C ASUSTek|00:0C:76 Foxconn|00:15:AF AzureWave|00:04:4B NVIDIA|00:1D:0F TP-Link", pairs, "|")
+            for (i in pairs) { split(pairs[i], kv, " "); V[kv[1]]=substr(pairs[i],10) }
+            nn=split(names, lines, "\n")
+            for (i=1;i<=nn;i++) { if (split(lines[i], f, "\t")>=3 && !(f[1] in alias)) {
+                alias[f[1]]=f[2]; alias_kind[f[1]]=f[3] } }
+            nn=split(hosts, lines, "\n")
+            for (i=1;i<=nn;i++) { if (split(lines[i], f, "\t")>=2 && !(f[1] in hostname_by_ip))
+                hostname_by_ip[f[1]]=f[2] }
+            nn=split(wifi, lines, "\n")
+            for (i=1;i<=nn;i++) { if (split(lines[i], f, "\t")>=2) {
+                wband[f[1]]=f[2]; wsig[f[1]]=f[3]; wrx[f[1]]=f[4]; wtx[f[1]]=f[5]; wconn[f[1]]=f[6] } }
+            while ((getline line < arp) > 0) {
+                n=split(line, f, /[ \t]+/)
+                if (n>=6 && f[3]=="0x2" && f[4]!="00:00:00:00:00:00") {
+                    arp_iface[tolower(f[4])]=f[6]
+                    if (!(tolower(f[4]) in arp_ip)) {
+                        arp_ip[tolower(f[4])]=f[1]; arp_order[++arp_n]=tolower(f[4]) } } }
+            while ((getline line < leases) > 0) {
+                n=split(line, f, /[ \t]+/)
+                if (n>=4 && !(tolower(f[2]) in seen)) {
+                    seen[tolower(f[2])]=1; emit(f[2], f[3], f[4], "dhcp", f[1]) } }
+            # ARP 里有但没租约的（静态 IP 等）也并进来
+            for (i=1;i<=arp_n;i++) {
+                m=arp_order[i]
+                if (!(m in seen)) { seen[m]=1; emit(m, arp_ip[m], "*", "arp", "") } }
+        }' 2>/dev/null
+}
+
 # --- 日志框终端：默认关，开启须确认（前端弹确认 + 接口要 confirm=1）---
 # 开启后登录会话可在日志框输入任意 shell 命令（root），等同 SSH 权限，
 # 所以默认关、开关落 config/terminal.conf（600），命令审计落 state。
@@ -348,7 +464,7 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run)
+    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -358,47 +474,7 @@ case "$action" in
                 flash="$(df -k "$DATA_DIR" 2>/dev/null | awk 'NR==2{print $2","$4}')"
                 uptime_s="$(awk '{print int($1)}' /proc/uptime 2>/dev/null)"
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
-                # 设备名：租约主机名优先；没报主机名的（多是手机随机
-                # MAC）本地没有别的来源（小米 devicelist 只有时间戳、
-                # 无 mDNS、ubus 租约为空，真机核查过），按随机 MAC/
-                # OUI 厂商/未知设备兜底不留空；ARP 里有但没租约的
-                # （静态 IP 等）也并进来。
-                devices="$(awk -v leases="$DHCP_LEASES" -v arp="$ARP_FILE" '
-                    function vendor(mac,   oui) {
-                        oui=toupper(substr(mac,1,8))
-                        if (oui in V) return V[oui]
-                        return "" }
-                    function emit(mac, ip, name, source,   kind, vend, disp) {
-                        vend=vendor(mac)
-                        if (name!="" && name!="*") { kind="hostname"; disp=name }
-                        else if (substr(mac,2,1) ~ /[26AaEe]/) {
-                            kind="random"; disp="未知设备（随机MAC）" }
-                        else if (vend!="") { kind="vendor"; disp=vend " 设备" }
-                        else { kind="unknown"; disp="未知设备" }
-                        gsub(/\\/,"\\\\",disp); gsub(/"/,"\\\"",disp)
-                        printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\"}",
-                            (count++?",":""), mac, ip, disp, kind, vend, source }
-                    BEGIN {
-                        split("00:03:93 Apple|00:0A:27 Apple|3C:07:54 Apple|AC:DE:48 Apple|" \
-                          "00:12:47 Samsung|5C:3C:27 Samsung|00:E0:FC Huawei|48:DB:50 Huawei|" \
-                          "64:09:80 Xiaomi|78:11:DC Xiaomi|F8:A4:5F Xiaomi|50:C7:BF TP-Link|" \
-                          "64:66:B3 TP-Link|00:1B:21 Intel|3C:FD:FE Intel|8C:8D:28 Intel|" \
-                          "00:E0:4C Realtek|24:0A:C4 Espressif|30:AE:A4 Espressif|84:CC:A8 Espressif|" \
-                          "B8:27:EB Raspberry Pi|DC:A6:32 Raspberry Pi|E4:5F:01 Raspberry Pi|" \
-                          "3C:5A:B4 Google|F4:F5:D8 Google|00:FC:8B Amazon|44:65:0D Amazon|" \
-                          "00:15:5D Microsoft|7C:1E:52 Microsoft|00:14:22 Dell|F8:BC:12 Dell|" \
-                          "54:EE:75 Lenovo|1C:87:2C ASUSTek|00:0C:76 Foxconn|00:15:AF AzureWave", pairs, "|")
-                        for (i in pairs) { split(pairs[i], kv, " "); V[kv[1]]=substr(pairs[i],10) }
-                        while ((getline line < leases) > 0) {
-                            n=split(line, f, /[ \t]+/)
-                            if (n>=4) { seen[tolower(f[2])]=1; emit(f[2], f[3], f[4], "dhcp") } }
-                        while ((getline line < arp) > 0) {
-                            n=split(line, f, /[ \t]+/)
-                            # /proc/net/arp: IP 类型 标志 MAC 掩码 接口；只收完整条目
-                            if (n>=6 && f[3]=="0x2" && f[4]!="00:00:00:00:00:00" \
-                                && !(tolower(f[4]) in seen))
-                                emit(f[4], f[1], "*", "arp") }
-                    }' 2>/dev/null)"
+                devices="$(devices_json)"
                 header_json
                 printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"devices":[%s]}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
@@ -585,6 +661,27 @@ $cron_note"
                 printf '{"ok":%s,"output":"%s"%s}\n' \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
                     "$(json_escape_text "$out")" "$extra"
+                ;;
+            device-rename)
+                need_post
+                _mac="$(param mac | tr 'A-Z' 'a-z')"
+                case "$_mac" in
+                    [0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]) ;;
+                    *) fail 400 "MAC 不对" ;;
+                esac
+                _name="$(param name)"
+                [ "${#_name}" -le 64 ] || fail 400 "名字太长（上限 64 字符）"
+                case "$_name" in *"
+"*|*"	"*) fail 400 "名字不能带换行" ;; esac
+                mkdir -p "$CONFIG_DIR" || fail 500 "配置目录写不了"
+                _tmp="$DEVICE_NAMES_CONF.tmp.$$"
+                if [ -f "$DEVICE_NAMES_CONF" ]; then
+                    grep -v "^$_mac=" "$DEVICE_NAMES_CONF" > "$_tmp" || true
+                else : > "$_tmp"; fi
+                [ -n "$_name" ] && printf '%s=%s\n' "$_mac" "$_name" >> "$_tmp"
+                chmod 600 "$_tmp"; mv "$_tmp" "$DEVICE_NAMES_CONF"; chmod 600 "$DEVICE_NAMES_CONF"
+                header_json
+                printf '{"ok":true,"mac":"%s","name":"%s"}\n' "$_mac" "$(json_escape_text "$_name")"
                 ;;
             terminal-state)
                 header_json

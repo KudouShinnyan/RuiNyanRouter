@@ -427,6 +427,39 @@ grep -q 'parseFwRoutes(t.items' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'route-chips' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"featDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && ok "web 相关工具卡片挂API/兼容徽标" || bad "web 相关工具卡片挂API/兼容徽标"
+# 设备名补齐：别名改名/UCI静态名/ethers/WiFi连接与信号（假 iwinfo/uci）
+cat > "$TMP/bin/iwinfo" <<'EOS'
+#!/bin/sh
+if [ $# -eq 0 ]; then echo "wl0 ESSID: x"; echo "wl1 ESSID: y"; exit 0; fi
+if [ "$1" = "wl0" ]; then
+  printf 'ifname: wl0\nchannel: 44\nCLIENT_MAC |PHY|SECU|RSSI|NOISE|SNR|RX_RATE|a|b|c|d|TX_RATE|e|f|g|h|IDLE|MBAND|CONN_T|MAX\n'
+  printf '3c:07:54:11:22:33 ax WPA2 -49 -95 46 175.0 0 0 0 0 1921.0 0 0 0 0 0 0 3600 2401\n'
+elif [ "$1" = "wl1" ]; then
+  printf '64:09:80:77:88:99  -61 dBm / -95 dBm (SNR 34)  120 ms ago\n'
+fi
+EOS
+cat > "$TMP/bin/uci" <<'EOS'
+#!/bin/sh
+if [ "$2" = "show" ] && [ "$3" = "dhcp" ]; then
+  echo "dhcp.@host[0].mac='00:11:22:33:44:55'"
+  echo "dhcp.@host[0].name='nas-box'"
+fi
+EOS
+chmod +x "$TMP/bin/iwinfo" "$TMP/bin/uci"
+printf 'b8:27:eb:aa:bb:cc pi-box\n' > "$TMP/ethers"
+export ETHERS_FILE="$TMP/ethers" HOSTS_SYS_FILE="$TMP/no-hosts"
+_body='mac=02%3A2e%3Acb%3A44%3A55%3A66&name=My%20Phone'
+out="$(printf '%s' "$_body" | cgi POST 'action=device-rename' "${#_body}" "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'My Phone'*) ok "web 设备改名落别名" ;; *) bad "web 设备改名落别名" ;; esac
+out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
+case "$out" in *'"name":"My Phone","name_kind":"alias"'*) ok "web 设备名别名优先于随机MAC" ;; *) bad "web 设备名别名优先于随机MAC" ;; esac
+case "$out" in *'"name":"nas-box","name_kind":"static"'*) ok "web 设备名UCI静态租约名" ;; *) bad "web 设备名UCI静态租约名" ;; esac
+case "$out" in *'"name":"pi-box","name_kind":"ethers"'*) ok "web 设备名ethers" ;; *) bad "web 设备名ethers" ;; esac
+case "$out" in *'"connection":"wifi-5g","signal_dbm":-49'*) ok "web 设备WiFi频段与信号" ;; *) bad "web 设备WiFi频段与信号" ;; esac
+out="$(env DHCP_LEASES="$TMP/dhcp.leases" PROC_NET_ARP="$TMP/arp" UCI_BIN="$TMP/bin/uci" ETHERS_FILE="$TMP/ethers" sh "$ROOT/tools/device-watch/device-watch.sh" list)"
+case "$out" in *'My Phone'*) case "$out" in *'nas-box'*) ok "device-watch 列表用别名与静态名" ;; *) bad "device-watch 列表用别名与静态名" ;; esac ;; *) bad "device-watch 列表用别名与静态名" ;; esac
+rm -f "$TMP/bin/iwinfo" "$TMP/bin/uci"
+unset ETHERS_FILE HOSTS_SYS_FILE
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认

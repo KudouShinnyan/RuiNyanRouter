@@ -117,6 +117,27 @@ base_cmd() { # 处理 enable/disable，命中返回 0
 
 DHCP_LEASES="${DHCP_LEASES:-/tmp/dhcp.leases}"
 PROC_NET_ARP="${PROC_NET_ARP:-/proc/net/arp}"
+ETHERS_FILE="${ETHERS_FILE:-/etc/ethers}"
+UCI_BIN="${UCI_BIN:-uci}"
+# 设备名优先级（参考米家设备列表呈现，通用来源自研）：
+# 用户别名 config/device-names.conf > UCI 静态租约名 > /etc/ethers > DHCP 主机名
+resolve_name() { # resolve_name <mac小写> <租约主机名>
+    _n="$(kv_get "$CONFIG_DIR/device-names.conf" "$1" '')"
+    [ -n "$_n" ] && { printf '%s' "$_n"; return; }
+    if command -v "$UCI_BIN" >/dev/null 2>&1; then
+        _n="$("$UCI_BIN" -q show dhcp 2>/dev/null | awk -v mac="$1" '
+            function unq(v){ gsub(/^'\''|'\''$/,"",v); return v }
+            /\.mac=/ { sec=$0; sub(/\.mac=.*/,"",sec); m[sec]=tolower(unq(substr($0,index($0,"=")+1))) }
+            /\.name=/ { sec=$0; sub(/\.name=.*/,"",sec); nm[sec]=unq(substr($0,index($0,"=")+1)) }
+            END { for (k in m) if (m[k]==mac && nm[k]!="") { print nm[k]; exit } }')"
+        [ -n "$_n" ] && { printf '%s' "$_n"; return; }
+    fi
+    if [ -f "$ETHERS_FILE" ]; then
+        _n="$(awk -v mac="$1" 'tolower($1)==mac && $2!="" {print $2; exit}' "$ETHERS_FILE")"
+        [ -n "$_n" ] && { printf '%s' "$_n"; return; }
+    fi
+    if [ -n "${2:-}" ] && [ "$2" != "*" ]; then printf '%s' "$2"; else printf '-'; fi
+}
 
 usage() {
     cat <<'EOF'
@@ -129,8 +150,8 @@ usage() {
 EOF
 }
 
-# 输出每行: mac ip hostname online(1/0)；以 DHCP 租约为主，ARP 判在线，
-# ARP 里有但没租约的也列（主机名 -）
+# 输出每行: mac<TAB>ip<TAB>设备名<TAB>online(1/0)（名字可带空格故用 tab）；
+# 以 DHCP 租约为主，ARP 判在线，ARP 里有但没租约的也列
 snapshot() {
     arp_online=""
     if [ -f "$PROC_NET_ARP" ]; then
@@ -145,15 +166,15 @@ snapshot() {
             seen="$seen $mac"
             online=0
             printf '%s\n' "$arp_online" | grep -qx "$mac" && online=1
-            [ -n "${host:-}" ] && [ "$host" != "*" ] || host="-"
-            printf '%s %s %s %s\n' "$mac" "$ip" "$host" "$online"
+            host="$(resolve_name "$mac" "${host:-}")"
+            printf '%s\t%s\t%s\t%s\n' "$mac" "$ip" "$host" "$online"
         done < "$DHCP_LEASES"
     fi
     if [ -f "$PROC_NET_ARP" ]; then
         awk 'NR>1 && $3!="0x0" && $4!="00:00:00:00:00:00" {print tolower($4), $1}' "$PROC_NET_ARP" |
         while read -r mac ip; do
             case " $seen " in *" $mac "*) continue ;; esac
-            printf '%s %s - 1\n' "$mac" "$ip"
+            printf '%s\t%s\t%s\t1\n' "$mac" "$ip" "$(resolve_name "$mac" -)"
         done
     fi
 }
@@ -162,7 +183,7 @@ do_check() {
     mkdir -p "$STATE_DIR"
     snap_file="$STATE_DIR/device-watch.snapshot"
     cur="$(snapshot | sort)"
-    online_macs="$(printf '%s\n' "$cur" | awk '$4==1 {print $1}' | sort -u)"
+    online_macs="$(printf '%s\n' "$cur" | awk -F'\t' '$4==1 {print $1}' | sort -u)"
     state_set last_check "$(now_str)"
     if [ ! -f "$snap_file" ]; then
         printf '%s\n' "$cur" > "$snap_file"; chmod 600 "$snap_file"
@@ -170,7 +191,7 @@ do_check() {
         echo "首次快照已建（在线 $(printf '%s' "$online_macs" | grep -c . || true) 台），不通知。"
         return 0
     fi
-    prev_online="$(awk '$4==1 {print $1}' "$snap_file" | sort -u)"
+    prev_online="$(awk -F'\t' '$4==1 {print $1}' "$snap_file" | sort -u)"
     joined=""; left=""
     for m in $online_macs; do
         printf '%s\n' "$prev_online" | grep -qx "$m" || joined="$joined $m"
@@ -188,11 +209,12 @@ do_check() {
     state_set last_result changed
     # 提醒带主机名/IP，不只 MAC（从本次/上次快照查）
     describe() { # describe <mac> <快照文本>
-        line="$(printf '%s\n' "$2" | awk -v m="$1" '$1==m {print; exit}')"
+        line="$(printf '%s\n' "$2" | awk -F'\t' -v m="$1" '$1==m {print; exit}')"
         if [ -n "$line" ]; then
-            set -- $line
-            if [ "${3:-}" != "-" ] && [ -n "${3:-}" ]; then printf '%s(%s %s)' "$3" "$2" "$1"
-            else printf '%s(%s)' "$2" "$1"; fi
+            _ip="$(printf '%s' "$line" | cut -f2)"
+            _nm="$(printf '%s' "$line" | cut -f3)"
+            if [ "$_nm" != "-" ] && [ -n "$_nm" ]; then printf '%s(%s %s)' "$_nm" "$_ip" "$1"
+            else printf '%s(%s)' "$_ip" "$1"; fi
         else printf '%s' "$1"; fi
     }
     msg=""
@@ -209,7 +231,7 @@ case "${1:-status}" in
     enable|disable) base_cmd "$1" ;;
     list)
         printf '%-18s %-16s %-20s %s\n' MAC IP 主机名 状态
-        snapshot | sort | while read -r mac ip host online; do
+        snapshot | sort | while IFS="$(printf '\t')" read -r mac ip host online; do
             [ "$online" = "1" ] && st=在线 || st=离线
             printf '%-18s %-16s %-20s %s\n' "$mac" "$ip" "$host" "$st"
         done ;;
