@@ -560,10 +560,12 @@ export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
 out="$(env TAILSCALE_BIN="$TMP/no-tailscale" WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
 case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*) ok "没装 Tailscale 展示局域网 IP+域名" ;; *) bad "没装 Tailscale 展示局域网 IP+域名" ;; esac
 case "$out" in *"Tailscale 打开"*|*"Tailscale IP 打开"*) bad "没装 Tailscale 不硬凑 tailnet 地址" ;; *) ok "没装 Tailscale 不硬凑 tailnet 地址" ;; esac
-cat > "$TMP/bin/tailscale" <<'EOS'
+cat > "$TMP/bin/tailscale" <<EOS
 #!/bin/sh
+echo call >> "$TMP/tailscale-calls.log"
 echo '{"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":["100.64.0.5"],"PrimaryRoutes":["192.168.1.0/24"]}}'
 EOS
+: > "$TMP/tailscale-calls.log"
 chmod +x "$TMP/bin/tailscale"
 export TAILSCALE_BIN="$TMP/bin/tailscale" WEB_UI_LAN_IP=192.168.1.1
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
@@ -577,7 +579,16 @@ case "$out" in *"不重复补"*) ok "home-host 已有映射不重复补" ;; *) b
     && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"home":{"host":"ruinyan.home","state":"active"'*'"lan_url":"http://ruinyan.home:18080/"'*'"magicdns":"router-test.example.ts.net"'*'"subnet_route":"yes"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "web 配置页显示局域网+Tailscale 两种地址" ;; *) bad "web 配置页显示局域网+Tailscale 两种地址" ;; esac
+[ -f "$RUINYAN_ROUTER_CONFIG/home-host.done" ] \
+    && ok "home-host 补齐后记完成标记" || bad "home-host 补齐后记完成标记"
+calls_before="$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')"
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+[ "$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')" = "$calls_before" ] \
+    && ok "home-host 有标记打开界面不再探测" || bad "home-host 有标记打开界面不再探测"
 export WEB_UI_LAN_IP=192.168.1.2
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+case "$out" in *'"state":"stale"'*) ok "home-host 局域网 IP 变才复查" ;; *) bad "home-host 局域网 IP 变才复查" ;; esac
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host status)"
 case "$out" in *"状态: stale"*"Split DNS"*) ok "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; *) bad "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; esac
 sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure >/dev/null

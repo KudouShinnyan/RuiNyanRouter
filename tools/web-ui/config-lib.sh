@@ -266,6 +266,7 @@ hosts_apply() {
 # （只有注释，挂上不影响解析，之后编辑保存直接生效），校验后挂载，
 # 挂完回读 UCI 验证真的挂上了才报成功。rc 同 hosts_apply。
 hosts_mount() {
+    home_host_marker_clear
     if [ ! -f "$HOSTS_FILE" ]; then
         mkdir -p "$CONFIG_DIR" || { echo "建配置目录失败（权限？），没挂载"; return 2; }
         printf '# RuiNyanRouter hosts，一行一条：IP 域名\n' > "$HOSTS_FILE" \
@@ -304,6 +305,7 @@ hosts_install_file() { # 原子装入 $1 为正式 hosts
 # （keep 保留我们的/drop 用米家的）；有冲突没选 rc=3 不保存。
 # 其余 rc 同 hosts_apply（0 生效/2 已存未挂/1 失败已回滚），消息打 stdout。
 hosts_save() {
+    home_host_marker_clear
     errs="$(hosts_validate_file "$1")" || { printf '%s\n' "$errs"; return 1; }
     mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了，没保存"; return 1; }
     cleaned="$CONFIG_DIR/.hosts-cleaned.$$"
@@ -344,6 +346,7 @@ hosts_save() {
     return "$rc"
 }
 hosts_rollback() { # 回到最近一份备份；回滚前先把当前版也备份一份
+    home_host_marker_clear
     bak="$(hosts_latest_backup)"
     [ -n "$bak" ] && [ -f "$bak" ] || { echo "没有可回滚的备份"; return 1; }
     cur_bak="$(hosts_backup_current)" || { echo "备份当前版失败，没回滚"; return 1; }
@@ -451,7 +454,7 @@ home_host_strip() { # home_host_strip <源> <目标>
 }
 # ensure：写入/更新映射并挂 dnsmasq。rc=0 生效或已生效（米家同 IP
 # 去重也算）；rc=2 已存未挂；rc=3 冲突没改；rc=1 失败。
-home_host_ensure() {
+home_host_ensure_inner() {
     st_line="$(home_host_state)"
     st="$(printf '%s' "$st_line" | cut -f1)"
     lan="$(printf '%s' "$st_line" | cut -f2)"
@@ -498,9 +501,16 @@ home_host_ensure() {
     fi
     return "$rc"
 }
+home_host_ensure() {
+    home_host_ensure_inner; rc=$?
+    # 补齐后记完成标记（没装 Tailscale 时 info 不记，刷新仍探测）
+    [ "$rc" = "0" ] && home_host_info >/dev/null
+    return "$rc"
+}
 # remove：去掉我们 hosts 里的 ruinyan.home（停用/卸载可选移除）。
 # 米家那份不动并明说。rc 同 hosts_save；本来没有 rc=0。
 home_host_remove() {
+    home_host_marker_clear
     our="$(home_host_ips_in "$HOSTS_FILE" | head -n 1)"
     sys=""; sysf="$(system_hosts_path)"
     [ -n "$sysf" ] && sys="$(home_host_ips_in "$sysf" | head -n 1)"
@@ -524,6 +534,54 @@ home_host_remove() {
         echo "$HOME_HOST 没移除成：$out"
     fi
     return "$rc"
+}
+# 完成标记：映射生效且 tailnet 地址已知才记。之后打开界面走标记
+# 缓存、不再每次查 hosts/Tailscale；只有局域网 IP 变化（便宜地比
+# 一下 UCI）、安装/卸载动作、hosts 改动才复查。没装 Tailscale 时
+# 不记完成，刷新仍探测，事后装上自动补齐再记标记。
+HOME_MARKER="$CONFIG_DIR/home-host.done"
+home_host_marker_clear() { rm -f "$HOME_MARKER"; }
+home_host_marker_write() { # home_host_marker_write <state> <lan> <our> <sys> <dns> <tip> <subnet>
+    case "$1" in active|system) ;; *) return 0 ;; esac
+    [ -n "$6" ] || [ -n "$5" ] || return 0
+    mkdir -p "$CONFIG_DIR" || return 0
+    tmp="$HOME_MARKER.tmp.$$"
+    {
+        printf 'state=%s\n' "$1"; printf 'lan_ip=%s\n' "$2"
+        printf 'our_ip=%s\n' "$3"; printf 'system_ip=%s\n' "$4"
+        printf 'magicdns=%s\n' "$5"; printf 'tailnet_ip=%s\n' "$6"
+        printf 'subnet_route=%s\n' "$7"
+    } > "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$HOME_MARKER"
+}
+# 一行信息：state lan our sys applied magicdns tailnet subnet
+# 有完成标记且局域网 IP 没变直接回缓存，不查 hosts/Tailscale。
+home_host_info() {
+    if [ -f "$HOME_MARKER" ]; then
+        m_state="$(cfg_get_from "$HOME_MARKER" state '')"
+        m_lan="$(cfg_get_from "$HOME_MARKER" lan_ip '')"
+        cur_lan="$(home_host_lan_ip)"
+        if [ -n "$m_lan" ] && [ "$m_lan" = "$cur_lan" ]; then
+            printf '%s\t%s\t%s\t%s\ttrue\t%s\t%s\t%s\n' "$m_state" "$m_lan" \
+                "$(cfg_get_from "$HOME_MARKER" our_ip '')" \
+                "$(cfg_get_from "$HOME_MARKER" system_ip '')" \
+                "$(cfg_get_from "$HOME_MARKER" magicdns '')" \
+                "$(cfg_get_from "$HOME_MARKER" tailnet_ip '')" \
+                "$(cfg_get_from "$HOME_MARKER" subnet_route '')"
+            return
+        fi
+        home_host_marker_clear
+    fi
+    hh="$(home_host_state)"; ts="$(home_host_tailnet_info)"
+    st="$(printf '%s' "$hh" | cut -f1)"; lan="$(printf '%s' "$hh" | cut -f2)"
+    our="$(printf '%s' "$hh" | cut -f3)"; sys="$(printf '%s' "$hh" | cut -f4)"
+    dns="$(printf '%s' "$ts" | cut -f1)"; tip="$(printf '%s' "$ts" | cut -f2)"
+    subnet="$(printf '%s' "$ts" | cut -f3)"
+    applied=false; hosts_applied && applied=true
+    if [ "$applied" = "true" ] || [ "$st" = "system" ]; then
+        home_host_marker_write "$st" "$lan" "$our" "$sys" "$dns" "$tip" "$subnet"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$st" "$lan" "$our" "$sys" "$applied" "$dns" "$tip" "$subnet"
 }
 # Tailscale 侧信息：magicdns<TAB>tailnet_ip<TAB>subnet_route(yes|no|空)
 # 读本机 tailscale CLI status --json 的 Self；找不到/没登录回空字段，

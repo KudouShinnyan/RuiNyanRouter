@@ -101,20 +101,19 @@ system_hosts_json() {
     fi
 }
 # ruinyan.home 映射信息：局域网地址 + Tailscale 侧 MagicDNS/tailnet IP
-home_host_json() { # home_host_json <实际端口>
-    hh="$(home_host_state)"
-    ts="$(home_host_tailnet_info)"
+home_host_json() { # home_host_json <实际端口>；有完成标记走缓存不探测
+    info="$(home_host_info)"
     printf '{"host":"ruinyan.home","state":"%s","lan_ip":"%s","our_ip":"%s","system_ip":"%s","applied":%s,"lan_url":"http://ruinyan.home:%s/","magicdns":"%s","tailnet_ip":"%s","subnet_route":"%s","tailscale_url":"%s"}' \
-        "$(printf '%s' "$hh" | cut -f1)" \
-        "$(printf '%s' "$hh" | cut -f2)" \
-        "$(printf '%s' "$hh" | cut -f3)" \
-        "$(printf '%s' "$hh" | cut -f4)" \
-        "$(hosts_applied && echo true || echo false)" \
+        "$(printf '%s' "$info" | cut -f1)" \
+        "$(printf '%s' "$info" | cut -f2)" \
+        "$(printf '%s' "$info" | cut -f3)" \
+        "$(printf '%s' "$info" | cut -f4)" \
+        "$(printf '%s' "$info" | cut -f5)" \
         "$1" \
-        "$(json_escape "$(printf '%s' "$ts" | cut -f1)")" \
-        "$(printf '%s' "$ts" | cut -f2)" \
-        "$(printf '%s' "$ts" | cut -f3)" \
-        "$(ts_dns="$(printf '%s' "$ts" | cut -f1)"; ts_ip="$(printf '%s' "$ts" | cut -f2)"; \
+        "$(json_escape "$(printf '%s' "$info" | cut -f6)")" \
+        "$(printf '%s' "$info" | cut -f7)" \
+        "$(printf '%s' "$info" | cut -f8)" \
+        "$(ts_dns="$(printf '%s' "$info" | cut -f6)"; ts_ip="$(printf '%s' "$info" | cut -f7)"; \
            if [ -n "$ts_dns" ]; then printf 'http://%s:%s/' "$ts_dns" "$1"; \
            elif [ -n "$ts_ip" ]; then printf 'http://%s:%s/' "$ts_ip" "$1"; fi)"
 }
@@ -477,6 +476,8 @@ case "$action" in
                     else
                         out="$(sh "$CARD" uninstall --keep-config 2>&1)"; rc=$?
                     fi
+                    # 卸载动作后清完成标记，下次打开界面复查补展示
+                    [ "$rc" = "0" ] && [ -n "$LIB" ] && home_host_marker_clear
                 elif [ "$cmd" = "restart" ] || [ "$cmd" = "stop" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
                     out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
