@@ -566,7 +566,7 @@ echo call >> "$TMP/tailscale-calls.log"
 cat <<'JSON'
 {"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":[
 "100.64.0.5"],"PrimaryRoutes":[
-"192.168.1.0/24"]}}
+"192.168.1.0/24"]},"Peer":{"nodekey:x":{"DNSName":"phone.example.ts.net.","TailscaleIPs":["100.64.0.99"]}}}
 JSON
 EOS
 : > "$TMP/tailscale-calls.log"

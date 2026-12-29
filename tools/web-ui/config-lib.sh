@@ -635,8 +635,10 @@ home_host_tailnet_info() {
             *) tip="" ;; esac
         printf '\t%s\t\n' "$tip"; return
     fi
-    # 真机 status --json 是多行 pretty JSON，数组跨行：先压成一行再解析
-    flat="$(printf '%s' "$json" | tr '\n' ' ')"
+    # 真机 status --json 是多行 pretty JSON，数组跨行：先压成一行；
+    # 只取 Self 段（Peer 在后面，贪婪匹配会误取别的节点的
+    # MagicDNS/tailnet IP，真机实测误取手机节点）
+    flat="$(printf '%s' "$json" | tr '\n' ' ' | awk '{ i=index($0, "\"Peer\""); if (i>0) $0=substr($0,1,i-1); print }')"
     dns="$(printf '%s' "$flat" | sed -n 's/.*"DNSName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed 's/\.$//')"
     tip="$(printf '%s' "$flat" | sed -n 's/.*"TailscaleIPs"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p')"
     case "$tip" in 100.*) ;; *) tip="" ;; esac
