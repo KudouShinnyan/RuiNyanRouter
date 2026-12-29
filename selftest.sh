@@ -567,8 +567,12 @@ EOS
 chmod +x "$TMP/bin/tailscale"
 export TAILSCALE_BIN="$TMP/bin/tailscale" WEB_UI_LAN_IP=192.168.1.1
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
-case "$out" in *"ruinyan.home 已"*"已挂载到 dnsmasq"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
+case "$out" in *"ruinyan.home 已"*"挂载"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
+restarts_before="$(grep -c 'dnsmasq restart' "$UCI_STATE.log" || true)"
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
+case "$out" in *"不重复补"*) ok "home-host 已有映射不重复补" ;; *) bad "home-host 已有映射不重复补" ;; esac
+[ "$(grep -c 'dnsmasq restart' "$UCI_STATE.log" || true)" = "$restarts_before" ] \
+    && ok "home-host 已有映射不重启 dnsmasq" || bad "home-host 已有映射不重启 dnsmasq"
 [ "$(grep -c 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts")" = "1" ] \
     && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"

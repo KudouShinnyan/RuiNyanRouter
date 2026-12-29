@@ -468,6 +468,12 @@ home_host_ensure() {
             echo "$HOME_HOST 冲突：我们的 hosts 里已有 $our（不是自动写入的条目），局域网 IP 是 $lan；不覆盖，配置页 hosts 里改掉再启用"
             return 3 ;;
         active)
+            # 已有映射不重复补：已挂载就什么都不动（不重写文件、
+            # 不重启 dnsmasq）；没挂载才补挂。IP 变了走 stale 更新。
+            if hosts_applied; then
+                echo "$HOME_HOST 已指向 $lan 并已挂载，不重复补"
+                return 0
+            fi
             out="$(hosts_mount)"; rc=$?
             echo "$HOME_HOST 已指向 $lan。$out"
             return "$rc" ;;
