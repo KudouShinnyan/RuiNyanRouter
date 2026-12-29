@@ -250,7 +250,10 @@ if sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then
 else
     ok "web 默认关拒绝启动"
 fi
-check "web enable" sh "$ROOT/tools/web-ui/web-ui.sh" enable
+out="$(env WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
+case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*"Tailscale"*) ok "web enable 写入 ruinyan.home 并明说两种打开方式" ;; *) bad "web enable 写入 ruinyan.home 并明说两种打开方式" ;; esac
+grep -q '^192.168.1.1 ruinyan.home # RuiNyanRouter$' "$RUINYAN_ROUTER_CONFIG/hosts" \
+    && ok "web enable 映射进我们自己的 hosts" || bad "web enable 映射进我们自己的 hosts"
 # 没设密码 start 时落默认密码 ruinyan（绑公网被拒也已落盘）
 env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1 || true
 grep -q "^password_sha256=$(printf 'ruinyan' | sha256sum | awk '{print $1}')$" "$RUINYAN_ROUTER_CONFIG/web-ui.conf" \
@@ -312,6 +315,7 @@ out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18080 18081' \
     WEB_UI_LAN_IP=192.168.1.1 WEB_UI_TAILNET_IP= \
     sh "$ROOT/tools/web-ui/web-ui.sh" start 2>&1)"
 case "$out" in *"18080 被占用"*"顺延到空闲端口 18082"*"实际端口 18082"*) ok "web 端口被占顺延并明说实际端口" ;; *) bad "web 端口被占顺延并明说实际端口" ;; esac
+case "$out" in *"http://192.168.1.1:18082/"*"http://ruinyan.home:18082/"*) ok "web start 按实际端口显示完整地址" ;; *) bad "web start 按实际端口显示完整地址" ;; esac
 grep -q '192.168.1.1:18082' "$UHTTPD_LOG" \
     && ok "web 顺延后绑实际端口" || bad "web 顺延后绑实际端口"
 [ "$(cat "$RUINYAN_ROUTER_WEB_STATE/web-ui.port")" = "18082" ] \
@@ -551,6 +555,81 @@ grep -q 'id="hosts-system"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"hostsDupNote"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && ok "web 米家只读区无文件隐藏+文案语言包齐" || bad "web 米家只读区无文件隐藏+文案语言包齐"
 export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
+# ruinyan.home：ensure 写入/幂等/IP 变更新标记条/米家去重冲突/移除
+cat > "$TMP/bin/tailscale" <<'EOS'
+#!/bin/sh
+echo '{"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":["100.64.0.5"],"PrimaryRoutes":["192.168.1.0/24"]}}'
+EOS
+chmod +x "$TMP/bin/tailscale"
+export TAILSCALE_BIN="$TMP/bin/tailscale" WEB_UI_LAN_IP=192.168.1.1
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
+case "$out" in *"ruinyan.home 已写入"*"已挂载到 dnsmasq"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
+[ "$(grep -c 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts")" = "1" ] \
+    && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+case "$out" in *'"home":{"host":"ruinyan.home","state":"active"'*'"lan_url":"http://ruinyan.home:18080/"'*'"magicdns":"router-test.example.ts.net"'*'"subnet_route":"yes"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "web 配置页显示局域网+Tailscale 两种地址" ;; *) bad "web 配置页显示局域网+Tailscale 两种地址" ;; esac
+export WEB_UI_LAN_IP=192.168.1.2
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host status)"
+case "$out" in *"状态: stale"*"Split DNS"*) ok "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; *) bad "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; esac
+sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure >/dev/null
+grep -q '^192.168.1.2 ruinyan.home # RuiNyanRouter$' "$RUINYAN_ROUTER_CONFIG/hosts" \
+    && ok "home-host 标记条随局域网 IP 更新" || bad "home-host 标记条随局域网 IP 更新"
+# 米家同 IP 去重：移除我们的后 ensure 不重复写
+out="$(post_cgi home-host 'op=remove&confirm=1')"
+case "$out" in *'"ok":true'*'已从我们的 hosts 移除'*) ok "web 配置页移除映射" ;; *) bad "web 配置页移除映射" ;; esac
+printf '192.168.1.2 ruinyan.home\n' > "$TMP/custom_hosts"
+export SYSTEM_HOSTS_FILE="$TMP/custom_hosts"
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
+case "$out" in *"米家 hosts 里"*"去重不重复写"*) ok "home-host 米家同 IP 去重" ;; *) bad "home-host 米家同 IP 去重" ;; esac
+if grep -q 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts"; then
+    bad "home-host 去重后我们不重复存"
+else
+    ok "home-host 去重后我们不重复存"
+fi
+# 米家不同 IP 冲突：不写、不改米家
+printf '192.168.1.99 ruinyan.home\n' > "$TMP/custom_hosts"
+if sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure >/dev/null 2>&1; then
+    bad "home-host 米家冲突拒绝"
+else
+    ok "home-host 米家冲突拒绝"
+fi
+grep -q '^192.168.1.99 ruinyan.home$' "$TMP/custom_hosts" \
+    && ok "home-host 冲突不改米家文件" || bad "home-host 冲突不改米家文件"
+export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
+# 我们手写的同名不同 IP 不覆盖
+printf '192.168.1.55 ruinyan.home\n' >> "$RUINYAN_ROUTER_CONFIG/hosts"
+if sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure >/dev/null 2>&1; then
+    bad "home-host 手写冲突不覆盖"
+else
+    ok "home-host 手写冲突不覆盖"
+fi
+grep -q '^192.168.1.55 ruinyan.home$' "$RUINYAN_ROUTER_CONFIG/hosts" \
+    && ok "home-host 手写条目保留" || bad "home-host 手写条目保留"
+# disable 默认保留映射，--remove-home 可选移除；再 enable 写回
+sh "$ROOT/tools/web-ui/web-ui.sh" home-host remove >/dev/null
+sh "$ROOT/tools/web-ui/web-ui.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" disable)"
+case "$out" in *"映射保留"*) ok "web disable 默认保留映射" ;; *) bad "web disable 默认保留映射" ;; esac
+grep -q 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts" \
+    && ok "web disable 后映射还在" || bad "web disable 后映射还在"
+out="$(sh "$ROOT/tools/web-ui/web-ui.sh" disable --remove-home)"
+case "$out" in *"已从我们的 hosts 移除"*) ok "web disable --remove-home 移除映射" ;; *) bad "web disable --remove-home 移除映射" ;; esac
+if grep -q 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts"; then
+    bad "web disable --remove-home 后映射没了"
+else
+    ok "web disable --remove-home 后映射没了"
+fi
+sh "$ROOT/tools/web-ui/web-ui.sh" enable >/dev/null
+# disable 的 stop 会踢掉会话，重新登录再测提醒通道
+out="$(printf 'password=newpass99' | cgi POST 'action=login' 18)"
+token="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([^;]*\).*/\1/p')"
+grep -q 'id="home-lan-url"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="home-ts-url"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"homeHostNote"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"homeRemove"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && grep -q '"lanAccess"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && ok "web 配置页两种打开方式文案语言包齐" || bad "web 配置页两种打开方式文案语言包齐"
 # 提醒通道：默认关、保存 600、回显掩码不漏密钥、测试发送走假 curl
 out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
 case "$out" in *'"webhook":{"enabled":false'*'"telegram":{"enabled":false'*'"pushplus":{"enabled":false'*) ok "notify 默认全关" ;; *) bad "notify 默认全关" ;; esac

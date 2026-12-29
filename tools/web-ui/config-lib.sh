@@ -360,6 +360,195 @@ hosts_rollback() { # 回到最近一份备份；回滚前先把当前版也备�
     return "$rc"
 }
 
+# ---------- ruinyan.home 映射 ----------
+# 启用/启动网页界面时把 ruinyan.home 写进我们自己的增量 hosts 指向
+# 路由器局域网 IP，挂 dnsmasq，局域网设备用 http://ruinyan.home:<端口>/
+# 打开。条目带标记注释，局域网 IP 变了只更新带标记那条；用户自己写的
+# 同名不同 IP 不覆盖、报冲突。米家那份同名同 IP 去重不重复写，同名
+# 不同 IP 报冲突不改米家那份。Tailscale 侧：MagicDNS 名/tailnet IP
+# 同端口打开（界面明说）；ruinyan.home 经 tailnet 打开需在 Tailscale
+# 后台给 home 域配 Split DNS 指向路由器 + 子网路由，本地改不了后台。
+HOME_HOST="ruinyan.home"
+HOME_HOST_MARK="# RuiNyanRouter"
+is_lan_ipv4() { # 私网 IPv4（不含 tailnet 100.64/10）
+    case "$1" in
+        10.*.*.*|192.168.*.*) ;;
+        172.1[6-9].*.*|172.2[0-9].*.*|172.3[01].*.*) ;;
+        *) return 1 ;;
+    esac
+    printf '%s' "$1" | awk -F. 'NF==4 { for(i=1;i<=4;i++) if($i!~/^[0-9]+$/||$i>255) exit 1; exit 0 } {exit 1}'
+}
+home_host_lan_ip() {
+    for cand in "${WEB_UI_LAN_IP:-}" "${RUINYAN_LAN_IP:-}"; do
+        if [ -n "$cand" ] && is_lan_ipv4 "$cand"; then printf '%s\n' "$cand"; return; fi
+    done
+    if command -v "$UCI_BIN" >/dev/null 2>&1; then
+        ip="$("$UCI_BIN" -q get network.lan.ipaddr 2>/dev/null || true)"
+        if [ -n "$ip" ] && is_lan_ipv4 "$ip"; then printf '%s\n' "$ip"; return; fi
+    fi
+    # 无 UCI 时从接口地址里挑私网 IPv4（跳过 tailnet 段），br-lan 优先
+    ip -4 addr 2>/dev/null | awk '
+        /^[0-9]+:/ { iface=$2; sub(/:$/,"",iface) }
+        /inet / { a=$2; sub(/\/.*/,"",a)
+            if (a ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/) {
+                if (iface=="br-lan") { print a; found=1; exit }
+                if (!first) first=a } }
+        END { if (!found && first) print first }'
+}
+# 查某 hosts 文件里 ruinyan.home 的 IP（多个逐行），没有打印空
+home_host_ips_in() { # home_host_ips_in <文件>
+    [ -f "$1" ] || return 0
+    awk -v h="$HOME_HOST" '
+        { line=$0; sub(/#.*/, "", line); n=split(line, f, /[ \t]+/)
+          if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
+          for (i=2;i<=n;i++) if (tolower(f[i])==h) print f[1] }' "$1" | sort -u
+}
+home_host_managed_ip() { # 我们文件里带标记条目的 IP
+    [ -f "$HOSTS_FILE" ] || return 0
+    awk -v h="$HOME_HOST" -v mark="$HOME_HOST_MARK" '
+        index($0, mark) { line=$0; sub(/#.*/, "", line); n=split(line, f, /[ \t]+/)
+          if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
+          for (i=2;i<=n;i++) if (tolower(f[i])==h) print f[1] }' "$HOSTS_FILE" | head -n 1
+}
+# 状态一行：state<TAB>lan_ip<TAB>our_ip<TAB>system_ip
+# state=active|system|conflict-ours|conflict-system|stale|missing|no-lan
+home_host_state() {
+    lan="$(home_host_lan_ip)"
+    our="$(home_host_ips_in "$HOSTS_FILE" | head -n 1)"
+    sys=""; sysf="$(system_hosts_path)"
+    [ -n "$sysf" ] && sys="$(home_host_ips_in "$sysf" | head -n 1)"
+    managed="$(home_host_managed_ip)"
+    if [ -z "$lan" ]; then st="no-lan"
+    elif [ -n "$sys" ] && [ "$sys" != "$lan" ]; then st="conflict-system"
+    elif [ -n "$our" ] && [ "$our" = "$lan" ]; then st="active"
+    elif [ -n "$sys" ] && [ "$sys" = "$lan" ]; then st="system"
+    elif [ -n "$managed" ]; then st="stale"
+    elif [ -n "$our" ]; then st="conflict-ours"
+    else st="missing"; fi
+    printf '%s\t%s\t%s\t%s\n' "$st" "$lan" "$our" "$sys"
+}
+# 生成去掉 ruinyan.home token 的 hosts 内容到 $2（保留同行其他别名/注释）
+home_host_strip() { # home_host_strip <源> <目标>
+    if [ ! -f "$1" ]; then
+        printf '# RuiNyanRouter hosts，一行一条：IP 域名\n' > "$2"; return
+    fi
+    awk -v h="$HOME_HOST" '
+        { orig=$0; comment=""; hash=index(orig, "#")
+          if (hash>0) comment=substr(orig, hash)
+          line=orig; sub(/#.*/, "", line); n=split(line, f, /[ \t]+/)
+          if (f[1]=="") { for (i=1;i<n;i++) f[i]=f[i+1]; n-- }
+          if (n<2) { print orig; next }
+          kept=""; removed=0
+          for (i=2;i<=n;i++) {
+              if (f[i]=="") continue
+              if (tolower(f[i])==h) { removed=1; continue }
+              kept=kept " " f[i] }
+          if (!removed) { print orig; next }
+          if (kept=="") { if (comment!="") print comment; next }
+          out=f[1] kept
+          if (comment!="") out=out " " comment
+          print out }' "$1" > "$2"
+}
+# ensure：写入/更新映射并挂 dnsmasq。rc=0 生效或已生效（米家同 IP
+# 去重也算）；rc=2 已存未挂；rc=3 冲突没改；rc=1 失败。
+home_host_ensure() {
+    st_line="$(home_host_state)"
+    st="$(printf '%s' "$st_line" | cut -f1)"
+    lan="$(printf '%s' "$st_line" | cut -f2)"
+    our="$(printf '%s' "$st_line" | cut -f3)"
+    sys="$(printf '%s' "$st_line" | cut -f4)"
+    case "$st" in
+        no-lan)
+            echo "没检测到局域网 IP，$HOME_HOST 映射没写（网页仍可用 IP 打开）"
+            return 2 ;;
+        conflict-system)
+            echo "$HOME_HOST 冲突：米家 hosts 里是 $sys，局域网 IP 是 $lan；不改米家那份，映射没写，先在米家改掉或删掉那条"
+            return 3 ;;
+        conflict-ours)
+            echo "$HOME_HOST 冲突：我们的 hosts 里已有 $our（不是自动写入的条目），局域网 IP 是 $lan；不覆盖，配置页 hosts 里改掉再启用"
+            return 3 ;;
+        active)
+            out="$(hosts_mount)"; rc=$?
+            echo "$HOME_HOST 已指向 $lan。$out"
+            return "$rc" ;;
+        system)
+            # 米家已有同 IP：去重不重复写，只确保我们的文件挂载状态
+            # 不影响解析；没有我们的条目也照常生效
+            echo "$HOME_HOST 已在米家 hosts 里指向 $lan，去重不重复写"
+            return 0 ;;
+    esac
+    # missing/stale：去掉旧 token 后追加带标记条目，走 hosts_save
+    # 全流程（校验/米家基准去重/备份/挂载/失败回滚）
+    mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了，$HOME_HOST 映射没写"; return 1; }
+    tmp="$CONFIG_DIR/.home-host.$$"
+    home_host_strip "$HOSTS_FILE" "$tmp" || { rm -f "$tmp"; echo "生成 hosts 失败，映射没写"; return 1; }
+    printf '%s %s %s\n' "$lan" "$HOME_HOST" "$HOME_HOST_MARK" >> "$tmp"
+    out="$(hosts_save "$tmp")"; rc=$?
+    rm -f "$tmp"
+    if [ "$rc" = "0" ] || [ "$rc" = "2" ]; then
+        echo "$HOME_HOST 已写入我们的 hosts 指向 $lan。$out"
+    else
+        echo "$HOME_HOST 映射没写成：$out"
+    fi
+    return "$rc"
+}
+# remove：去掉我们 hosts 里的 ruinyan.home（停用/卸载可选移除）。
+# 米家那份不动并明说。rc 同 hosts_save；本来没有 rc=0。
+home_host_remove() {
+    our="$(home_host_ips_in "$HOSTS_FILE" | head -n 1)"
+    sys=""; sysf="$(system_hosts_path)"
+    [ -n "$sysf" ] && sys="$(home_host_ips_in "$sysf" | head -n 1)"
+    if [ -z "$our" ]; then
+        if [ -n "$sys" ]; then
+            echo "我们的 hosts 里没有 $HOME_HOST；米家 hosts 里还有 $sys，那份不改"
+        else
+            echo "我们的 hosts 里没有 $HOME_HOST，不用移除"
+        fi
+        return 0
+    fi
+    mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了，没移除"; return 1; }
+    tmp="$CONFIG_DIR/.home-host.$$"
+    home_host_strip "$HOSTS_FILE" "$tmp" || { rm -f "$tmp"; echo "生成 hosts 失败，没移除"; return 1; }
+    out="$(hosts_save "$tmp")"; rc=$?
+    rm -f "$tmp"
+    if [ "$rc" = "0" ] || [ "$rc" = "2" ]; then
+        echo "$HOME_HOST 已从我们的 hosts 移除。$out"
+        [ -n "$sys" ] && echo "米家 hosts 里还有 $HOME_HOST -> $sys，那份不改，仍会解析到那里"
+    else
+        echo "$HOME_HOST 没移除成：$out"
+    fi
+    return "$rc"
+}
+# Tailscale 侧信息：magicdns<TAB>tailnet_ip<TAB>subnet_route(yes|no|空)
+# 读本机 tailscale CLI status --json 的 Self；找不到/没登录回空字段，
+# 界面退回只显示局域网方式并明说。
+home_host_tailnet_info() {
+    bin=""
+    for cand in "${TAILSCALE_BIN:-}" /data/tailscale-bin/tailscale \
+        /tmp/tailscale-bin/tailscale "$(command -v tailscale 2>/dev/null)"; do
+        [ -n "$cand" ] && [ -x "$cand" ] && { bin="$cand"; break; }
+    done
+    [ -n "$bin" ] || { printf '\t\t\n'; return; }
+    sock=""
+    for cand in "${TAILSCALE_SOCKET:-}" /tmp/tailscaled.sock \
+        /var/run/tailscale/tailscaled.sock; do
+        [ -S "$cand" ] && { sock="--socket=$cand"; break; }
+    done
+    # shellcheck disable=SC2086
+    json="$("$bin" $sock status --json 2>/dev/null || true)"
+    [ -n "$json" ] || { printf '\t\t\n'; return; }
+    dns="$(printf '%s' "$json" | sed -n 's/.*"DNSName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/\.$//')"
+    tip="$(printf '%s' "$json" | sed -n 's/.*"TailscaleIPs"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+    case "$tip" in 100.*) ;; *) tip="" ;; esac
+    # 子网路由是否在广播：Self.PrimaryRoutes 或 AdvertiseRoutes 含 /24 等
+    routes="$(printf '%s' "$json" | sed -n 's/.*"PrimaryRoutes"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p' | head -n 1)"
+    subnet=""
+    if [ -n "$dns" ] || [ -n "$tip" ]; then
+        case "$routes" in */*) subnet="yes" ;; *) subnet="no" ;; esac
+    fi
+    printf '%s\t%s\t%s\n' "$dns" "$tip" "$subnet"
+}
+
 # ---------- 提醒通道 ----------
 # 配置 notify.conf（600），三通道默认关。密钥只存本地、接口只回掩码。
 notify_get() { cfg_get_from "$NOTIFY_CONF" "$1" "$2"; }

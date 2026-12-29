@@ -103,8 +103,14 @@ usage() {
     cat <<EOF
 用法: web-ui.sh <命令>
   status          状态（启用/端口/绑定/是否在跑）
-  enable          启用（默认关，启用后才能 start）
-  disable         关闭并停掉
+  enable          启用（默认关，启用后才能 start；同时写入
+                  ruinyan.home 映射指向局域网 IP 并挂 dnsmasq）
+  disable [--remove-home|--keep-home]
+                  关闭并停掉；默认保留 ruinyan.home 映射，
+                  --remove-home 同时移除我们的映射条目
+  home-host [status|ensure|remove]
+                  看/写入/移除 ruinyan.home 映射（局域网打开方式；
+                  Tailscale 侧用 MagicDNS 名/tailnet IP 同端口）
   set-password    修改登录密码（默认 ruinyan；交互输入，或 WEB_UI_PASSWORD 环境变量）
   reset-password  忘了密码时一键重置回默认 ruinyan（SSH root 兜底，
                   不验旧密码；重置后登录请马上在配置页改掉）
@@ -119,6 +125,33 @@ usage() {
 EOF
 }
 
+# enable/start 时确保 ruinyan.home 映射；冲突/没挂上只明说不拦网页。
+# 参数为实际生效端口（start 顺延后/已运行的实际端口），没给用配置端口；
+# 显示完整地址：局域网 IP、ruinyan.home、MagicDNS、tailnet IP。
+ensure_home_host() {
+    port="${1:-$(cfg_get port $PORT_DEFAULT)}"
+    if [ "$HAVE_LIB" != "1" ]; then
+        echo "config-lib.sh 缺失，ruinyan.home 映射没写（网页仍可用 IP 打开）"
+        return 0
+    fi
+    home_host_ensure || true
+    lan_ip="$(home_host_lan_ip)"
+    [ -n "$lan_ip" ] && echo "局域网 IP 打开: http://$lan_ip:$port/"
+    echo "局域网域名打开: http://ruinyan.home:$port/"
+    ts_info="$(home_host_tailnet_info)"
+    ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
+    ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
+    if [ -n "$ts_dns" ]; then
+        echo "Tailscale 打开: http://$ts_dns:$port/（MagicDNS）"
+    fi
+    if [ -n "$ts_ip" ]; then
+        echo "Tailscale IP 打开: http://$ts_ip:$port/"
+    fi
+    if [ -z "$ts_dns" ] && [ -z "$ts_ip" ]; then
+        echo "Tailscale 打开: 用路由器的 MagicDNS 名或 tailnet IP 加端口 $port（本机没查到，先确认 Tailscale 已登录）"
+    fi
+}
+
 case "${1:-status}" in
     status)
         echo "enabled=$(cfg_get enabled 0)"
@@ -127,6 +160,19 @@ case "${1:-status}" in
         echo "actual_port=${actual:-$(cfg_get port $PORT_DEFAULT)}"
         echo "password_set=$([ -n "$(cfg_get password_sha256 '')" ] && echo yes || echo no)"
         if [ -n "$actual" ]; then echo "running=yes"; else echo "running=no"; fi
+        if [ "$HAVE_LIB" = "1" ]; then
+            hh="$(home_host_state)"
+            echo "home_host=ruinyan.home"
+            echo "home_host_state=$(printf '%s' "$hh" | cut -f1)"
+            echo "lan_ip=$(printf '%s' "$hh" | cut -f2)"
+            echo "lan_url=http://ruinyan.home:${actual:-$(cfg_get port $PORT_DEFAULT)}/"
+            ts_info="$(home_host_tailnet_info)"
+            ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
+            ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
+            [ -n "$ts_dns" ] && echo "tailscale_url=http://$ts_dns:${actual:-$(cfg_get port $PORT_DEFAULT)}/"
+            [ -z "$ts_dns" ] && [ -n "$ts_ip" ] && echo "tailscale_url=http://$ts_ip:${actual:-$(cfg_get port $PORT_DEFAULT)}/"
+        fi
+        true
         ;;
     set-port)
         need_lib
@@ -135,11 +181,54 @@ case "${1:-status}" in
         [ -n "$actual" ] && echo "当前还在跑实际端口 $actual，stop 再 start 后换新端口。"
         true
         ;;
-    enable) cfg_set enabled 1; echo "已启用。start 后用默认密码 ruinyan 登录，按需 set-password 修改。" ;;
+    enable)
+        cfg_set enabled 1
+        echo "已启用。start 后用默认密码 ruinyan 登录，按需 set-password 修改。"
+        ensure_home_host
+        ;;
     disable)
+        remove_home=0
+        case "${2:-}" in
+            ""|--keep-home) ;;
+            --remove-home) remove_home=1 ;;
+            *) echo "用法: web-ui.sh disable [--remove-home|--keep-home]" >&2; exit 2 ;;
+        esac
         cfg_set enabled 0
         "$0" stop >/dev/null 2>&1 || true
         echo "已关闭。"
+        if [ "$remove_home" = "1" ]; then
+            need_lib
+            home_host_remove; rc=$?
+            [ "$rc" = "0" ] || [ "$rc" = "2" ] || exit 1
+        else
+            echo "ruinyan.home 映射保留（再启用不用重写）；要移除跑 disable --remove-home 或 home-host remove。"
+        fi
+        ;;
+    home-host)
+        need_lib
+        case "${2:-status}" in
+            status)
+                hh="$(home_host_state)"
+                echo "ruinyan.home 状态: $(printf '%s' "$hh" | cut -f1)"
+                echo "局域网 IP: $(printf '%s' "$hh" | cut -f2)"
+                echo "我们的 hosts: $(printf '%s' "$hh" | cut -f3)"
+                echo "米家 hosts: $(printf '%s' "$hh" | cut -f4)"
+                if hosts_applied; then echo "dnsmasq 挂载: 已挂载"; else echo "dnsmasq 挂载: 未挂载"; fi
+                port="$(cfg_get port $PORT_DEFAULT)"
+                echo "局域网打开: http://ruinyan.home:$port/"
+                ts_info="$(home_host_tailnet_info)"
+                ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
+                ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
+                ts_subnet="$(printf '%s' "$ts_info" | cut -f3)"
+                if [ -n "$ts_dns" ]; then echo "Tailscale 打开: http://$ts_dns:$port/（MagicDNS）";
+                elif [ -n "$ts_ip" ]; then echo "Tailscale 打开: http://$ts_ip:$port/（tailnet IP）";
+                else echo "Tailscale 打开: MagicDNS 名/tailnet IP 同端口（本机没查到）"; fi
+                echo "ruinyan.home 经 tailnet 打开需 Tailscale 后台 Split DNS 把 home 域指向路由器 DNS 且子网路由已批准（子网路由广播: ${ts_subnet:-未知}）。"
+                ;;
+            ensure) home_host_ensure; rc=$?; [ "$rc" = "0" ] || exit 1 ;;
+            remove) home_host_remove; rc=$?; [ "$rc" = "0" ] || [ "$rc" = "2" ] || exit 1 ;;
+            *) echo "用法: web-ui.sh home-host [status|ensure|remove]" >&2; exit 2 ;;
+        esac
         ;;
     set-password)
         pw="${WEB_UI_PASSWORD:-}"
@@ -206,6 +295,7 @@ case "${1:-status}" in
         actual="$(own_running_port)"
         if [ -n "$actual" ]; then
             echo "网页界面已在运行，实际端口 $actual（配置端口 $configured_port）。要换端口先 stop 再 start。"
+            ensure_home_host "$actual"
             exit 0
         fi
         port="$(pick_free_port "$configured_port")" \
@@ -237,6 +327,7 @@ case "${1:-status}" in
         # httpd 自后台；记监听端口供 stop 按端口找
         echo "$port" > "$STATE_DIR/web-ui.port"
         echo "已启动（$server），实际端口 $port: $binds（官方界面端口不受影响）"
+        ensure_home_host "$port"
         ;;
     stop)
         port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port $PORT_DEFAULT)"

@@ -18,8 +18,14 @@ sh tools/web-ui/web-ui.sh start
 sh tools/web-ui/web-ui.sh status
 ```
 
-浏览器打开 `http://<路由器局域网IP>:18080/` 或 tailnet 地址同端口，
-默认密码 `ruinyan`。关掉：`sh tools/web-ui/web-ui.sh disable`。
+enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
+（`/data/ruinyan-router/config/hosts`，带标记条目）指向路由器
+局域网 IP 并挂 dnsmasq；脚本获取局域网 IP、tailnet IP 与实际
+生效端口（被占用顺延后按实际端口），输出完整地址：局域网 IP、
+`http://ruinyan.home:<实际端口>/`、MagicDNS 名、tailnet IP。
+浏览器打开任一地址，默认密码 `ruinyan`。关掉：
+`sh tools/web-ui/web-ui.sh disable`（默认保留映射，
+`disable --remove-home` 可选同时移除我们的映射条目）。
 
 ## 密码
 
@@ -53,7 +59,9 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   连登录状态/配置一起删。router-ssh 状态也在工具页。点查更新马上
   显示「检查中…」并禁用按钮防重复；查更新直连不通逐个换镜像站，
   全失败明说连不上/超时，不显示「未知」。
-- 配置页：改端口、改密码、hosts 编辑、提醒通道（见下）。
+- 配置页：改端口、改密码、hosts 编辑、提醒通道（见下）；顶部
+  显示局域网（ruinyan.home）与 Tailscale（MagicDNS/tailnet IP）
+  两种打开地址和映射状态，可写入/移除映射。
 - 多语言：骨架内置简体中文兜底断网能用，另有繁體中文
   （zh-TW）/English/日本語语言包；跟随浏览器语言（繁体地区/
   Hant 识别为繁體中文）或下拉手动切换，语言包按需拉取
@@ -80,6 +88,14 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   米家那份为基准去重：同域名同 IP 自动去掉不重复存，同域名
   不同 IP 提示冲突，选保留我们的或去掉用米家的。没有米家
   hosts 文件的路由器自动隐藏该区、不报错，保存照常。
+- `ruinyan.home` 映射：enable/start 幂等写入，局域网 IP 变了
+  只更新带标记条目；米家 hosts 同名同 IP 去重不重复写，同名
+  不同 IP 报冲突不改米家那份，我们手写的同名不同 IP 也不覆盖。
+  SSH 里 `web-ui.sh home-host status|ensure|remove` 看/写/移除。
+  Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开；想在
+  tailnet 里也用 `ruinyan.home`，要在 Tailscale 后台给 `home`
+  域配 Split DNS 指向路由器 DNS，并批准子网路由（本地脚本
+  改不了后台，界面与 `home-host status` 会明说）。
 - CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
   未挂载，页面上点「挂载到 dnsmasq」补挂（文件还没有会先建
   空文件），或 SSH 里补挂：`sh tools/web-ui/web-ui.sh hosts-apply`

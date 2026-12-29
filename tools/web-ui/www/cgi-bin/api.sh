@@ -2,7 +2,7 @@
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
 # action=status|tools|config|set-port|login|logout|tailscale|change-password|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
-#        hosts-system-search|
+#        hosts-system-search|home-host|
 #        notify|notify-save|notify-test
 set -u
 WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -100,6 +100,24 @@ system_hosts_json() {
         printf '{"exists":false,"path":"","entries":0}'
     fi
 }
+# ruinyan.home 映射信息：局域网地址 + Tailscale 侧 MagicDNS/tailnet IP
+home_host_json() { # home_host_json <实际端口>
+    hh="$(home_host_state)"
+    ts="$(home_host_tailnet_info)"
+    printf '{"host":"ruinyan.home","state":"%s","lan_ip":"%s","our_ip":"%s","system_ip":"%s","applied":%s,"lan_url":"http://ruinyan.home:%s/","magicdns":"%s","tailnet_ip":"%s","subnet_route":"%s","tailscale_url":"%s"}' \
+        "$(printf '%s' "$hh" | cut -f1)" \
+        "$(printf '%s' "$hh" | cut -f2)" \
+        "$(printf '%s' "$hh" | cut -f3)" \
+        "$(printf '%s' "$hh" | cut -f4)" \
+        "$(hosts_applied && echo true || echo false)" \
+        "$1" \
+        "$(json_escape "$(printf '%s' "$ts" | cut -f1)")" \
+        "$(printf '%s' "$ts" | cut -f2)" \
+        "$(printf '%s' "$ts" | cut -f3)" \
+        "$(ts_dns="$(printf '%s' "$ts" | cut -f1)"; ts_ip="$(printf '%s' "$ts" | cut -f2)"; \
+           if [ -n "$ts_dns" ]; then printf 'http://%s:%s/' "$ts_dns" "$1"; \
+           elif [ -n "$ts_ip" ]; then printf 'http://%s:%s/' "$ts_ip" "$1"; fi)"
+}
 # hosts_prepare_save 报告 -> duplicates/conflicts JSON 数组
 cross_json() { # cross_json <报告> <dup|conflict>
     printf '%s\n' "$1" | awk -F '\t' -v kind="$2" '
@@ -131,7 +149,7 @@ case "$action" in
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
-    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|hosts-system-search|notify|notify-save|notify-test)
+    status|tools|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|hosts-system-search|home-host|notify|notify-save|notify-test)
         authed || fail 401 "先登录"
         case "$action" in
             status)
@@ -201,10 +219,11 @@ case "$action" in
                 [ -f "$HOSTS_FILE" ] && hosts_lines="$(grep -cv '^[[:space:]]*\(#\|$\)' "$HOSTS_FILE" 2>/dev/null || echo 0)"
                 header_json
                 actual_port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)"
-                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{"webhook_enabled":%s,"telegram_enabled":%s,"pushplus_enabled":%s}}\n' \
+                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"home":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{"webhook_enabled":%s,"telegram_enabled":%s,"pushplus_enabled":%s}}\n' \
                     "$(cfg_get port 18080)" \
                     "$actual_port" \
                     "$(password_is_default && echo true || echo false)" \
+                    "$(home_host_json "$actual_port")" \
                     "$(json_escape "$HOSTS_FILE")" \
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
                     "${hosts_lines:-0}" \
@@ -239,13 +258,14 @@ case "$action" in
                 backups="$(ls -t "$HOSTS_FILE".bak-* 2>/dev/null | while IFS= read -r b; do
                     printf '"%s",' "$(json_escape "$(basename "$b")")"; done | sed 's/,$//')"
                 header_json
-                printf '{"ok":true,"path":"%s","exists":%s,"applied":%s,"base_hash":"%s","content":"%s","backups":[%s],"system":%s}\n' \
+                printf '{"ok":true,"path":"%s","exists":%s,"applied":%s,"base_hash":"%s","content":"%s","backups":[%s],"system":%s,"home":%s}\n' \
                     "$(json_escape "$HOSTS_FILE")" \
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
                     "$(hosts_applied && echo true || echo false)" \
                     "$(file_sha256 "$HOSTS_FILE")" \
                     "$(json_escape "$content")" "$backups" \
-                    "$(system_hosts_json)"
+                    "$(system_hosts_json)" \
+                    "$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
                 ;;
             hosts-system-search)
                 need_lib
@@ -309,6 +329,22 @@ case "$action" in
                     "$(file_sha256 "$HOSTS_FILE")" \
                     "$(cross_json "$report" dup)" \
                     "$(cross_json "$report" conflict)"
+                ;;
+            home-host)
+                need_lib; need_post
+                [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
+                op="$(param op)"
+                case "$op" in
+                    ensure) out="$(home_host_ensure)"; rc=$? ;;
+                    remove) out="$(home_host_remove)"; rc=$? ;;
+                    *) fail 400 "未知 op" ;;
+                esac
+                header_json
+                printf '{"ok":%s,"message":"%s","base_hash":"%s","home":%s}\n' \
+                    "$([ "$rc" = "0" ] || [ "$rc" = "2" ] && echo true || echo false)" \
+                    "$(json_escape "$out")" \
+                    "$(file_sha256 "$HOSTS_FILE")" \
+                    "$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
                 ;;
             hosts-apply)
                 need_lib; need_post
