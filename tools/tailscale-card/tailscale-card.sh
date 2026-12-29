@@ -296,24 +296,55 @@ cmd_update() {
         return 0
     fi
     native_present || { echo "未安装，先 install。" >&2; return 1; }
-    # 不带版本直接 update：先走一遍检查，已最新明说不重复更新，
-    # 查不到明说不硬更；带版本（显式选版/降级）或 --yes（上层已
-    # 检查并确认过）跳过预检。检查/更新逻辑仍只有脚本一份。
-    skip_check=0
-    for a in "$@"; do case "$a" in --yes|-y|v[0-9]*|[0-9]*.[0-9]*) skip_check=1 ;; esac; done
-    if [ "$skip_check" != "1" ]; then
-        chk="$(sh "$SCRIPT" check-update --json 2>/dev/null || true)"
-        st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-        cur="$(printf '%s' "$chk" | sed -n 's/.*"current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-        lat="$(printf '%s' "$chk" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-        case "$st" in
-            up_to_date) echo "已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"; return 0 ;;
-            ahead) echo "当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"; return 0 ;;
-            update_available) echo "发现新版：${cur:-?} -> ${lat:-?}，开始更新。" ;;
-            *) echo "更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。" >&2; return 1 ;;
-        esac
+    # 更新兼顾本体与脚本：先检查两者，哪个有新版更新哪个、都有一起
+    # 更新（先脚本后本体，新脚本逻辑管本体更新），结果分别明说。
+    # 带版本=显式选版/降级，只动本体；--yes=上层已确认，仍检查
+    # 判断各自动不动。检查/更新逻辑仍只有 tailscale-start.sh 一份。
+    explicit_ver=""
+    for a in "$@"; do case "$a" in v[0-9]*|[0-9]*.[0-9]*) explicit_ver="$a" ;; esac; done
+    if [ -n "$explicit_ver" ]; then
+        echo "本体：按指定版本 $explicit_ver 更新（脚本不动）。"
+        sh "$SCRIPT" update "$@"
+        return $?
     fi
-    sh "$SCRIPT" update "$@"
+    chk="$(sh "$SCRIPT" check-update --json 2>/dev/null || true)"
+    jget() { printf '%s' "$chk" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p"; }
+    st="$(jget status)"; cur="$(jget current)"; lat="$(jget latest)"
+    scur="$(jget script_current)"; slat="$(jget script_latest)"
+    savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
+    bin_todo=0; script_todo=0; rc=0
+    case "$st" in
+        update_available) bin_todo=1 ;;
+        up_to_date|ahead) ;;
+        *) echo "本体：更新前检查失败（直连和镜像站都试过了，连不上或超时），当前版本没变。" >&2; rc=1 ;;
+    esac
+    [ "$savail" = "true" ] && script_todo=1
+    if [ "$script_todo" = "1" ]; then
+        echo "脚本：发现新版 v${scur:-?} -> v${slat:-?}，更新中…"
+        if sh "$SCRIPT" self-update; then
+            echo "脚本：已更新到 v${slat:-?}。"
+        else
+            echo "脚本：更新失败，旧脚本保留。" >&2; rc=1
+        fi
+    elif [ "$savail" = "false" ]; then
+        echo "脚本：已是最新版（v${scur:-?}），不重复更新。"
+    else
+        echo "脚本：没查到最新版（直连和镜像站都试过了），不更新。" >&2
+        [ "$bin_todo" = "1" ] || rc=1
+    fi
+    if [ "$bin_todo" = "1" ]; then
+        echo "本体：发现新版 ${cur:-?} -> ${lat:-?}，更新中…"
+        if sh "$SCRIPT" update; then
+            echo "本体：已更新到 ${lat:-?}。"
+        else
+            echo "本体：更新失败，当前版本没变或已回滚。" >&2; rc=1
+        fi
+    elif [ "$st" = "up_to_date" ]; then
+        echo "本体：已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"
+    elif [ "$st" = "ahead" ]; then
+        echo "本体：当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"
+    fi
+    return $rc
 }
 
 cmd_uninstall() {
@@ -404,14 +435,14 @@ usage() {
   status [--json]            三形态检测与状态（原生/Docker/疑似外部节点）
   install [版本]             首次引导下载脚本并安装；同机 Docker 版时拒绝另装
                              （明确要第二节点加 --allow-second-node）
-  update [版本] [--yes]      不带版本先检查：已最新明说不重复更新，有新版才更新；Docker 拉镜像重建保留卷
+  update [版本] [--yes]      兼顾本体与脚本：先检查两者，哪个有新版更新哪个、都有一起更新，结果分别明说；带版本只动本体；Docker 拉镜像重建保留卷
   uninstall [--keep-config]  卸载：停服务、撤销自启、删二进制与脚本，默认保留登录状态/配置
   uninstall --with-state --confirm-delete-state
                              卸干净：连登录状态/配置（Docker 连卷与镜像）一起删，须二次确认
   annotate <节点> docker|direct|official|ignore   手动标注外部节点形态
   dismiss <节点>             疑似提示「知道了，不用管」（按节点记住）
   copy-commands [docker|direct|official]          异机一键复制命令
-  versions|check-update|rename|persist|stop|restart ...  原样转发 tailscale-start.sh
+  versions|check-update|rename|persist|stop|restart|self-update ...  原样转发 tailscale-start.sh
 EOF
 }
 
@@ -430,7 +461,7 @@ case "${1:-help}" in
         set_annotation "$2" ignore && echo "已记住：$2 不用管（节点消失或换新才再提示）"
         ;;
     copy-commands) shift; cmd_copy_commands "$@" ;;
-    versions|check-update|rename|persist|stop|restart)
+    versions|check-update|rename|persist|stop|restart|self-update)
         native_present || { echo "脚本不在，先 install 首次引导。" >&2; exit 1; }
         sh "$SCRIPT" "$@"
         ;;

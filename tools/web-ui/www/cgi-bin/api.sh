@@ -321,9 +321,10 @@ case "$action" in
                 esac
                 needs_confirm=0
                 if [ "$cmd" = "update" ]; then
-                    # 直接点更新先走一遍检查：已最新明说不重复更新，
-                    # 有新版回 needs_confirm 让页面弹确认，确认后才真更新；
-                    # Docker 形态查不了版本，确认后拉镜像重建。
+                    # 直接点更新先检查本体+脚本两者：都最新明说不重复
+                    # 更新；哪个有新版列哪个，弹确认后一起更新（卡片
+                    # 先脚本后本体），结果分别明说。Docker 查不了版本，
+                    # 确认后拉镜像重建。
                     form="$(sh "$CARD" status --json 2>/dev/null | sed -n 's/.*"form"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
                     if [ "$form" = "docker" ]; then
                         if [ "$(param confirm)" != "1" ]; then
@@ -336,17 +337,31 @@ case "$action" in
                         st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
                         cur="$(printf '%s' "$chk" | sed -n 's/.*"current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
                         lat="$(printf '%s' "$chk" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-                        case "$st" in
-                            up_to_date) out="已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"; rc=0 ;;
-                            ahead) out="当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"; rc=0 ;;
-                            update_available)
-                                if [ "$(param confirm)" != "1" ]; then
-                                    needs_confirm=1; out="发现新版：${cur:-?} -> ${lat:-?}。确认更新？更新会短暂断开 tailnet。"; rc=0
-                                else
-                                    out="$(sh "$CARD" update --yes 2>&1)"; rc=$?
-                                fi ;;
-                            *) out="更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。"; rc=1 ;;
-                        esac
+                        scur="$(printf '%s' "$chk" | sed -n 's/.*"script_current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                        slat="$(printf '%s' "$chk" | sed -n 's/.*"script_latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                        savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
+                        bin_todo=0; [ "$st" = "update_available" ] && bin_todo=1
+                        script_todo=0; [ "$savail" = "true" ] && script_todo=1
+                        if [ "$bin_todo" = "0" ] && [ "$script_todo" = "0" ]; then
+                            case "$st" in
+                                up_to_date|ahead)
+                                    if [ "$savail" = "false" ]; then
+                                        out="本体已是最新版（${cur:-?}），脚本已是最新版（v${scur:-?}），不重复更新。"; rc=0
+                                    else
+                                        out="本体已是最新版（${cur:-?}）；脚本没查到最新版（直连和镜像站都试过了），稍后再试。"; rc=1
+                                    fi ;;
+                                *) out="更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。"; rc=1 ;;
+                            esac
+                        elif [ "$(param confirm)" != "1" ]; then
+                            needs_confirm=1; rc=0; out="发现新版："
+                            [ "$bin_todo" = "1" ] && out="$out 本体 ${cur:-?} -> ${lat:-?}（更新会短暂断开 tailnet）；"
+                            [ "$script_todo" = "1" ] && out="$out 脚本 v${scur:-?} -> v${slat:-?}；"
+                            [ "$bin_todo" = "0" ] && [ "$st" = "up_to_date" ] && out="$out 本体已是最新版不动；"
+                            [ "$script_todo" = "0" ] && [ "$savail" = "false" ] && out="$out 脚本已是最新版不动；"
+                            out="$out 确认更新？"
+                        else
+                            out="$(sh "$CARD" update --yes 2>&1)"; rc=$?
+                        fi
                     fi
                 elif [ "$cmd" = "uninstall" ]; then
                     # 卸载必须确认；保留配置默认开，不勾=卸干净须再确认
