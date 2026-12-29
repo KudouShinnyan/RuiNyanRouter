@@ -283,14 +283,25 @@ cmd_update() {
     owned="$(docker_owned || true)"
     if [ -n "$owned" ]; then
         name="$(printf '%s' "$owned" | awk '{print $1}')"
-        echo "Docker 版更新：拉新镜像并重建容器，登录状态卷保留。"
-        "$DOCKER_BIN" pull "$IMAGE" || return 1
+        json_out=0; for a in "$@"; do [ "$a" = "--json" ] && json_out=1; done
+        [ "$json_out" = "1" ] || echo "Docker 版更新：拉新镜像并重建容器，登录状态卷保留。"
+        if ! "$DOCKER_BIN" pull "$IMAGE" >/dev/null 2>&1; then
+            [ "$json_out" = "1" ] && echo '{"ok":false,"bin":"failed","script":"docker"}'
+            return 1
+        fi
         if [ -n "$COMPOSE_FILE" ] && [ -f "$COMPOSE_FILE" ]; then
-            "$DOCKER_BIN" compose -f "$COMPOSE_FILE" up -d || return 1
-            echo "已用 compose 重建：$name（卷保留，免重新授权）"
+            if ! "$DOCKER_BIN" compose -f "$COMPOSE_FILE" up -d >/dev/null 2>&1; then
+                [ "$json_out" = "1" ] && echo '{"ok":false,"bin":"failed","script":"docker"}'
+                return 1
+            fi
+            if [ "$json_out" = "1" ]; then echo '{"ok":true,"bin":"updated","script":"docker"}'
+            else echo "已用 compose 重建：$name（卷保留，免重新授权）"; fi
         else
-            echo "新镜像已拉好。未配置 compose 文件（RUINYAN_ROUTER_COMPOSE），" >&2
-            echo "请用原 compose 执行 up -d 重建，数据卷不要删。" >&2
+            if [ "$json_out" = "1" ]; then echo '{"ok":false,"bin":"pulled_no_compose","script":"docker"}'
+            else
+                echo "新镜像已拉好。未配置 compose 文件（RUINYAN_ROUTER_COMPOSE），" >&2
+                echo "请用原 compose 执行 up -d 重建，数据卷不要删。" >&2
+            fi
             return 1
         fi
         return 0
@@ -300,10 +311,21 @@ cmd_update() {
     # 更新（先脚本后本体，新脚本逻辑管本体更新），结果分别明说。
     # 带版本=显式选版/降级，只动本体；--yes=上层已确认，仍检查
     # 判断各自动不动。检查/更新逻辑仍只有 tailscale-start.sh 一份。
-    explicit_ver=""
-    for a in "$@"; do case "$a" in v[0-9]*|[0-9]*.[0-9]*) explicit_ver="$a" ;; esac; done
+    explicit_ver=""; json_out=0
+    for a in "$@"; do case "$a" in
+        v[0-9]*|[0-9]*.[0-9]*) explicit_ver="$a" ;;
+        --json) json_out=1 ;;
+    esac; done
+    say() { [ "$json_out" = "1" ] || echo "$*"; }
+    say_err() { [ "$json_out" = "1" ] || echo "$*" >&2; }
     if [ -n "$explicit_ver" ]; then
-        echo "本体：按指定版本 $explicit_ver 更新（脚本不动）。"
+        say "本体：按指定版本 $explicit_ver 更新（脚本不动）。"
+        if [ "$json_out" = "1" ]; then
+            if sh "$SCRIPT" update "$explicit_ver" >/dev/null 2>&1; then
+                printf '{"ok":true,"bin":"updated","script":"skipped","cur":"%s"}\n' "$explicit_ver"; return 0
+            fi
+            printf '{"ok":false,"bin":"failed","script":"skipped","cur":"%s"}\n' "$explicit_ver"; return 1
+        fi
         sh "$SCRIPT" update "$@"
         return $?
     fi
@@ -312,37 +334,45 @@ cmd_update() {
     st="$(jget status)"; cur="$(jget current)"; lat="$(jget latest)"
     scur="$(jget script_current)"; slat="$(jget script_latest)"
     savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
-    bin_todo=0; script_todo=0; rc=0
+    bin_todo=0; script_todo=0; rc=0; bin_result="unknown"; script_result="unknown"
     case "$st" in
         update_available) bin_todo=1 ;;
         up_to_date|ahead) ;;
-        *) echo "本体：更新前检查失败（直连和镜像站都试过了，连不上或超时），当前版本没变。" >&2; rc=1 ;;
+        *) say_err "本体：更新前检查失败（直连和镜像站都试过了，连不上或超时），当前版本没变。" >&2; rc=1 ;;
     esac
     [ "$savail" = "true" ] && script_todo=1
     if [ "$script_todo" = "1" ]; then
-        echo "脚本：发现新版 v${scur:-?} -> v${slat:-?}，更新中…"
-        if sh "$SCRIPT" self-update; then
-            echo "脚本：已更新到 v${slat:-?}。"
+        say "脚本：发现新版 v${scur:-?} -> v${slat:-?}，更新中…"
+        if sh "$SCRIPT" self-update >/dev/null 2>&1; then
+            script_result="updated"; say "脚本：已更新到 v${slat:-?}。"
         else
-            echo "脚本：更新失败，旧脚本保留。" >&2; rc=1
+            script_result="failed"; say_err "脚本：更新失败，旧脚本保留。"; rc=1
         fi
     elif [ "$savail" = "false" ]; then
-        echo "脚本：已是最新版（v${scur:-?}），不重复更新。"
+        script_result="latest"
+        say "脚本：已是最新版（v${scur:-?}），不重复更新。"
     else
-        echo "脚本：没查到最新版（直连和镜像站都试过了），不更新。" >&2
+        say_err "脚本：没查到最新版（直连和镜像站都试过了），不更新。" >&2
         [ "$bin_todo" = "1" ] || rc=1
     fi
     if [ "$bin_todo" = "1" ]; then
-        echo "本体：发现新版 ${cur:-?} -> ${lat:-?}，更新中…"
-        if sh "$SCRIPT" update; then
-            echo "本体：已更新到 ${lat:-?}。"
+        say "本体：发现新版 ${cur:-?} -> ${lat:-?}，更新中…"
+        if sh "$SCRIPT" update >/dev/null 2>&1; then
+            bin_result="updated"; say "本体：已更新到 ${lat:-?}。"
         else
-            echo "本体：更新失败，当前版本没变或已回滚。" >&2; rc=1
+            bin_result="failed"; say_err "本体：更新失败，当前版本没变或已回滚。"; rc=1
         fi
     elif [ "$st" = "up_to_date" ]; then
-        echo "本体：已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"
+        bin_result="latest"
+        say "本体：已是最新版（当前 ${cur:-?}，最新 ${lat:-?}），不重复更新。"
     elif [ "$st" = "ahead" ]; then
-        echo "本体：当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"
+        bin_result="ahead"
+        say "本体：当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"
+    fi
+    if [ "$json_out" = "1" ]; then
+        printf '{"ok":%s,"bin":"%s","script":"%s","cur":%s,"lat":%s,"scur":%s,"slat":%s}\n' \
+            "$([ $rc = 0 ] && echo true || echo false)" "$bin_result" "$script_result" \
+            "$(json_str "$cur")" "$(json_str "$lat")" "$(json_str "$scur")" "$(json_str "$slat")"
     fi
     return $rc
 }

@@ -132,7 +132,7 @@ savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…",
 checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
 cmdFailed:"执行失败：没拿到结果（连不上或超时），稍后再试。",
 requestFailed:"请求失败：连不上路由器接口或超时，稍后再试。",
-unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备"};
+binLatest:"本体：已是最新版（当前 {cur}，最新 {lat}）。",binAvailable:"本体：发现新版 {cur} -> {lat}。",binAhead:"本体：当前 {cur} 比最新版 {lat} 还新，不自动降级。",scriptLatest:"脚本：已是最新版（v{scur}）。",scriptAvailable:"脚本：发现新版 v{scur} -> v{slat}。",scriptUnknown:"脚本：没查到最新版（直连和镜像站都试过了），稍后再试。",updateNone:"本体与脚本都已是最新版，不重复更新。",confirmUpdateQ:"确认更新？本体更新会短暂断开 tailnet。",binUnchanged:"本体已是最新版，不动。",scriptUnchanged:"脚本已是最新版，不动。",binUpdated:"本体：已更新到 {lat}。",scriptUpdated:"脚本：已更新到 v{slat}。",binUpdateFailed:"本体：更新失败，当前版本没变或已回滚。",scriptUpdateFailed:"脚本：更新失败，旧脚本保留。",dockerConfirm:"Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？",dockerUpdated:"Docker 版已更新，登录状态卷保留。",dockerPulledNoCompose:"新镜像已拉好，未配置 compose 文件，请用原 compose 重建，数据卷不要删。",unknownDevice:"未知设备",unknownDeviceRandom:"未知设备（随机MAC）",deviceSuffix:"设备"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
@@ -281,9 +281,48 @@ function bindCmds(){
     b.textContent=busyText;
     const outCard=document.getElementById("tool-out-card"),out=document.getElementById("tool-out");
     outCard.hidden=false; out.textContent=busyText;
+    const tpl=(t,r)=>String(t||"").replace(/\{(\w+)\}/g,(m,k)=>r[k]??"?");
+    const renderResult=r=>{
+      if(r.code==="check"){
+        const bin={up_to_date:dict.binLatest,update_available:dict.binAvailable,
+          ahead:dict.binAhead}[r.bin_status]||dict.checkFailed;
+        const scr=r.script_avail===true?dict.scriptAvailable:
+          r.script_avail===false?dict.scriptLatest:dict.scriptUnknown;
+        return tpl(bin,r)+"\n"+tpl(scr,r);
+      }
+      if(r.code==="update_none")
+        return r.script_avail===false?dict.updateNone+"\n"+tpl(dict.binLatest,{cur:r.cur,lat:r.cur})+"\n"+tpl(dict.scriptLatest,r)
+          :tpl(dict.binLatest,{cur:r.cur,lat:r.cur})+"\n"+dict.scriptUnknown;
+      if(r.code==="check_failed")return dict.checkFailed;
+      if(r.code==="docker_confirm")return dict.dockerConfirm;
+      if(r.code==="update_confirm"){
+        const lines=[];
+        lines.push(r.bin_todo?tpl(dict.binAvailable,r):dict.binUnchanged);
+        lines.push(r.script_todo?tpl(dict.scriptAvailable,r):dict.scriptUnchanged);
+        lines.push(dict.confirmUpdateQ);
+        return lines.join("\n");
+      }
+      if(r.code==="update_result"&&r.result){
+        const x=r.result,lines=[];
+        if(x.script==="docker")
+          return x.bin==="updated"?dict.dockerUpdated:
+            x.bin==="pulled_no_compose"?dict.dockerPulledNoCompose:dict.binUpdateFailed;
+        if(x.script==="updated")lines.push(tpl(dict.scriptUpdated,x));
+        else if(x.script==="failed")lines.push(dict.scriptUpdateFailed);
+        else if(x.script==="latest")lines.push(tpl(dict.scriptLatest,x));
+        else if(x.script!=="skipped")lines.push(dict.scriptUnknown);
+        if(x.bin==="updated")lines.push(tpl(dict.binUpdated,{lat:x.lat||x.cur}));
+        else if(x.bin==="failed")lines.push(dict.binUpdateFailed);
+        else if(x.bin==="latest")lines.push(tpl(dict.binLatest,x));
+        else if(x.bin==="ahead")lines.push(tpl(dict.binAhead,x));
+        else lines.push(dict.checkFailed);
+        return lines.join("\n");
+      }
+      return null;
+    };
     const run=async params=>{
       const r=await post("tailscale",params);
-      out.textContent=r.output||r.error||
+      out.textContent=renderResult(r)||r.output||r.error||
         (r.ok?"OK":(cmd==="check-update"||cmd==="update"?dict.checkFailed:dict.cmdFailed));
       return r;
     };
@@ -292,7 +331,7 @@ function bindCmds(){
         // 直接点更新先检查：已最新接口明说；有新版弹确认再真更新
         const r=await run({cmd});
         if(r.needs_confirm){
-          if(confirm(r.output)){b.textContent=dict.runningCmd;out.textContent=dict.runningCmd;
+          if(confirm(out.textContent)){b.textContent=dict.runningCmd;out.textContent=dict.runningCmd;
             await run({cmd,confirm:"1"});}
           else out.textContent=dict.updateCancelled;
         }

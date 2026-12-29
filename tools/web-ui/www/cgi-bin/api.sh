@@ -319,8 +319,22 @@ case "$action" in
                     install|check-update|update|uninstall|restart|stop) ;;
                     *) fail 400 "不支持的动作" ;;
                 esac
-                needs_confirm=0
-                if [ "$cmd" = "update" ]; then
+                needs_confirm=0; extra=""
+                if [ "$cmd" = "check-update" ]; then
+                    # 结构化返回，前端按当前语言渲染，不穿帮中文
+                    chk="$(sh "$CARD" check-update --json 2>/dev/null || true)"
+                    st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    cur="$(printf '%s' "$chk" | sed -n 's/.*"current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    lat="$(printf '%s' "$chk" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    scur="$(printf '%s' "$chk" | sed -n 's/.*"script_current"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    slat="$(printf '%s' "$chk" | sed -n 's/.*"script_latest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+                    savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
+                    [ -n "$st" ] || st="unknown"
+                    [ -n "$savail" ] || savail="null"
+                    extra=",\"code\":\"check\",\"bin_status\":\"$st\",\"cur\":\"$cur\",\"lat\":\"$lat\",\"scur\":\"$scur\",\"slat\":\"$slat\",\"script_avail\":$savail"
+                    out="check"; rc=0
+                    [ "$st" = "unknown" ] && [ "$savail" = "null" ] && rc=1
+                elif [ "$cmd" = "update" ]; then
                     # 直接点更新先检查本体+脚本两者：都最新明说不重复
                     # 更新；哪个有新版列哪个，弹确认后一起更新（卡片
                     # 先脚本后本体），结果分别明说。Docker 查不了版本，
@@ -328,9 +342,10 @@ case "$action" in
                     form="$(sh "$CARD" status --json 2>/dev/null | sed -n 's/.*"form"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
                     if [ "$form" = "docker" ]; then
                         if [ "$(param confirm)" != "1" ]; then
-                            needs_confirm=1; out="Docker 版更新会拉新镜像并重建容器，登录状态卷保留。确认更新？"; rc=0
+                            needs_confirm=1; extra=',"code":"docker_confirm"'; out="docker_confirm"; rc=0
                         else
-                            out="$(sh "$CARD" update 2>&1)"; rc=$?
+                            res="$(sh "$CARD" update --json 2>/dev/null)"; rc=$?
+                            extra=",\"code\":\"update_result\",\"result\":${res:-null}"; out="update_result"
                         fi
                     else
                         chk="$(sh "$CARD" check-update --json 2>/dev/null || true)"
@@ -345,22 +360,17 @@ case "$action" in
                         if [ "$bin_todo" = "0" ] && [ "$script_todo" = "0" ]; then
                             case "$st" in
                                 up_to_date|ahead)
-                                    if [ "$savail" = "false" ]; then
-                                        out="本体已是最新版（${cur:-?}），脚本已是最新版（v${scur:-?}），不重复更新。"; rc=0
-                                    else
-                                        out="本体已是最新版（${cur:-?}）；脚本没查到最新版（直连和镜像站都试过了），稍后再试。"; rc=1
-                                    fi ;;
-                                *) out="更新前检查失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。"; rc=1 ;;
+                                    extra=",\"code\":\"update_none\",\"cur\":\"$cur\",\"scur\":\"$scur\",\"script_avail\":$savail"
+                                    out="update_none"
+                                    if [ "$savail" = "false" ]; then rc=0; else rc=1; fi ;;
+                                *) extra=',"code":"check_failed"'; out="check_failed"; rc=1 ;;
                             esac
                         elif [ "$(param confirm)" != "1" ]; then
-                            needs_confirm=1; rc=0; out="发现新版："
-                            [ "$bin_todo" = "1" ] && out="$out 本体 ${cur:-?} -> ${lat:-?}（更新会短暂断开 tailnet）；"
-                            [ "$script_todo" = "1" ] && out="$out 脚本 v${scur:-?} -> v${slat:-?}；"
-                            [ "$bin_todo" = "0" ] && [ "$st" = "up_to_date" ] && out="$out 本体已是最新版不动；"
-                            [ "$script_todo" = "0" ] && [ "$savail" = "false" ] && out="$out 脚本已是最新版不动；"
-                            out="$out 确认更新？"
+                            needs_confirm=1; rc=0; out="update_confirm"
+                            extra=",\"code\":\"update_confirm\",\"bin_todo\":$bin_todo,\"script_todo\":$script_todo,\"bin_status\":\"$st\",\"script_avail\":$savail,\"cur\":\"$cur\",\"lat\":\"$lat\",\"scur\":\"$scur\",\"slat\":\"$slat\""
                         else
-                            out="$(sh "$CARD" update --yes 2>&1)"; rc=$?
+                            res="$(sh "$CARD" update --yes --json 2>/dev/null)"; rc=$?
+                            extra=",\"code\":\"update_result\",\"result\":${res:-null}"; out="update_result"
                         fi
                     fi
                 elif [ "$cmd" = "uninstall" ]; then
@@ -389,10 +399,10 @@ case "$action" in
                     fi
                 fi
                 header_json
-                printf '{"ok":%s,"needs_confirm":%s,"output":"%s"}\n' \
+                printf '{"ok":%s,"needs_confirm":%s,"output":"%s"%s}\n' \
                     "$([ $rc = 0 ] && echo true || echo false)" \
                     "$([ "$needs_confirm" = "1" ] && echo true || echo false)" \
-                    "$(json_escape "$out")"
+                    "$(json_escape "$out")" "$extra"
                 ;;
         esac
         ;;

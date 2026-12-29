@@ -323,7 +323,7 @@ out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18082' \
 case "$out" in *"port=18080"*"actual_port=18082"*"running=yes"*) ok "web status 报配置与实际端口" ;; *) bad "web status 报配置与实际端口" ;; esac
 rm -f "$RUINYAN_ROUTER_WEB_STATE/web-ui.port"
 out="$(printf 'cmd=update' | cgi POST 'action=tailscale' 10 "ruinyan_session=$token")"
-case "$out" in *'"needs_confirm":true'*|*"已是最新版"*|*"更新前检查失败"*) ok "web 更新先检查不直接更" ;; *) bad "web 更新先检查不直接更" ;; esac
+case "$out" in *'"needs_confirm":true'*|*'"code":"update_none"'*|*'"code":"check_failed"'*) ok "web 更新先检查不直接更" ;; *) bad "web 更新先检查不直接更" ;; esac
 out="$(printf 'cmd=uninstall' | cgi POST 'action=tailscale' 13 "ruinyan_session=$token")"
 case "$out" in *"400"*) ok "web 卸载须确认" ;; *) bad "web 卸载须确认" ;; esac
 out="$(printf 'cmd=uninstall&confirm=1&keep_config=0' | cgi POST 'action=tailscale' 38 "ruinyan_session=$token")"
@@ -364,6 +364,11 @@ grep -q 'confirmUninstallKeep' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'confirmUninstallClean' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'needs_confirm' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 卸载/更新有新版先弹确认" || bad "web 卸载/更新有新版先弹确认"
+grep -q 'renderResult' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"binLatest"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"scriptAvailable"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"updateNone"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 检查/更新结果按语言渲染" || bad "web 检查/更新结果按语言渲染"
 grep -q '"uninstall"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && grep -q '"keepConfig"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && ok "web 卸载文案语言包齐" || bad "web 卸载文案语言包齐"
@@ -374,7 +379,7 @@ exit 1
 EOS
 chmod +x "$TMP/empty-card.sh"
 out="$(printf 'cmd=check-update' | TAILSCALE_CARD="$TMP/empty-card.sh" cgi POST 'action=tailscale' 16 "ruinyan_session=$token")"
-case "$out" in *'"ok":false'*'查更新失败：直连和镜像站都试过了，连不上或超时'*) ok "web 查更新空输出明说连不上" ;; *) bad "web 查更新空输出明说连不上" ;; esac
+case "$out" in *'"ok":false'*'"code":"check"'*'"bin_status":"unknown"'*) ok "web 查更新空输出结构化失败" ;; *) bad "web 查更新空输出结构化失败" ;; esac
 
 
 # --- 配置页：改密码/hosts/提醒通道（假 uci/dnsmasq/curl，不碰真机）---
