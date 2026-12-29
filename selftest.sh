@@ -575,27 +575,18 @@ out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
 case "$out" in *"ruinyan.home 已"*"挂载"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
 restarts_before="$(grep -c 'dnsmasq restart' "$UCI_STATE.log" || true)"
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
-case "$out" in *"不重复补"*) ok "home-host 已有映射不重复补" ;; *) bad "home-host 已有映射不重复补" ;; esac
+case "$out" in *"已是最新"*) ok "home-host 已有映射已是最新不重写" ;; *) bad "home-host 已有映射已是最新不重写" ;; esac
 [ "$(grep -c 'dnsmasq restart' "$UCI_STATE.log" || true)" = "$restarts_before" ] \
     && ok "home-host 已有映射不重启 dnsmasq" || bad "home-host 已有映射不重启 dnsmasq"
 [ "$(grep -c 'ruinyan.home' "$RUINYAN_ROUTER_CONFIG/hosts")" = "1" ] \
     && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"home":{"host":"ruinyan.home","state":"active"'*'"lan_url":"http://ruinyan.home:18080/"'*'"magicdns":"router-test.example.ts.net"'*'"subnet_route":"yes"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "web 配置页显示局域网+Tailscale 两种地址" ;; *) bad "web 配置页显示局域网+Tailscale 两种地址" ;; esac
-grep -q '^complete=1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
-    && grep -q '^mapped=1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
-    && grep -q '^lan_ip=192.168.1.1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
-    && grep -q '^tailnet_ip=100.64.0.5$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
-    && grep -q '^port=18080$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
-    && ok "home-host 单一状态文件记 lan/tailnet/port/mapped/complete" || bad "home-host 单一状态文件记 lan/tailnet/port/mapped/complete"
-calls_before="$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')"
-out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
-out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
-[ "$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')" = "$calls_before" ] \
-    && ok "home-host complete 后打开界面不再探测" || bad "home-host complete 后打开界面不再探测"
+[ ! -e "$RUINYAN_ROUTER_CONFIG/home-host.state" ] \
+    && ok "home-host 不落状态文件/complete 缓存" || bad "home-host 不落状态文件/complete 缓存"
 export WEB_UI_LAN_IP=192.168.1.2
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
-case "$out" in *'"state":"stale"'*) ok "home-host 局域网 IP 变才复查" ;; *) bad "home-host 局域网 IP 变才复查" ;; esac
+case "$out" in *'"state":"stale"'*) ok "home-host 局域网 IP 变报 stale" ;; *) bad "home-host 局域网 IP 变报 stale" ;; esac
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host status)"
 case "$out" in *"状态: stale"*"Split DNS"*) ok "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; *) bad "home-host 局域网 IP 变报 stale 并明说 Split DNS" ;; esac
 sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure >/dev/null
@@ -650,7 +641,7 @@ sh "$ROOT/tools/web-ui/web-ui.sh" enable >/dev/null
 # disable 的 stop 会踢掉会话，重新登录再测提醒通道
 out="$(printf 'password=newpass99' | cgi POST 'action=login' 18)"
 token="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([^;]*\).*/\1/p')"
-# 事后装 Tailscale（卡片安装成功）自动补映射与 tailnet 地址展示
+# 卡片安装成功不做补映射动作；配置页现查展示 tailnet 地址
 cat > "$TMP/fake-card.sh" <<'EOS'
 #!/bin/sh
 [ "$1" = "install" ] && { echo installed; exit 0; }
@@ -658,7 +649,9 @@ echo '{"form":"native","installed":true}'
 EOS
 chmod +x "$TMP/fake-card.sh"
 out="$(TAILSCALE_CARD="$TMP/fake-card.sh" post_cgi tailscale 'cmd=install')"
-case "$out" in *'"home":{"host":"ruinyan.home"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "事后装 Tailscale 自动补 tailnet 地址" ;; *) bad "事后装 Tailscale 自动补 tailnet 地址" ;; esac
+case "$out" in *'"home"'*) bad "卡片安装不附带补映射" ;; *'"ok":true'*) ok "卡片安装不附带补映射" ;; *) bad "卡片安装不附带补映射" ;; esac
+out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
+case "$out" in *'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "配置页现查展示 tailnet 地址" ;; *) bad "配置页现查展示 tailnet 地址" ;; esac
 grep -q 'home-ts-row.*hidden=!h.tailscale_url' "$ROOT/tools/web-ui/www/index.html" \
     && ok "没装 Tailscale 配置页隐藏 tailnet 行" || bad "没装 Tailscale 配置页隐藏 tailnet 行"
 grep -q 'id="home-lan-links"' "$ROOT/tools/web-ui/www/index.html" \

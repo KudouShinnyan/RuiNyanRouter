@@ -298,8 +298,7 @@ function renderHome(h){
   if(h.lan_ip)lanHtml+=link("http://"+h.lan_ip+":"+homePort+"/");
   document.getElementById("home-lan-links").innerHTML=lanHtml;
   const ts=document.getElementById("home-ts-url");
-  // 没装 Tailscale 只展示局域网 IP+域名，不硬凑 tailnet 地址；
-  // 事后装上（不管经不经 RuiNyanRouter）刷新即探测补上
+  // 没装 Tailscale 只展示局域网 IP+域名，不硬凑 tailnet 地址
   document.getElementById("home-ts-row").hidden=!h.tailscale_url;
   if(h.tailscale_url){
     let tsHtml='<span class="row">'+link(h.tailscale_url)
@@ -360,8 +359,7 @@ document.getElementById("do-login").onclick=async()=>{
 document.getElementById("logout").onclick=async()=>{await post("logout",{});location.reload()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=async()=>{
   ["home","tools","config"].forEach(p=>document.getElementById("page-"+p).hidden=p!==b.dataset.page);
-  // 切页即刷新探测：事后装的 Tailscale（经不经 RuiNyanRouter 都算）
-  // 自动补 tailnet 地址展示；配置页只补地址不重载 hosts 编辑框
+  // 切到配置页刷新地址展示，不重载 hosts 编辑框
   if(b.dataset.page==="config"){const c=await api("config");
     if(c.ok){lastConfig=c;render();}}
   else refresh();});
@@ -439,15 +437,6 @@ function bindCmds(){
         else if(x.bin==="latest")lines.push(tpl(dict.binLatest,x));
         else if(x.bin==="ahead")lines.push(tpl(dict.binAhead,x));
         else lines.push(dict.checkFailed);
-        return lines.join("\n");
-      }
-      if(r.home){
-        const lines=[r.output||"OK",dict.lanAccess+": "+(r.home.lan_url||"")];
-        if(r.home.lan_ip)lines.push("http://"+r.home.lan_ip+":"+
-          ((r.home.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/");
-        if(r.home.tailscale_url)lines.push(dict.tailscaleAccess+": "+r.home.tailscale_url);
-        if(r.home.tailnet_ip&&r.home.magicdns)lines.push("http://"+r.home.tailnet_ip+":"+
-          ((r.home.lan_url.match(/:(\d+)\//)||[])[1]||"")+"/");
         return lines.join("\n");
       }
       return null;

@@ -92,18 +92,12 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   只更新带标记条目；米家 hosts 同名同 IP 去重不重复写，同名
   不同 IP 报冲突不改米家那份，我们手写的同名不同 IP 也不覆盖。
   SSH 里 `web-ui.sh home-host status|ensure|remove` 看/写/移除。
-  Tailscale 侧用 MagicDNS 名或 tailnet IP 同端口打开；想在
-  tailnet 里也用 `ruinyan.home`，要在 Tailscale 后台给 `home`
-  域配 Split DNS 指向路由器 DNS，并批准子网路由（本地脚本
-  改不了后台，界面与 `home-host status` 会明说）。没装
-  Tailscale 时只展示局域网 IP+域名，不报错不硬凑 tailnet IP；
-  事后装上（经卡片或自己装官方包/Docker 都算）界面打开/切页
-  刷新时探测 tailnet IP/MagicDNS 自动补展示，卡片安装成功也
-  自动补映射与完整地址。已有映射不重复补、不重启 dnsmasq，
-  IP 变了才更新。状态只记一份 `config/home-host.state`
-  （lan_ip/tailnet_ip/port/mapped/complete 等）；映射与 tailnet
-  地址都补齐后 complete=1，之后打开界面走状态缓存不再每次
-  查；只有局域网 IP 变化、安装/卸载动作、hosts 改动才复查。
+  这只是局域网 DNS 映射：tailnet 设备不走路由器 DNS，那边用
+  MagicDNS 名或 tailnet IP 同端口打开（配置页现查展示，不是
+  映射）；想在 tailnet 里也用 `ruinyan.home`，要在 Tailscale
+  后台给 `home` 域配 Split DNS 指向路由器 DNS 并批准子网
+  路由（本地脚本改不了后台）。没装 Tailscale 时只展示局域网
+  IP+域名，不硬凑 tailnet 地址。
 - CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
   未挂载，页面上点「挂载到 dnsmasq」补挂（文件还没有会先建
   空文件），或 SSH 里补挂：`sh tools/web-ui/web-ui.sh hosts-apply`

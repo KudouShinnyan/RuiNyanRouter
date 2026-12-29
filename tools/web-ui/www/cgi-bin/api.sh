@@ -106,8 +106,8 @@ system_hosts_json() {
     fi
 }
 # ruinyan.home 映射信息：局域网地址 + Tailscale 侧 MagicDNS/tailnet IP
-home_host_json() { # home_host_json <实际端口>；有完成标记走缓存不探测
-    info="$(home_host_info "$1")"
+home_host_json() { # home_host_json <实际端口>；地址现算展示
+    info="$(home_host_info)"
     printf '{"host":"ruinyan.home","state":"%s","lan_ip":"%s","our_ip":"%s","system_ip":"%s","applied":%s,"lan_url":"http://ruinyan.home:%s/","magicdns":"%s","tailnet_ip":"%s","subnet_route":"%s","tailscale_url":"%s"}' \
         "$(printf '%s' "$info" | cut -f1)" \
         "$(printf '%s' "$info" | cut -f2)" \
@@ -469,20 +469,11 @@ case "$action" in
                     else
                         out="$(sh "$CARD" uninstall --keep-config 2>&1)"; rc=$?
                     fi
-                    # 卸载动作后清状态文件，下次打开界面复查补展示
-                    [ "$rc" = "0" ] && [ -n "$LIB" ] && home_host_state_clear
                 elif [ "$cmd" = "restart" ] || [ "$cmd" = "stop" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
                     out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
                 else
                     out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
-                    if [ "$cmd" = "install" ] && [ "$rc" = "0" ] && [ -n "$LIB" ]; then
-                        # 事后装 Tailscale：自动补映射并回完整地址
-                        # （局域网 IP+域名+MagicDNS/tailnet IP），
-                        # 前端刷新状态即补展示
-                        home_host_ensure "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)" >/dev/null 2>&1 || true
-                        extra=",\"home\":$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
-                    fi
                 fi
                 # 输出为空也明说原因，不让页面只剩一个「未知」
                 if [ -z "$out" ]; then

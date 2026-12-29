@@ -253,7 +253,6 @@ hosts_apply() {
 # （只有注释，挂上不影响解析，之后编辑保存直接生效），校验后挂载，
 # 挂完回读 UCI 验证真的挂上了才报成功。rc 同 hosts_apply。
 hosts_mount() {
-    home_host_state_clear
     if [ ! -f "$HOSTS_FILE" ]; then
         mkdir -p "$CONFIG_DIR" || { echo "建配置目录失败（权限？），没挂载"; return 2; }
         printf '# RuiNyanRouter hosts，一行一条：IP 域名\n' > "$HOSTS_FILE" \
@@ -292,7 +291,6 @@ hosts_install_file() { # 原子装入 $1 为正式 hosts
 # （keep 保留我们的/drop 用米家的）；有冲突没选 rc=3 不保存。
 # 其余 rc 同 hosts_apply（0 生效/2 已存未挂/1 失败已回滚），消息打 stdout。
 hosts_save() {
-    home_host_state_clear
     errs="$(hosts_validate_file "$1")" || { printf '%s\n' "$errs"; return 1; }
     mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了，没保存"; return 1; }
     cleaned="$CONFIG_DIR/.hosts-cleaned.$$"
@@ -333,7 +331,6 @@ hosts_save() {
     return "$rc"
 }
 hosts_rollback() { # 回到最近一份备份；回滚前先把当前版也备份一份
-    home_host_state_clear
     bak="$(hosts_latest_backup)"
     [ -n "$bak" ] && [ -f "$bak" ] || { echo "没有可回滚的备份"; return 1; }
     cur_bak="$(hosts_backup_current)" || { echo "备份当前版失败，没回滚"; return 1; }
@@ -355,9 +352,9 @@ hosts_rollback() { # 回到最近一份备份；回滚前先把当前版也备�
 # 路由器局域网 IP，挂 dnsmasq，局域网设备用 http://ruinyan.home:<端口>/
 # 打开。条目带标记注释，局域网 IP 变了只更新带标记那条；用户自己写的
 # 同名不同 IP 不覆盖、报冲突。米家那份同名同 IP 去重不重复写，同名
-# 不同 IP 报冲突不改米家那份。Tailscale 侧：MagicDNS 名/tailnet IP
-# 同端口打开（界面明说）；ruinyan.home 经 tailnet 打开需在 Tailscale
-# 后台给 home 域配 Split DNS 指向路由器 + 子网路由，本地改不了后台。
+# 不同 IP 报冲突不改米家那份。注意这只是局域网 DNS 映射：tailnet
+# 设备不走路由器 DNS，ruinyan.home 在 tailnet 里查不到；那边用
+# MagicDNS 名/tailnet IP 同端口打开（仅地址展示，不是映射）。
 HOME_HOST="ruinyan.home"
 HOME_HOST_MARK="# RuiNyanRouter"
 is_lan_ipv4() { # 私网 IPv4（不含 tailnet 100.64/10）
@@ -441,7 +438,7 @@ home_host_strip() { # home_host_strip <源> <目标>
 }
 # ensure：写入/更新映射并挂 dnsmasq。rc=0 生效或已生效（米家同 IP
 # 去重也算）；rc=2 已存未挂；rc=3 冲突没改；rc=1 失败。
-home_host_ensure_inner() {
+home_host_ensure() {
     st_line="$(home_host_state)"
     st="$(printf '%s' "$st_line" | cut -f1)"
     lan="$(printf '%s' "$st_line" | cut -f2)"
@@ -458,10 +455,10 @@ home_host_ensure_inner() {
             echo "$HOME_HOST 冲突：我们的 hosts 里已有 $our（不是自动写入的条目），局域网 IP 是 $lan；不覆盖，配置页 hosts 里改掉再启用"
             return 3 ;;
         active)
-            # 已有映射不重复补：已挂载就什么都不动（不重写文件、
-            # 不重启 dnsmasq）；没挂载才补挂。IP 变了走 stale 更新。
+            # 已是最新：已挂载就什么都不动（不重写、不重启
+            # dnsmasq）；没挂载才挂。IP 变了走 stale 更新。
             if hosts_applied; then
-                echo "$HOME_HOST 已指向 $lan 并已挂载，不重复补"
+                echo "$HOME_HOST 已指向 $lan 并已挂载，已是最新"
                 return 0
             fi
             out="$(hosts_mount)"; rc=$?
@@ -488,20 +485,9 @@ home_host_ensure_inner() {
     fi
     return "$rc"
 }
-home_host_ensure() { # home_host_ensure [实际端口]
-    home_host_ensure_inner; rc=$?
-    # 安装/启用动作允许复查：清状态后探测补齐并写状态文件记
-    # complete（没装 Tailscale 时 complete=0，刷新仍探测）
-    if [ "$rc" = "0" ]; then
-        home_host_state_clear
-        home_host_info "${1:-}" >/dev/null
-    fi
-    return "$rc"
-}
 # remove：去掉我们 hosts 里的 ruinyan.home（停用/卸载可选移除）。
 # 米家那份不动并明说。rc 同 hosts_save；本来没有 rc=0。
 home_host_remove() {
-    home_host_state_clear
     our="$(home_host_ips_in "$HOSTS_FILE" | head -n 1)"
     sys=""; sysf="$(system_hosts_path)"
     [ -n "$sysf" ] && sys="$(home_host_ips_in "$sysf" | head -n 1)"
@@ -526,71 +512,17 @@ home_host_remove() {
     fi
     return "$rc"
 }
-# 单一状态文件 home-host.state：lan_ip/tailnet_ip/magicdns/port/
-# mapped/state/our_ip/system_ip/subnet_route/complete 一份记全。
-# 映射生效且 tailnet 地址已知 complete=1；之后打开界面走状态文件
-# 缓存、不再每次查 hosts/Tailscale，只有局域网 IP 变化（便宜地比
-# 一下 UCI）、安装/卸载动作、hosts 改动才复查。没装 Tailscale 时
-# complete=0 只展示局域网，刷新仍探测，事后装上（卡片/外部装都
-# 算）自动补齐再记 complete。已有映射不重复补，IP 变了才更新。
-HOME_STATE="$CONFIG_DIR/home-host.state"
-home_host_state_clear() { rm -f "$HOME_STATE" "$CONFIG_DIR/home-host.done"; }
-home_host_state_write() { # <state> <lan> <our> <sys> <dns> <tip> <subnet> <port>
-    mapped=0; case "$1" in active|system) mapped=1 ;; esac
-    complete=0
-    [ "$mapped" = "1" ] && { [ -n "$6" ] || [ -n "$5" ]; } && complete=1
-    mkdir -p "$CONFIG_DIR" || return 0
-    tmp="$HOME_STATE.tmp.$$"
-    {
-        printf 'lan_ip=%s\n' "$2"; printf 'tailnet_ip=%s\n' "$6"
-        printf 'magicdns=%s\n' "$5"; printf 'port=%s\n' "${8:-}"
-        printf 'mapped=%s\n' "$mapped"; printf 'complete=%s\n' "$complete"
-        printf 'state=%s\n' "$1"; printf 'our_ip=%s\n' "$3"
-        printf 'system_ip=%s\n' "$4"; printf 'subnet_route=%s\n' "$7"
-    } > "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$HOME_STATE"
-    rm -f "$CONFIG_DIR/home-host.done"
-}
-# 一行信息：state lan our sys applied magicdns tailnet subnet
-# complete=1 且局域网 IP 没变直接回状态文件缓存，不探测；
-# port 变了只更新状态文件 port 字段，同样不探测。
-home_host_info() { # home_host_info [port]
-    want_port="${1:-}"
-    if [ -f "$HOME_STATE" ] && [ "$(cfg_get_from "$HOME_STATE" complete 0)" = "1" ]; then
-        m_lan="$(cfg_get_from "$HOME_STATE" lan_ip '')"
-        cur_lan="$(home_host_lan_ip)"
-        if [ -n "$m_lan" ] && [ "$m_lan" = "$cur_lan" ]; then
-            if [ -n "$want_port" ] && [ "$(cfg_get_from "$HOME_STATE" port '')" != "$want_port" ]; then
-                home_host_state_write "$(cfg_get_from "$HOME_STATE" state '')" "$m_lan" \
-                    "$(cfg_get_from "$HOME_STATE" our_ip '')" \
-                    "$(cfg_get_from "$HOME_STATE" system_ip '')" \
-                    "$(cfg_get_from "$HOME_STATE" magicdns '')" \
-                    "$(cfg_get_from "$HOME_STATE" tailnet_ip '')" \
-                    "$(cfg_get_from "$HOME_STATE" subnet_route '')" "$want_port"
-            fi
-            printf '%s\t%s\t%s\t%s\ttrue\t%s\t%s\t%s\n' \
-                "$(cfg_get_from "$HOME_STATE" state '')" "$m_lan" \
-                "$(cfg_get_from "$HOME_STATE" our_ip '')" \
-                "$(cfg_get_from "$HOME_STATE" system_ip '')" \
-                "$(cfg_get_from "$HOME_STATE" magicdns '')" \
-                "$(cfg_get_from "$HOME_STATE" tailnet_ip '')" \
-                "$(cfg_get_from "$HOME_STATE" subnet_route '')"
-            return
-        fi
-        home_host_state_clear
-    fi
+# 地址展示信息（现算，不落状态文件）：state lan our sys applied
+# magicdns tailnet subnet。tailnet 两项只是展示地址，不是映射；
+# 打开配置页时现查，装没装 Tailscale 都如实显示。
+home_host_info() {
     hh="$(home_host_state)"; ts="$(home_host_tailnet_info)"
-    st="$(printf '%s' "$hh" | cut -f1)"; lan="$(printf '%s' "$hh" | cut -f2)"
-    our="$(printf '%s' "$hh" | cut -f3)"; sys="$(printf '%s' "$hh" | cut -f4)"
-    dns="$(printf '%s' "$ts" | cut -f1)"; tip="$(printf '%s' "$ts" | cut -f2)"
-    subnet="$(printf '%s' "$ts" | cut -f3)"
     applied=false; hosts_applied && applied=true
-    # 状态文件始终记最新探测结果；complete 由 mapped+tailnet 决定
-    if [ "$applied" = "true" ] || [ "$st" = "system" ] || [ "$st" = "missing" ] \
-        || [ "$st" = "stale" ]; then
-        home_host_state_write "$st" "$lan" "$our" "$sys" "$dns" "$tip" "$subnet" "$want_port"
-    fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$st" "$lan" "$our" "$sys" "$applied" "$dns" "$tip" "$subnet"
+        "$(printf '%s' "$hh" | cut -f1)" "$(printf '%s' "$hh" | cut -f2)" \
+        "$(printf '%s' "$hh" | cut -f3)" "$(printf '%s' "$hh" | cut -f4)" \
+        "$applied" "$(printf '%s' "$ts" | cut -f1)" \
+        "$(printf '%s' "$ts" | cut -f2)" "$(printf '%s' "$ts" | cut -f3)"
 }
 # Tailscale 侧信息：magicdns<TAB>tailnet_ip<TAB>subnet_route(yes|no|空)
 # 读本机 tailscale CLI status --json 的 Self；找不到/没登录回空字段，
@@ -602,8 +534,8 @@ home_host_tailnet_info() {
         [ -n "$cand" ] && [ -x "$cand" ] && { bin="$cand"; break; }
     done
     if [ -z "$bin" ]; then
-        # 不是经 RuiNyanRouter 装的（官方包/Docker 等）CLI 可能不在
-        # 已知路径：从接口地址里探 tailnet IP 补展示，不硬凑 MagicDNS
+        # CLI 不在已知路径（官方包/Docker 等）：从接口地址里
+        # 找 tailnet IP 展示，不硬凑 MagicDNS
         tip="$(ip -4 addr 2>/dev/null | awk '/inet 100\./{a=$2; sub(/\/.*/,"",a); print a; exit}')"
         case "$tip" in 100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) ;;
             *) tip="" ;; esac

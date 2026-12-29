@@ -134,7 +134,7 @@ ensure_home_host() {
         echo "config-lib.sh 缺失，ruinyan.home 映射没写（网页仍可用 IP 打开）"
         return 0
     fi
-    home_host_ensure "$port" || true
+    home_host_ensure || true
     lan_ip="$(home_host_lan_ip)"
     echo "局域网域名打开: http://ruinyan.home:$port/"
     [ -n "$lan_ip" ] && echo "局域网 IP 打开: http://$lan_ip:$port/"
@@ -147,8 +147,7 @@ ensure_home_host() {
     if [ -n "$ts_ip" ]; then
         echo "Tailscale IP 打开: http://$ts_ip:$port/"
     fi
-    # 没装 Tailscale 就只展示局域网 IP+域名，不报错不硬凑 tailnet IP；
-    # 事后装上后下次 enable/start/status/界面刷新自动补展示
+    # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址
 }
 
 case "${1:-status}" in
