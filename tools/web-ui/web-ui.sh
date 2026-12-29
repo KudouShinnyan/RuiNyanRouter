@@ -1,6 +1,8 @@
 #!/bin/sh
 # RuiNyanRouter 网页管理界面：轻量静态页 + busybox httpd CGI 小接口。
-# 默认关：没启用不启动；只绑局域网与 tailnet 地址，不绑 0.0.0.0；
+# 安装后默认开（仅此项例外，其他工具仍默认关），可手动 disable；
+# 开机自启走 UCI firewall include（enable/start 时登记、disable 时摘）；
+# 只绑局域网与 tailnet 地址，不绑 0.0.0.0；
 # 要登录，默认密码 ruinyan（网页配置页改密码验旧密码；忘了密码
 # SSH 里 reset-password 一键回默认）；端口默认 18080（配置页或
 # set-port 可改），启动前检测占用、被占自动顺延找空闲端口并明说
@@ -150,7 +152,51 @@ ensure_home_host() {
     # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址
 }
 
+register_autostart() {
+    # UCI firewall include 开机拉起（与 router-ssh 同机制）；wrapper 放
+    # 持久 CONFIG_DIR，指向本脚本 boot。没 uci 就明说不假装已自启。
+    mkdir -p "$CONFIG_DIR" || return 1
+    wrapper="$CONFIG_DIR/boot-web-ui.sh"
+    printf '#!/bin/sh\nexec sh %s/web-ui.sh boot\n' "$SELF_DIR" > "$wrapper.tmp.$$" \
+        && chmod 700 "$wrapper.tmp.$$" && mv "$wrapper.tmp.$$" "$wrapper" || return 1
+    if command -v uci >/dev/null 2>&1; then
+        uci set firewall.ruinyan_web_ui=include >/dev/null 2>&1 \
+            && uci set firewall.ruinyan_web_ui.path="$wrapper" >/dev/null 2>&1 \
+            && uci set firewall.ruinyan_web_ui.enabled=1 >/dev/null 2>&1 \
+            && uci commit firewall >/dev/null 2>&1 \
+            && echo "开机自启已登记（UCI include firewall.ruinyan_web_ui）。" \
+            || echo "开机自启登记失败（uci 写不进），重启后需手动 start。" >&2
+    else
+        echo "本机没有 uci：开机自启没登记，重启后手动 web-ui.sh start。" >&2
+    fi
+}
+unregister_autostart() {
+    if command -v uci >/dev/null 2>&1; then
+        uci -q delete firewall.ruinyan_web_ui >/dev/null 2>&1 && uci commit firewall >/dev/null 2>&1
+        echo "开机自启已摘（UCI include firewall.ruinyan_web_ui）。"
+    fi
+    rm -f "$CONFIG_DIR/boot-web-ui.sh"
+}
+
 case "${1:-status}" in
+    boot)
+        # 开机钩子：默认开就拉起（start 内含 hosts 挂载核查），
+        # 手动关过的不拉；失败明说不假装运行。
+        if [ "$(cfg_get enabled 1)" != "1" ]; then
+            echo "网页界面已被手动关闭，开机不拉起。"; exit 0
+        fi
+        if [ -n "$(own_running_port)" ]; then
+            echo "网页界面已在运行。"; ensure_home_host "$(own_running_port)"; exit 0
+        fi
+        # 开机时 LAN/tailnet 可能还没就绪，短重试几次
+        n=0
+        while [ "$n" -lt 6 ]; do
+            if "$0" start; then exit 0; fi
+            n=$((n+1)); sleep 5
+        done
+        echo "网页界面开机拉起失败：看日志，手动 web-ui.sh start 重试。" >&2
+        exit 1
+        ;;
     status)
         echo "enabled=$(cfg_get enabled 1)"
         echo "port=$(cfg_get port $PORT_DEFAULT)"
@@ -182,6 +228,7 @@ case "${1:-status}" in
     enable)
         cfg_set enabled 1
         echo "已启用。start 后用默认密码 ruinyan 登录，按需 set-password 修改。"
+        register_autostart
         ensure_home_host
         ;;
     disable)
@@ -192,6 +239,7 @@ case "${1:-status}" in
             *) echo "用法: web-ui.sh disable [--remove-home|--keep-home]" >&2; exit 2 ;;
         esac
         cfg_set enabled 0
+        unregister_autostart
         "$0" stop >/dev/null 2>&1 || true
         echo "已关闭。"
         if [ "$remove_home" = "1" ]; then
@@ -326,6 +374,7 @@ case "${1:-status}" in
         # httpd 自后台；记监听端口供 stop 按端口找
         echo "$port" > "$STATE_DIR/web-ui.port"
         echo "已启动（$server），实际端口 $port: $binds（官方界面端口不受影响）"
+        register_autostart
         ensure_home_host "$port"
         ;;
     stop)
