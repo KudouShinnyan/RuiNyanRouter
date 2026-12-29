@@ -419,5 +419,17 @@
  "desc-firmware-update": "Version check with your own source; no vendor cloud, no auto upgrade.",
  "openTerminal": "Open terminal",
  "terminalEntryHint": "Log terminal (off by default, confirm to enable, commands audited)",
- "saveNothing": "Fill in a field first (empty fields are left untouched)."
+ "saveNothing": "Fill in a field first (empty fields are left untouched).",
+ "tool-clash-card": "Clash card",
+ "desc-clash-card": "Slim core manager (off by default): subscription stored locally 600 masked, mode/node switch, logs; core not bundled.",
+ "fieldSubscription": "Subscription URL (masked, local)",
+ "fieldClashMode": "Mode rule/global/direct",
+ "fieldGroup": "Policy group",
+ "fieldNode": "Node",
+ "clashUpdate": "Update subscription",
+ "clashStart": "Start core",
+ "clashStop": "Stop core",
+ "clashProxies": "Nodes",
+ "clashSwitch": "Switch node",
+ "clashLogs": "Core logs"
 }

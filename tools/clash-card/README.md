@@ -1,0 +1,54 @@
+# clash-card（Clash 卡片，默认关）
+
+Clash/mihomo 的轻量管理层，参考 Tailscale 卡片的包装模式：状态
+（已装/运行/版本/模式）、启用/停用、订阅、更新订阅、模式切换
+（规则/全局/直连）、节点/策略组列表与切换、日志尾。
+
+## 硬规矩
+
+- **默认关**：`enable` 只是允许启动与定时更新订阅，内核要
+  `start --confirm` 才跑；`disable` 同时停内核。
+- **订阅不入仓**：订阅链接只存路由器本地配置（600），网页填写、
+  掩码回显（`https://***…末4位`），全文不回显、不写日志、示例
+  一律占位。生成的 `config.yaml` 也在本地 state（600），含节点
+  凭证，同样不入仓。
+- **内核不打包、精简优先**（类 tailscale-small 思路，小闪存
+  小内存友好）：二进制不入仓、不自动下载不明来源。优先认本地
+  已有精简二进制 `/data/clash-bin/mihomo|clash`，其次 PATH 与
+  `/data/ruinyan-router/clash/`，或 `set bin <路径>` 指定。
+  精简版获取：mihomo 官方 Release 选对应架构（AX3000T 一类
+  aarch64 选 arm64）的小体积构建，嫌大可用 UPX 压缩
+  （`upx --best mihomo`，压完先在机器上 `-v` 验能跑）；无论
+  哪种都核官方 sha256 再放。状态里标 `form=slim/full` 与
+  `size_kb` 体积（clash-bin 路径或 <10MB 记精简）。
+  没装时卡片明说未安装并给指引。
+- **配置精简**：生成头关 TUN/sniffer/geo 自动更新/IPv6/并发
+  测速等重功能，日志 warning 级+256KB 轮转护闪存，
+  external-controller 只绑回环。
+- **不开公网代理口**：external-controller 只绑 `127.0.0.1`，
+  secret 本地随机生成存配置 600；订阅配置里自带的端口/控制器/
+  secret/bind 设置在生成时剥掉，换成我们管的头。代理口默认只绑
+  回环，`set allow-lan on` 才绑局域网（明说靠防火墙挡公网、
+  别做端口转发暴露它）。
+
+## 用法
+
+```sh
+ruinyan-router.sh clash status
+ruinyan-router.sh clash enable
+ruinyan-router.sh clash set subscription https://example.com/sub?token=<占位>
+ruinyan-router.sh clash update-subscription
+ruinyan-router.sh clash start --confirm
+ruinyan-router.sh clash set mode global   # rule/global/direct
+ruinyan-router.sh clash proxies           # 策略组/节点（控制器 API）
+ruinyan-router.sh clash switch <策略组> <节点>
+ruinyan-router.sh clash logs 50
+ruinyan-router.sh clash stop
+```
+
+节点列表/切换走本地 external-controller API（回环+secret）；
+API 不可达（内核没运行/没装）明说，不假装切成功。模式切换
+API 可达即时生效，否则改配置、重启内核生效并明说。
+
+本卡只管内核启停与配置，不做透明代理/iptables 引流；要全屋
+走代理自己另配，别指望这张卡顺手改防火墙。

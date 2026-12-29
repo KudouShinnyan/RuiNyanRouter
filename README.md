@@ -58,6 +58,7 @@
 | USB/Samba/FTP | 已实装&nbsp;&nbsp;<br>默认关 | `tools/usb-share/`，外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
 | VPN 客户端 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/vpn-client/`，已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
 | 固件版本检查 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
+| Clash 卡片 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/clash-card/`，精简内核管理层：状态（精简/完整形态+体积）/启停/订阅本地600掩码不入仓/更新订阅/模式与节点切换/日志，内核自备不打包、控制器回环+secret，管理器 `clash` |
 
 ## 快速开始
 

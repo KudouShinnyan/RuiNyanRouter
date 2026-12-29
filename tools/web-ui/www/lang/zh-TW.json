@@ -412,5 +412,17 @@
  "desc-firmware-update": "報版本、可自備檢查源；不接廠商雲、不自動升級。",
  "openTerminal": "打開終端",
  "terminalEntryHint": "日誌框終端（預設關，開啟須確認，命令有審計）",
- "saveNothing": "先填要改的欄位再儲存（空欄位不會動）。"
+ "saveNothing": "先填要改的欄位再儲存（空欄位不會動）。",
+ "tool-clash-card": "Clash 卡片",
+ "desc-clash-card": "精簡核心管理（預設關）：訂閱本地600遮罩、模式/節點切換、日誌；核心自備不打包。",
+ "fieldSubscription": "訂閱連結（遮罩存本地）",
+ "fieldClashMode": "模式 rule/global/direct",
+ "fieldGroup": "策略組",
+ "fieldNode": "節點",
+ "clashUpdate": "更新訂閱",
+ "clashStart": "啟動核心",
+ "clashStop": "停止核心",
+ "clashProxies": "節點列表",
+ "clashSwitch": "切換節點",
+ "clashLogs": "核心日誌"
 }

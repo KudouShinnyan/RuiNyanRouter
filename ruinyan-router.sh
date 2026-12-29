@@ -48,6 +48,7 @@ usage() {
   usb <参数...>         USB 存储/Samba/FTP 启停（默认关）
   vpn <参数...>         VPN 客户端已有配置启停（默认关）
   fw-update <参数...>   固件版本检查（默认关，不自动升级）
+  clash <参数...>       Clash 卡片精简内核管理（默认关，订阅不入仓）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
                         默认保留 config/state/custom/备份，--purge 连配置全删
@@ -110,7 +111,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -198,6 +199,7 @@ case "${1:-help}" in
         echo "usb-share         已实装（默认关，USB/Samba/FTP）"
         echo "vpn-client        已实装（默认关，VPN 已有配置启停）"
         echo "firmware-update   已实装（默认关，固件版本检查）"
+        echo "clash-card        已实装（默认关，Clash 精简内核管理，订阅不入仓）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -243,6 +245,7 @@ case "${1:-help}" in
     usb) shift; forward usb-share "$@";;
     vpn) shift; forward vpn-client "$@";;
     fw-update) shift; forward firmware-update "$@" ;;
+    clash) shift; forward clash-card "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;

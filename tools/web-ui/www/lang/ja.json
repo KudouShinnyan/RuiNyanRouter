@@ -412,5 +412,17 @@
  "desc-firmware-update": "バージョン確認のみ。",
  "openTerminal": "ターミナルを開く",
  "terminalEntryHint": "ログターミナル（デフォルトオフ、確認が必要、監査あり）",
- "saveNothing": "変更する項目を入力してください（空欄は変更されません）。"
+ "saveNothing": "変更する項目を入力してください（空欄は変更されません）。",
+ "tool-clash-card": "Clash カード",
+ "desc-clash-card": "軽量コア管理（既定オフ）：購読はローカル600マスク保存、モード/ノード切替、ログ；コア同梱なし。",
+ "fieldSubscription": "購読URL（マスク・ローカル）",
+ "fieldClashMode": "モード rule/global/direct",
+ "fieldGroup": "ポリシーグループ",
+ "fieldNode": "ノード",
+ "clashUpdate": "購読更新",
+ "clashStart": "コア起動",
+ "clashStop": "コア停止",
+ "clashProxies": "ノード一覧",
+ "clashSwitch": "ノード切替",
+ "clashLogs": "コアログ"
 }

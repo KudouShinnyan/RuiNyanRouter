@@ -155,7 +155,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -181,6 +181,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control) echo '* * * * *' ;;
         device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
+        clash-card) echo '23 5 * * *' ;;
         ddns) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
         guest-portal) echo '7 * * * *' ;;
@@ -678,6 +679,7 @@ case "$action" in
                     parental-control:enable|parental-control:disable|mac-filter:enable|mac-filter:disable|\
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
+                    clash-card:enable|clash-card:start|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
@@ -843,6 +845,12 @@ case "$action" in
                     vpn-client:openvpn) set -- openvpn "$a1" --confirm ;;
                     firmware-update:enable|firmware-update:disable|firmware-update:check) set -- "$top" ;;
                     firmware-update:set-url) set -- set url "$a1" ;;
+                    clash-card:enable|clash-card:disable|clash-card:stop|clash-card:proxies|clash-card:logs) set -- "$top" ;;
+                    clash-card:set-subscription) set -- set subscription "$a1" ;;
+                    clash-card:set-mode) set -- set mode "$a1" ;;
+                    clash-card:update-subscription) set -- update-subscription ;;
+                    clash-card:start) set -- start --confirm ;;
+                    clash-card:switch) set -- switch "$a1" "$a2" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

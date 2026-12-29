@@ -1872,5 +1872,72 @@ grep -q 'filter(j=>j.args.some' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"saveNothing"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && ok "web 保存全部跳过空字段" || bad "web 保存全部跳过空字段"
 
+# --- clash-card：默认关/订阅掩码不回显/精简形态/配置剥端口/API 切换 ---
+CL_T="$TMP/clash"; mkdir -p "$CL_T/cfg" "$CL_T/state" "$CL_T/log" "$CL_T/clash-bin"
+printf '#!/bin/sh\necho "Mihomo Meta v1.0 test"\n' > "$CL_T/clash-bin/mihomo"; chmod +x "$CL_T/clash-bin/mihomo"
+cat > "$CL_T/fetch.sh" <<'EOS'
+#!/bin/sh
+cat <<'YAML'
+mixed-port: 1080
+allow-lan: true
+external-controller: 0.0.0.0:9999
+secret: 'abc'
+proxies:
+  - {name: node-a, type: direct}
+proxy-groups:
+  - {name: PROXY, type: select, proxies: [node-a]}
+rules:
+  - MATCH,PROXY
+YAML
+EOS
+chmod +x "$CL_T/fetch.sh"
+cat > "$CL_T/api.sh" <<'EOS'
+#!/bin/sh
+echo "$1 $2 $3" >> "$CL_API_LOG"
+case "$2" in /version) echo '{"version":"test"}';; /proxies) echo '{"proxies":{"PROXY":{"now":"node-a"}}}';; *) echo '{}';; esac
+EOS
+chmod +x "$CL_T/api.sh"
+clash_run(){ CLASH_BIN="$CL_T/clash-bin/mihomo" CLASH_FETCH_CMD="$CL_T/fetch.sh" \
+  CLASH_API_CMD="$CL_T/api.sh" CL_API_LOG="$CL_T/api.log" \
+  RUINYAN_ROUTER_CONFIG="$CL_T/cfg" RUINYAN_ROUTER_STATE="$CL_T/state" \
+  RUINYAN_ROUTER_LOG="$CL_T/log" sh "$ROOT/tools/clash-card/clash-card.sh" "$@"; }
+out="$(clash_run status)"
+echo "$out" | grep -q '^enabled=0' && echo "$out" | grep -q '^form=slim' \
+  && echo "$out" | grep -q '^installed=1' && echo "$out" | grep -q '^subscription=none' \
+  && ok "clash 默认关+精简形态+体积状态" || bad "clash 默认关+精简形态+体积状态"
+out="$(clash_run set subscription 'https://example.com/sub?token=PLACEHOLDER1234')"
+echo "$out" | grep -q '掩码' && ! echo "$out" | grep -q 'PLACEHOLDER1234' \
+  && [ "$(stat -c %a "$CL_T/cfg/clash-card.conf" 2>/dev/null || stat -f %Lp "$CL_T/cfg/clash-card.conf")" = "600" ] \
+  && ok "clash 订阅掩码回显+配置600不回显全文" || bad "clash 订阅掩码回显+配置600不回显全文"
+out="$(clash_run status)"
+! echo "$out" | grep -q 'PLACEHOLDER1234' && echo "$out" | grep -q 'subscription=https://\*\*\*' \
+  && ok "clash status 订阅只掩码" || bad "clash status 订阅只掩码"
+clash_run update-subscription >/dev/null
+grep -q 'external-controller: 127.0.0.1:' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q '0.0.0.0:9999' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q "secret: 'abc'" "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'bind-address: .127.0.0.1.' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'tun:' "$CL_T/state/clash-card/config.yaml" \
+  && [ "$(stat -c %a "$CL_T/state/clash-card/config.yaml" 2>/dev/null || stat -f %Lp "$CL_T/state/clash-card/config.yaml")" = "600" ] \
+  && ok "clash 生成配置剥订阅端口/控制器回环/精简头/600" || bad "clash 生成配置剥订阅端口/控制器回环/精简头/600"
+clash_run start --confirm >/dev/null 2>&1; [ $? -ne 0 ] \
+  && ok "clash 未 enable 拒绝 start" || bad "clash 未 enable 拒绝 start"
+clash_run set mode global >/dev/null && grep -q '^mode: global' "$CL_T/state/clash-card/config.yaml" \
+  && ok "clash 模式切换改配置" || bad "clash 模式切换改配置"
+out="$(clash_run proxies)"; echo "$out" | grep -q 'PROXY' \
+  && clash_run switch PROXY node-a >/dev/null \
+  && grep -q 'PUT /proxies/PROXY' "$CL_T/api.log" \
+  && ok "clash 节点列表/切换走控制器 API" || bad "clash 节点列表/切换走控制器 API"
+grep -q 'clash-card' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"clash-card"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"tool-clash-card"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-clash-card"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"tool-clash-card"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'clash-card' "$ROOT/README.md" && grep -q 'clash-card' "$ROOT/docs/tools-status.md" \
+  && ok "clash 网页卡+四语+README 同步" || bad "clash 网页卡+四语+README 同步"
+! grep -rq 'PLACEHOLDER1234' "$ROOT/tools/clash-card" "$ROOT/README.md" \
+  && grep -q '订阅不入仓' "$ROOT/tools/clash-card/README.md" \
+  && ok "clash 订阅不入仓（仓内只有占位）" || bad "clash 订阅不入仓（仓内只有占位）"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
