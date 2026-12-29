@@ -256,5 +256,8 @@
  "rrKeepConfig": "Keep config (config/state/custom scripts/backups)",
  "rrUninstallKeepDesc": "Uninstall the program and keep config. This web UI will close.",
  "rrUninstallPurgeDesc": "Remove everything including config, state, custom scripts and backups. Cannot be undone. This web UI will close.",
- "rrUninstalling": "Uninstalling, this UI is about to close…"
+ "rrUninstalling": "Uninstalling, this UI is about to close…",
+ "wifiShareLink": "WiFi share link (valid 24h)",
+ "wifiShareHint": "Tap Generate page for an openable/copyable link. The QR contains the password; do not post it publicly.",
+ "wifiQrFail": "QR generation failed: no SSID/password, or payload too long."
 }

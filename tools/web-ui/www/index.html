@@ -44,6 +44,8 @@ a:visited{color:#b45309}
 .tool-detail{font-size:12px;margin:8px 0}
 .share-link{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .share-link input{flex:1 1 220px;min-width:0}
+.wifi-qr-img{display:block;width:220px;max-width:80%;height:auto;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
+a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8px;background:#f59e0b;color:#fff!important;text-decoration:none}
 .tool-fields{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tool-fields input{flex:1 1 140px;min-width:0}
 .badge.off{background:rgba(127,127,127,.18);color:inherit}
@@ -234,7 +236,7 @@ fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
-shareLink:"直传链接（两台设备都打开）",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",
+shareLink:"直传链接（两台设备都打开）",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
 rrUninstallTitle:"卸载 RuiNyanRouter",rrUninstallNote:"停全部工具服务、摘定时、卸 hosts 挂载、删程序。Tailscale 本体与 SSH 自动恢复保留。",rrKeepConfig:"保留配置（config/state/自定义脚本/备份，重装免重新配置）",rrUninstallKeepDesc:"卸载本体并保留配置，网页界面会关闭。重装后配置还在。",rrUninstallPurgeDesc:"卸干净：连配置、状态、自定义脚本和备份一起删，不可恢复。网页界面会关闭。",rrUninstalling:"卸载中，界面即将关闭…",
 guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:"审计日志",scheduleNow:"设定时",
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
@@ -261,7 +263,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-custom-scripts":"自定义脚本","desc-custom-scripts":"主人专属：脚本以 root 跑，运行二次确认+审计；添加走 SSH，网页不收脚本内容。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
 "tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。"};
-let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null;
+let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 async function loadLang(code){
   dict=ZH; localStorage.setItem("rr-lang",code);
   if(code!=="zh"){
@@ -526,7 +528,19 @@ function toolCard(it){
   if(it.present&&it.kind==="switch"&&!it.enabled){
     body=`<button class="act" data-tool="${esc(it.id)}" data-op="enable">${esc(dict.enableTool)}</button>`;
   }else if(it.present){
-    if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
+    if(it.id==="wifi-qr"){
+      // 卡片内直接显示二维码图 + 打开按钮 + 复制链接，不露文件路径
+      body+=`<img class="wifi-qr-img" alt="WiFi QR" src="cgi-bin/api.sh?action=wifi-qr-svg&v=${wifiQrVersion}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`
+        +`<p class="muted" hidden>${esc(dict.wifiQrFail||"")}</p>`;
+      const m=(it.detail||"").match(/^share_path=(\S+)$/m);
+      if(m){
+        const url=new URL(m[1],location.href).href;
+        body+=`<div class="share-link"><span>${esc(dict.wifiShareLink||"WiFi 分享链接")}</span>`
+          +`<input readonly value="${esc(url)}" id="wifi-share-url" onclick="this.select()">`
+          +`<a class="act" href="${esc(url)}" target="_blank" rel="noopener">${esc(dict.openLink||"打开")}</a>`
+          +`<button class="act" data-copy-target="wifi-share-url">${esc(dict.copyLink||"复制链接")}</button></div>`;
+      }else body+=`<p class="muted">${esc(dict.wifiShareHint||"")}</p>`;
+    }else if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
     if(it.id==="file-share"&&it.detail){
       const m=it.detail.match(/^url=(https?:\/\/\S+)$/m);
       if(m)body+=`<div class="share-link"><span>${esc(dict.shareLink||"直传链接")}</span>`+
@@ -548,13 +562,14 @@ function toolCard(it){
    <p class="muted tool-desc">${esc(desc)}</p><p>${badge}</p>${body}</div>`;
 }
 function bindToolOps(){
-  const sc=document.getElementById("share-copy");
-  if(sc)sc.onclick=async()=>{
-    const inp=document.getElementById("share-url"); if(!inp)return;
-    inp.select();
-    try{await navigator.clipboard.writeText(inp.value);}catch(e){document.execCommand("copy");}
-    sc.textContent=dict.copiedLink||"已复制";
-  };
+  document.querySelectorAll("[data-copy-target],#share-copy").forEach(btn=>{
+    btn.onclick=async()=>{
+      const inp=document.getElementById(btn.dataset.copyTarget||"share-url"); if(!inp)return;
+      inp.select();
+      try{await navigator.clipboard.writeText(inp.value);}catch(e){document.execCommand("copy");}
+      btn.textContent=dict.copiedLink||"已复制";
+    };
+  });
   const go=document.getElementById("tool-go-config");
   if(go)go.onclick=()=>document.querySelector('nav button[data-page="config"]').click();
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=async()=>{
@@ -578,6 +593,7 @@ function bindToolOps(){
     outCard.scrollIntoView({behavior:"smooth",block:"nearest"});
     try{
       const r=await post("tool",params);
+      if(tid==="wifi-qr"&&op==="generate")wifiQrVersion=Date.now();
       out.textContent=r.output||r.error||dict.cmdFailed;
     }catch(e){out.textContent=dict.cmdFailed;}
     finally{

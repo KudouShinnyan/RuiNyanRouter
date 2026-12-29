@@ -1,6 +1,6 @@
 #!/bin/sh
 # 网页界面小接口（busybox httpd CGI）。只做固定动作，不拼自由命令。
-# action=status|tools|tool|config|set-port|login|logout|tailscale|change-password|
+# action=status|tools|tool|config|set-port|login|logout|tailscale|change-password|wifi-qr|wifi-qr-svg|
 #        hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|
 #        home-host|
 #        notify|notify-save|notify-test
@@ -241,7 +241,12 @@ tools_items_json() {
                 if [ "$_kind" = "manual" ]; then _enabled=true
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 [ "$_enabled" = "true" ] && [ "$_present" = "true" ] \
-                    && _detail="$(tool_detail "$_id")" ;;
+                    && _detail="$(tool_detail "$_id")"
+                if [ "$_id" = "wifi-qr" ]; then
+                    _sp="$(wifi_qr_share_path)"
+                    [ -n "$_sp" ] && _detail="$_detail
+share_path=$_sp"
+                fi ;;
         esac
         _sched="$(tool_tick_schedule "$_id")"
         _cron=null
@@ -254,6 +259,32 @@ tools_items_json() {
             "$_id" "$_kind" "$_present" "$_enabled" "$_cron" \
             "$(json_escape_text "$_detail")"
     done
+}
+
+# --- WiFi 二维码分享：卡片内直接出码，分享链接带随机令牌（24h）---
+# 生成前只有登录后能看码；点「生成分享页」才落令牌，链接可打开/复制
+# 给客人，过期或重新生成后旧链接失效。令牌文件 600，不入仓。
+WIFI_QR_STATE="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
+wifi_qr_share_file() { printf '%s/wifi-qr-share.token' "$WIFI_QR_STATE"; }
+wifi_qr_share_path() { # 有效分享链接的相对路径，无/过期为空
+    _f="$(wifi_qr_share_file)"; [ -f "$_f" ] || return 0
+    read -r _tok _exp < "$_f" 2>/dev/null || return 0
+    case "$_tok" in ''|*[!0-9a-f]*) return 0 ;; esac
+    case "$_exp" in ''|*[!0-9]*) return 0 ;; esac
+    [ "$_exp" -gt "$(date +%s)" ] || return 0
+    printf 'cgi-bin/api.sh?action=wifi-qr&token=%s' "$_tok"
+}
+wifi_qr_make_share() { # 生成/刷新令牌，打印相对路径
+    mkdir -p "$WIFI_QR_STATE" || return 1
+    _tok="$(new_token | cut -c1-24)"
+    [ -n "$_tok" ] || return 1
+    printf '%s %s\n' "$_tok" "$(( $(date +%s) + 86400 ))" > "$(wifi_qr_share_file)"
+    chmod 600 "$(wifi_qr_share_file)"
+    wifi_qr_share_path
+}
+wifi_qr_token_ok() {
+    _want="$(wifi_qr_share_path)"
+    [ -n "$_want" ] && [ "$(param token)" = "${_want##*token=}" ]
 }
 
 action="$(param action)"; [ -n "$action" ] || action=status
@@ -275,6 +306,24 @@ case "$action" in
         rm -f "$SESSION_FILE"
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
+        ;;
+    wifi-qr|wifi-qr-svg)
+        # 分享页：带有效令牌免登录（客人打开），或已登录直接看；
+        # SVG 码图只给已登录的卡片内嵌，不单独免登录露密码码
+        if [ "$action" = "wifi-qr-svg" ]; then authed || fail 401 "先登录"
+        elif ! wifi_qr_token_ok && ! authed; then fail 401 "分享链接无效或已过期，重新生成一条"; fi
+        wscript="$(tool_script wifi-qr)"
+        [ -n "$wscript" ] || fail 500 "WiFi 二维码工具未部署"
+        if [ "$action" = "wifi-qr-svg" ]; then
+            svg="$(run_with_timeout 30 sh "$wscript" svg 2>/dev/null)"; rc=$?
+            [ "$rc" = "0" ] && [ -n "$svg" ] || fail 500 "二维码生成失败"
+            printf 'Content-Type: image/svg+xml\r\nCache-Control: no-store\r\n\r\n%s\n' "$svg"
+        else
+            run_with_timeout 30 sh "$wscript" html >/dev/null 2>&1 \
+                || fail 500 "二维码生成失败"
+            printf 'Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Robots-Tag: noindex\r\n\r\n'
+            cat "$WIFI_QR_STATE/wifi-qr.html"
+        fi
         ;;
     status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router)
         authed || fail 401 "先登录"
@@ -451,10 +500,23 @@ case "$action" in
                     web-ui:status) set -- status ;;
                     *) fail 400 "不支持的操作" ;;
                 esac
+                extra=""
+                if [ "$tid:$top" = "wifi-qr:generate" ]; then
+                    # 网页生成不回文件路径：生成分享页+令牌链接，
+                    # 卡片内直接显示二维码图、打开按钮和复制链接
+                    if run_with_timeout 30 sh "$tscript" html >/dev/null 2>&1; then
+                        sp="$(wifi_qr_make_share)"
+                        if [ -n "$sp" ]; then
+                            rc=0; out="分享链接已生成（24 小时有效），二维码和链接在 WiFi 二维码卡片里。"
+                            extra=",\"share_path\":\"$sp\""
+                        else rc=1; out="分享链接生成失败：令牌写不了，稍后再试。"; fi
+                    else rc=1; out="二维码生成失败：没拿到 SSID/密码或载荷太长。"; fi
+                else
                 # 退出码单独带回（管道后 $? 是 head 的，恒 0 会假报成功）
                 out="$(run_with_timeout 120 sh "$tscript" "$@" 2>&1; echo "__RR_RC__$?")"
                 rc="$(printf '%s' "$out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
                 out="$(printf '%s' "$out" | sed '/^__RR_RC__/d' | head -c 8000)"
+                fi
                 case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
                 # 启用/关闭同步 cron tick（有 tick 的工具）
                 if [ "$top" = "enable" ] && tool_enabled "$tid"; then
@@ -468,9 +530,9 @@ $cron_note"
                 fi
                 [ -n "$out" ] || out="执行完成。"
                 header_json
-                printf '{"ok":%s,"output":"%s"}\n' \
+                printf '{"ok":%s,"output":"%s"%s}\n' \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
-                    "$(json_escape_text "$out")"
+                    "$(json_escape_text "$out")" "$extra"
                 ;;
             config)
                 need_lib

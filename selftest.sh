@@ -335,6 +335,30 @@ grep -q '^*/5 \* \* \* \* system-job$' "$TMP/crontab" \
     && ok "web 摘 cron 不动系统行" || bad "web 摘 cron 不动系统行"
 out="$(printf 'tool=topology&op=view' | cgi POST 'action=tool' 21 "ruinyan_session=$token")"
 case "$out" in *'"ok":true'*) ok "web 手动工具直接操作" ;; *) bad "web 手动工具直接操作" ;; esac
+# WiFi 二维码网页：生成给令牌链接不回路径，卡片出码图+打开+复制
+export WIFI_SSID=ExampleWiFi WIFI_PASSWORD=example-password
+out="$(printf 'tool=wifi-qr&op=generate' | cgi POST 'action=tool' 24 "ruinyan_session=$token")"
+case "$out" in *'"ok":true'*'"share_path":"cgi-bin/api.sh?action=wifi-qr&token='*)
+    ok "web wifi-qr 生成给分享链接" ;; *) bad "web wifi-qr 生成给分享链接" ;; esac
+case "$out" in *wifi-qr.html*) bad "web wifi-qr 生成不回文件路径";; *) ok "web wifi-qr 生成不回文件路径";; esac
+wifi_tok="$(printf '%s' "$out" | sed -n 's/.*token=\([0-9a-f]*\).*/\1/p')"
+out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
+case "$out" in *"share_path=cgi-bin/api.sh?action=wifi-qr&token=$wifi_tok"*)
+    ok "web wifi-qr 卡片带分享链接" ;; *) bad "web wifi-qr 卡片带分享链接" ;; esac
+out="$(cgi GET "action=wifi-qr&token=$wifi_tok")"
+case "$out" in *'text/html'*ExampleWiFi*'<svg'*) ok "web wifi-qr 令牌链接打开分享页";; *) bad "web wifi-qr 令牌链接打开分享页";; esac
+out="$(cgi GET 'action=wifi-qr&token=deadbeefdeadbeefdeadbeef')"
+case "$out" in *401*) ok "web wifi-qr 坏令牌拒绝";; *) bad "web wifi-qr 坏令牌拒绝";; esac
+out="$(cgi GET 'action=wifi-qr-svg' 0 "ruinyan_session=$token")"
+case "$out" in *'image/svg+xml'*'<svg'*) ok "web wifi-qr 登录后码图 SVG";; *) bad "web wifi-qr 登录后码图 SVG";; esac
+out="$(cgi GET 'action=wifi-qr-svg')"
+case "$out" in *401*) ok "web wifi-qr 码图未登录拒绝";; *) bad "web wifi-qr 码图未登录拒绝";; esac
+grep -q 'wifi-qr-img' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'wifi-share-url' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-copy-target' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"wifiShareLink"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && ok "web wifi-qr 卡片图+打开+复制四语" || bad "web wifi-qr 卡片图+打开+复制四语"
+unset WIFI_SSID WIFI_PASSWORD
 out="$(printf 'tool=nope&op=enable' | cgi POST 'action=tool' 19 "ruinyan_session=$token")"
 case "$out" in *'400'*) ok "web 未知工具拒绝" ;; *) bad "web 未知工具拒绝" ;; esac
 out="$(printf 'tool=wol&op=rm%%20-rf' | cgi POST 'action=tool' 20 "ruinyan_session=$token")"

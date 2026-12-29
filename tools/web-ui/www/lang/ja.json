@@ -256,5 +256,8 @@
  "rrKeepConfig": "設定を残す（config/state/カスタム/バックアップ）",
  "rrUninstallKeepDesc": "プログラムを削除し設定は残します。この画面は閉じます。",
  "rrUninstallPurgeDesc": "設定・状態・カスタム・バックアップまで全削除。戻せません。この画面は閉じます。",
- "rrUninstalling": "アンインストール中、画面はまもなく閉じます…"
+ "rrUninstalling": "アンインストール中、画面はまもなく閉じます…",
+ "wifiShareLink": "WiFi 共有リンク（24時間有効）",
+ "wifiShareHint": "「ページ生成」で開ける/コピーできるリンクを作ります。QR にはパスワードが含まれるので公開しないでください。",
+ "wifiQrFail": "QR 生成失敗：SSID/パスワードが取れないか、長すぎます。"
 }

@@ -59,7 +59,9 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   `# RuiNyanRouter tool:<工具>` 标记的 tick 行（只动自己的行，
   系统行保留，首次改动备份 `crontab.ruinyan-bak`），定时才算真
   生效；CLI 里 enable 只开开关，定时仍需手动挂 tick。手动工具
-  （远程唤醒、WiFi 二维码、拓扑）无常驻、无需启用，直接给操作。
+  （远程唤醒、WiFi 二维码、拓扑）无常驻、无需启用，直接给操作；
+  WiFi 二维码卡片内直接显示二维码图，生成后给带令牌的分享链接
+  （24 小时有效）+ 打开按钮 + 复制链接，不只显示文件路径。
   Tailscale 卡片按安装状态显隐——未安装显示「安装 Tailscale」，
   已安装隐藏安装、显示查更新/更新/卸载（逻辑仍在
   tailscale-start.sh）。直接点更新先检查本体与脚本两者：都最新

@@ -256,5 +256,8 @@
  "rrKeepConfig": "保留設定（config/state/自訂腳本/備份，重裝免重新設定）",
  "rrUninstallKeepDesc": "解除安裝本體並保留設定，網頁介面會關閉。重裝後設定還在。",
  "rrUninstallPurgeDesc": "卸乾淨：連設定、狀態、自訂腳本和備份一起刪，不可恢復。網頁介面會關閉。",
- "rrUninstalling": "解除安裝中，介面即將關閉…"
+ "rrUninstalling": "解除安裝中，介面即將關閉…",
+ "wifiShareLink": "WiFi 分享連結（24 小時有效）",
+ "wifiShareHint": "點「生成分享頁」生成可打開/複製的連結；二維碼含密碼，別公開掛。",
+ "wifiQrFail": "二維碼生成失敗：沒拿到 SSID/密碼，或載荷太長。"
 }
