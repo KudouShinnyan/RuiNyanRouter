@@ -9,6 +9,11 @@ CONFIG="$CONFIG_DIR/web-ui.conf"
 STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
 SESSION_FILE="$STATE_DIR/web-session"
 CARD="${TAILSCALE_CARD:-$TOOLS_DIR/tailscale-card/tailscale-card.sh}"
+# uhttpd 的 $0 可能不是文件系统路径，上面算出的卡片不存在时逐个回退
+if [ ! -f "$CARD" ] && [ -n "${SCRIPT_FILENAME:-}" ]; then
+    CARD="$(cd "$(dirname "$SCRIPT_FILENAME")/../../.." 2>/dev/null && pwd)/tailscale-card/tailscale-card.sh"
+fi
+[ -f "$CARD" ] || CARD="/data/ruinyan-router/tailscale-card/tailscale-card.sh"
 DHCP_LEASES="${DHCP_LEASES:-/tmp/dhcp.leases}"
 PROC_MEMINFO="${PROC_MEMINFO:-/proc/meminfo}"
 DATA_DIR="${RUINYAN_DATA_DIR:-/data}"
@@ -55,7 +60,8 @@ case "$action" in
         [ -n "$want" ] || fail 403 "还没设登录密码"
         [ "$(sha256_of "$(param password)")" = "$want" ] || fail 401 "密码不对"
         mkdir -p "$STATE_DIR"
-        token="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+        token="$(openssl rand -hex 16 2>/dev/null || true)"
+        [ -n "$token" ] || token="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
         [ -n "$token" ] || token="$(date +%s)-$$"
         printf '%s\n' "$token" > "$SESSION_FILE"; chmod 600 "$SESSION_FILE"
         header_json "Set-Cookie: ruinyan_session=$token; HttpOnly; Path=/; SameSite=Strict"

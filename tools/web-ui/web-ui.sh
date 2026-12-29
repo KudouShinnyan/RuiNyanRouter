@@ -65,8 +65,8 @@ case "${1:-status}" in
         echo "enabled=$(cfg_get enabled 0)"
         echo "port=$(cfg_get port $PORT_DEFAULT)"
         echo "password_set=$([ -n "$(cfg_get password_sha256 '')" ] && echo yes || echo no)"
-        if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-            echo "running=yes pid=$(cat "$PID_FILE")"
+        if netstat -tln 2>/dev/null | grep -q ":$(cfg_get port $PORT_DEFAULT) "; then
+            echo "running=yes"
         else echo "running=no"; fi
         ;;
     enable) cfg_set enabled 1; echo "已启用。先 set-password，再 start。" ;;
@@ -88,7 +88,10 @@ case "${1:-status}" in
     start)
         [ "$(cfg_get enabled 0)" = "1" ] || { echo "网页界面默认关，没启用不启动。先 enable。" >&2; exit 1; }
         [ -n "$(cfg_get password_sha256 '')" ] || { echo "还没设登录密码，先 set-password。" >&2; exit 1; }
-        command -v busybox >/dev/null 2>&1 || { echo "缺 busybox httpd，没法启动" >&2; exit 1; }
+        # 小米原厂 busybox 常没 httpd applet，OpenWrt 系有 uhttpd；优先 uhttpd
+        if command -v uhttpd >/dev/null 2>&1; then server=uhttpd
+        elif command -v busybox >/dev/null 2>&1; then server="busybox httpd"
+        else echo "缺 uhttpd/busybox httpd，没法启动" >&2; exit 1; fi
         port="$(cfg_get port $PORT_DEFAULT)"
         lan="${WEB_UI_LAN_IP:-$(detect_lan_ip)}"
         tailnet="${WEB_UI_TAILNET_IP:-$(detect_tailnet_ip)}"
@@ -99,12 +102,18 @@ case "${1:-status}" in
             binds="$binds -p $ip:$port"
         done
         [ -n "$binds" ] || { echo "没检测到局域网/tailnet 地址，不启动（不绑 0.0.0.0）" >&2; exit 1; }
+        # userspace Tailscale 没 tun 接口、tailnet 地址绑不上，入站由
+        # tailscaled 转发到本机回环；多绑 127.0.0.1 tailnet 才进得来
+        binds="$binds -p 127.0.0.1:$port"
         mkdir -p "$STATE_DIR"
+        chmod -R a+rX "$SELF_DIR/www" 2>/dev/null || true
+        # uhttpd 不默认认 index.html，显式 -I；busybox httpd 不认 -I
+        index_opt=""; [ "$server" = uhttpd ] && index_opt="-I index.html"
         # shellcheck disable=SC2086
-        busybox httpd -h "$SELF_DIR/www" $binds
-        # busybox httpd 自后台；记监听端口供 stop 按端口找
+        $server -h "$SELF_DIR/www" $index_opt $binds || { echo "启动失败（$server）" >&2; exit 1; }
+        # httpd 自后台；记监听端口供 stop 按端口找
         echo "$port" > "$STATE_DIR/web-ui.port"
-        echo "已启动: $binds（官方界面端口不受影响）"
+        echo "已启动（$server）: $binds（官方界面端口不受影响）"
         ;;
     stop)
         port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port $PORT_DEFAULT)"

@@ -1,6 +1,7 @@
 # 网页管理界面（第一版）
 
-轻量静态页 + busybox httpd CGI 小接口，不上重型框架，补充官方
+轻量静态页 + uhttpd/busybox httpd CGI 小接口（小米原厂 busybox
+常没 httpd applet，优先 uhttpd），不上重型框架，补充官方
 管理界面、不替代它。默认关、没启用不启动；只绑局域网与
 tailnet 地址（不绑 0.0.0.0、不映射公网）；要登录；端口默认
 18080，与官方界面不同端口不打架。
