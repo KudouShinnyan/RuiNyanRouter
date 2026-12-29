@@ -236,7 +236,7 @@ fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
 fieldExtPort:"外部端口",fieldDestIp:"内网 IP",fieldDestPort:"内网端口",fieldProto:"协议 tcp/udp/tcpudp",
-fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"来源 system/kernel/tools/relay",fieldKeyword:"关键词",fieldLines:"行数",
+fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"来源 system/kernel/tools/relay",fieldMode:"模式 auto/api/compat",fieldKeyword:"关键词",fieldLines:"行数",
 rebootNow:"立刻重启",showLog:"查看",searchLog:"搜索",addRule:"加规则",restartNow:"重启中继",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
 shareLink:"直传链接（两台设备都打开）",shareHint:"还没启动，点「启动」生成直传链接，两台设备都打开同一条链接",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
@@ -268,6 +268,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-port-forward":"端口转发","desc-port-forward":"UCI 转发规则，没公网 IP 时外网连不进来。",
 "tool-scheduled-reboot":"定时重启","desc-scheduled-reboot":"到点重启，开机不满10分钟不重启防连环。",
 "tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
+"tool-firmware-api":"固件API/兼容","desc-firmware-api":"固件API与兼容模式两种路子探测，auto跟固件自动选，可强制切换。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
 "tool-web-ui":"网页界面","desc-web-ui":"就是这个界面，端口/密码/hosts 在配置页。"};
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
@@ -528,6 +529,8 @@ const TOOL_META={
 "log-viewer":{fields:[["source","fieldLogSource","text","system"],["lines","fieldLines","number","50"],
  ["keyword","fieldKeyword","text",""]],
  ops:[["list","listNow"],["show","showLog",0,["source","lines"]],["search","searchLog",0,["source","keyword"]]]},
+"firmware-api":{fields:[["mode","fieldMode","text","auto"]],
+ ops:[["check","checkNow"],["set-mode","saveSetting",0,["mode"]]]},
 "router-ssh":{ops:[["dry-run","dryRun"],["install","installSsh",1]]},
 "web-ui":{ops:[]}};
 function toolCard(it){

@@ -138,7 +138,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -514,6 +514,8 @@ case "$action" in
                     log-viewer:enable|log-viewer:disable|log-viewer:list) set -- "$top" ;;
                     log-viewer:show) set -- show "$a1" "${a2:-50}" ;;
                     log-viewer:search) set -- search "$a1" "$a2" ;;
+                    firmware-api:enable|firmware-api:disable|firmware-api:check) set -- "$top" ;;
+                    firmware-api:set-mode) set -- set mode "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

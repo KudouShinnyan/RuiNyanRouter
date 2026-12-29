@@ -23,7 +23,7 @@
 | 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；工具页全部工具露面（未启用显示启用、已启用显示状态与操作，网页启停同步挂/摘 cron tick）；配置页含改端口/改密码/hosts 编辑/提醒通道，显示局域网与 Tailscale 两种打开地址 |
 | 断网监测/设备检测/唤醒/备份/来电/温度/暴露审计/固件SSH检测/WiFi二维码（2.4G/5G双频切换）/信道扫描/流量统计 | 已实装，默认关 | `tools/` 下同名目录，纯 shell，管理器 `net/devices/wol/backup/power/temp/audit/fw-ssh/wifi-qr/channel/traffic` 转发，真机待验 |
 | 设备管控/DDNS/DNS过滤/测速/拓扑/快传/访客portal/MQTT/PXE/访客SSID定时/自定义脚本 | 已实装或实验，默认关 | `tools/` 下同名目录，管理器 `control/ddns/dns-filter/speed/topology/share/guest/mqtt/pxe/guest-ssid/custom` 转发；访客portal/PXE 标实验，MQTT 需自备 mosquitto，自定义脚本主人专属二次确认+审计，真机待验 |
-| UDP中继卡片/端口转发/定时重启/日志查看 | 已实装，默认关 | `tools/udp-relay/`（源码 main.go 自编译、已有部署认领、只绑私网 token 鉴权）、`tools/port-forward/`（UCI redirect、敏感端口确认）、`tools/scheduled-reboot/`（防连环护栏）、`tools/log-viewer/`（只读白名单+打码），管理器 `udp-relay/forward/reboot/logs` 转发，真机待验 |
+| UDP中继卡片/端口转发/定时重启/日志查看/固件API兼容 | 已实装，默认关 | `tools/udp-relay/`（源码 main.go 自编译、已有部署认领、只绑私网 token 鉴权）、`tools/port-forward/`（UCI redirect、敏感端口确认）、`tools/scheduled-reboot/`（防连环护栏）、`tools/log-viewer/`（只读白名单+打码），管理器 `udp-relay/forward/reboot/logs/fw-api` 转发，真机待验 |
 
 ## 快速开始
 

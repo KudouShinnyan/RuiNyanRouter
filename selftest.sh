@@ -301,10 +301,10 @@ case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具�
 for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
     device-control ddns dns-filter speedtest topology file-share guest-portal \
-    mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer router-ssh web-ui; do
+    mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api router-ssh web-ui; do
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
-ok "web 工具页全部 29 个工具露面（含 Tailscale 卡）"
+ok "web 工具页全部 30 个工具露面（含 Tailscale 卡）"
 case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":false'*)
     ok "web 未启用工具 enabled=false" ;; *) bad "web 未启用工具 enabled=false" ;; esac
 case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
@@ -1441,8 +1441,16 @@ out="$(env DHCP_LEASES="$TMP/dw.leases" PROC_NET_ARP="$TMP/dw.arp" \
     sh "$ROOT/tools/device-watch/device-watch.sh" check)"
 case "$out" in *"新上线:laptop(192.168.1.11"*) ok "device-watch 上线带主机名IP" ;; *) bad "device-watch 上线带主机名IP" ;; esac
 
+out="$(sh "$ROOT/tools/firmware-api/firmware-api.sh" check)"
+case "$out" in *"mode=auto"*"route="*) ok "firmware-api check 双路探测" ;; *) bad "firmware-api check 双路探测" ;; esac
+sh "$ROOT/tools/firmware-api/firmware-api.sh" set mode compat >/dev/null
+out="$(sh "$ROOT/tools/firmware-api/firmware-api.sh" route system)"
+[ "$out" = "compat" ] || [ "$out" = "none" ] && ok "firmware-api compat 强制兼容" || bad "firmware-api compat 强制兼容"
+if sh "$ROOT/tools/firmware-api/firmware-api.sh" set mode bogus >/dev/null 2>&1; then
+    bad "firmware-api 非法模式拒绝"; else ok "firmware-api 非法模式拒绝"; fi
+sh "$ROOT/tools/firmware-api/firmware-api.sh" set mode auto >/dev/null
 out="$(sh "$ROOT/ruinyan-router.sh" tools)"
-case "$out" in *udp-relay*port-forward*scheduled-reboot*log-viewer*) ok "管理器 tools 列新四项" ;; *) bad "管理器 tools 列新四项" ;; esac
+case "$out" in *udp-relay*port-forward*scheduled-reboot*log-viewer*firmware-api*) ok "管理器 tools 列新五项" ;; *) bad "管理器 tools 列新五项" ;; esac
 
 
 echo "selftest: $PASS passed, $FAIL failed"

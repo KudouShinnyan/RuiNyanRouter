@@ -36,6 +36,7 @@
 | 端口转发 | 已实装，默认关 | `tools/port-forward/`，UCI firewall redirect 只动 ruinyan_ 前缀，敏感端口确认，没公网 IP 明说，真机待验 |
 | 定时重启 | 已实装，默认关 | `tools/scheduled-reboot/`，星期/时刻，开机不满10分钟跳过、同日只一次，真机待验 |
 | 日志查看 | 已实装，默认关 | `tools/log-viewer/`，只读白名单来源，行数上限+敏感串打码 |
+| 固件API/兼容模式 | 已实装，默认关 | `tools/firmware-api/`，六项功能逐项探固件API路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto（默认跟固件自动选）/api/compat 可切换，真机待验 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；
