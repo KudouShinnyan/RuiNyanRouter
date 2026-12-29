@@ -251,7 +251,7 @@ else
     ok "web 默认关拒绝启动"
 fi
 out="$(env WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
-case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*) ok "web enable 写入 ruinyan.home 并显示完整地址" ;; *) bad "web enable 写入 ruinyan.home 并显示完整地址" ;; esac
+case "$out" in *"http://ruinyan.home:18080/"*"http://192.168.1.1:18080/"*) ok "web enable 写入 ruinyan.home 并显示完整地址" ;; *) bad "web enable 写入 ruinyan.home 并显示完整地址" ;; esac
 grep -q '^192.168.1.1 ruinyan.home # RuiNyanRouter$' "$RUINYAN_ROUTER_CONFIG/hosts" \
     && ok "web enable 映射进我们自己的 hosts" || bad "web enable 映射进我们自己的 hosts"
 # 没设密码 start 时落默认密码 ruinyan（绑公网被拒也已落盘）
@@ -315,7 +315,7 @@ out="$(env PATH="$TMP/bin:$PATH" FAKE_OCCUPIED='18080 18081' \
     WEB_UI_LAN_IP=192.168.1.1 WEB_UI_TAILNET_IP= \
     sh "$ROOT/tools/web-ui/web-ui.sh" start 2>&1)"
 case "$out" in *"18080 被占用"*"顺延到空闲端口 18082"*"实际端口 18082"*) ok "web 端口被占顺延并明说实际端口" ;; *) bad "web 端口被占顺延并明说实际端口" ;; esac
-case "$out" in *"http://192.168.1.1:18082/"*"http://ruinyan.home:18082/"*) ok "web start 按实际端口显示完整地址" ;; *) bad "web start 按实际端口显示完整地址" ;; esac
+case "$out" in *"http://ruinyan.home:18082/"*"http://192.168.1.1:18082/"*) ok "web start 按实际端口显示完整地址" ;; *) bad "web start 按实际端口显示完整地址" ;; esac
 grep -q '192.168.1.1:18082' "$UHTTPD_LOG" \
     && ok "web 顺延后绑实际端口" || bad "web 顺延后绑实际端口"
 [ "$(cat "$RUINYAN_ROUTER_WEB_STATE/web-ui.port")" = "18082" ] \
@@ -558,7 +558,7 @@ export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
 # ruinyan.home：ensure 写入/幂等/IP 变更新标记条/米家去重冲突/移除
 # 没装 Tailscale：只展示局域网 IP+域名，不报错不硬凑 tailnet IP
 out="$(env TAILSCALE_BIN="$TMP/no-tailscale" WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
-case "$out" in *"http://192.168.1.1:18080/"*"http://ruinyan.home:18080/"*) ok "没装 Tailscale 展示局域网 IP+域名" ;; *) bad "没装 Tailscale 展示局域网 IP+域名" ;; esac
+case "$out" in *"http://ruinyan.home:18080/"*"http://192.168.1.1:18080/"*) ok "没装 Tailscale 展示局域网 IP+域名" ;; *) bad "没装 Tailscale 展示局域网 IP+域名" ;; esac
 case "$out" in *"Tailscale 打开"*|*"Tailscale IP 打开"*) bad "没装 Tailscale 不硬凑 tailnet 地址" ;; *) ok "没装 Tailscale 不硬凑 tailnet 地址" ;; esac
 cat > "$TMP/bin/tailscale" <<EOS
 #!/bin/sh
