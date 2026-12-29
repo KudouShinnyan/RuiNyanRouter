@@ -49,7 +49,7 @@
  "desc-device-watch": "看 DHCP/ARP，設備上線下線提醒。",
  "desc-dns-filter": "規則源生成過濾 hosts 掛 dnsmasq，白名單優先。",
  "desc-exposure-audit": "只查 UPnP/敏感端口暴露，不自動改。",
- "desc-file-share": "局域網令牌鏈接傳文件，到期自動停。",
+ "desc-file-share": "牽線直傳：路由器只中轉信令不存檔案，兩台裝置打開連結直傳，到期自動停。",
  "desc-firmware-ssh-check": "固件變了提醒復查 SSH 固化。",
  "desc-guest-portal": "實驗：兌換碼放行訪客 MAC，配錯可能斷訪客網。",
  "desc-mqtt": "mosquitto 管理層，只綁局域網、必須設賬號。",

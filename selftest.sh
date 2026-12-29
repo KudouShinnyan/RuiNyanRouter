@@ -1071,15 +1071,45 @@ out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/to
 case "$out" in *'"devices"'*laptop*) ok "topology json";; *) bad "topology json";; esac
 check "topology html" env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/topology/topology.sh" html
 
-# file-share：未enable拒绝启动/put/list/stop清目录
+# file-share：牵线直传（信令中转不存文件）/未enable拒绝/旧暂存已移除
 export RUINYAN_SHARE_DIR="$TMP/share-test"
 if sh "$ROOT/tools/file-share/file-share.sh" start 5 >/dev/null 2>&1; then bad "share 未enable拒绝"; else ok "share 未enable拒绝"; fi
-echo hello-share > "$TMP/share-file.txt"
-sh "$ROOT/tools/file-share/file-share.sh" put "$TMP/share-file.txt" >/dev/null
-out="$(sh "$ROOT/tools/file-share/file-share.sh" list)"
-case "$out" in *share-file*) ok "share put/list";; *) bad "share put/list";; esac
+if sh "$ROOT/tools/file-share/file-share.sh" put "$TMP/share-file.txt" >/dev/null 2>&1; then bad "share 旧暂存 put 已移除"; else ok "share 旧暂存 put 已移除"; fi
+cat > "$TMP/toolbin/uhttpd" <<'EOS'
+#!/bin/sh
+echo "uhttpd $*" >> "$UHTTPD_LOG"; sleep 30
+EOS
+chmod +x "$TMP/toolbin/uhttpd"
+sh "$ROOT/tools/file-share/file-share.sh" enable >/dev/null
+out="$(env PATH="$TMP/toolbin:$PATH" FILE_SHARE_IP=192.168.1.1 sh "$ROOT/tools/file-share/file-share.sh" start 5)"
+case "$out" in *"只牵线不存文件"*) ok "share start 直传说明";; *) bad "share start 直传说明";; esac
+tok="$(ls "$TMP/share-test/www")"
+grep -q RTCPeerConnection "$TMP/share-test/www/$tok/index.html" \
+    && grep -q 'signal.cgi' "$TMP/share-test/www/$tok/index.html" \
+    && ok "share 页面 WebRTC 直传" || bad "share 页面 WebRTC 直传"
+[ ! -e "$TMP/share-test/www/$tok/upload.cgi" ] && [ ! -d "$TMP/share-test/files" ] \
+    && ok "share 无暂存上传/目录" || bad "share 无暂存上传/目录"
+# 信令 CGI：offer 存取、ICE 追加、非法 kind 拒绝、超大拒绝
+printf '{"sdp":"offer-x"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=offer' CONTENT_LENGTH=17 \
+    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=offer' sh "$TMP/share-test/www/$tok/signal.cgi")"
+case "$out" in *offer-x*) ok "share 信令 offer 存取";; *) bad "share 信令 offer 存取";; esac
+printf '{"candidate":"c1"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=ice-a' CONTENT_LENGTH=18 \
+    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
+printf '{"candidate":"c2"}' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=ice-a' CONTENT_LENGTH=18 \
+    sh "$TMP/share-test/www/$tok/signal.cgi" >/dev/null
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=ice-a' sh "$TMP/share-test/www/$tok/signal.cgi")"
+case "$out" in *c1*c2*) ok "share 信令 ICE 追加";; *) bad "share 信令 ICE 追加";; esac
+out="$(env REQUEST_METHOD=GET QUERY_STRING='room=abc123&kind=evil' sh "$TMP/share-test/www/$tok/signal.cgi")"
+case "$out" in *"400"*) ok "share 信令非法 kind 拒绝";; *) bad "share 信令非法 kind 拒绝";; esac
+out="$(printf 'x' | env REQUEST_METHOD=POST QUERY_STRING='room=abc123&kind=offer' CONTENT_LENGTH=999999 \
+    sh "$TMP/share-test/www/$tok/signal.cgi")"
+case "$out" in *"413"*) ok "share 信令超大拒绝";; *) bad "share 信令超大拒绝";; esac
+out="$(sh "$ROOT/tools/file-share/file-share.sh" status)"
+case "$out" in *"mode=direct-only"*) ok "share status 直传模式";; *) bad "share status 直传模式";; esac
 sh "$ROOT/tools/file-share/file-share.sh" stop >/dev/null
-[ ! -e "$TMP/share-test" ] && ok "share stop清目录" || bad "share stop清目录"
+[ ! -e "$TMP/share-test" ] && ok "share stop清信令目录" || bad "share stop清信令目录"
+sh "$ROOT/tools/file-share/file-share.sh" disable >/dev/null
 
 # guest-portal：gen/redeem/重复兑换拒绝/apply dry-run
 code="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" gen 1 24)"

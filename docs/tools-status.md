@@ -24,7 +24,7 @@
 | 固件更新与 SSH 固化失效检测 | 已实装，默认关 | `tools/firmware-ssh-check/`，版本基线+SSH/公钥/恢复件核对，真机待验 |
 | 访客网络定时开关 | 已实装，默认关 | `tools/guest-ssid/`，认 network=guest 段，时段/星期/跨午夜/手动覆盖，只在变化时重载 WiFi，没 SSID 拒绝硬开，真机待验 |
 | WiFi 二维码分享页 | 已实装 | `tools/wifi-qr/`，shell+awk 生成 QR 不联网，无常驻，真机待验 |
-| 局域网临时文件快传 | 已实装，默认关 | `tools/file-share/`，令牌路径+到期自停，真机待验 |
+| 局域网临时文件快传 | 已实装，默认关 | `tools/file-share/`，牵线直传：路由器只中转 WebRTC 信令不存文件，令牌路径+到期自停，真机待验 |
 | 网络拓扑图 | 已实装 | `tools/topology/`，文本/JSON/HTML，只看局域网一层 |
 | 访客兑换码 portal | 实验，默认关 | `tools/guest-portal/`，码手动发/自动发卡，DROP 链先 dry-run，真机待验 |
 | MQTT 小服务器 | 已实装管理层，默认关 | `tools/mqtt/`，管 mosquitto，没装明说，真机待验 |

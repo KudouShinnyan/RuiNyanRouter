@@ -417,7 +417,7 @@ case "$action" in
                     speedtest:set-seconds) set -- set seconds "$a1" ;;
                     topology:view) set -- text ;;
                     topology:generate) set -- html ;;
-                    file-share:enable|file-share:disable|file-share:stop|file-share:list) set -- "$top" ;;
+                    file-share:enable|file-share:disable|file-share:stop) set -- "$top" ;;
                     file-share:start) set -- start "${a1:-30}" ;;
                     guest-portal:enable|guest-portal:disable|guest-portal:list) set -- "$top" ;;
                     guest-portal:gen) set -- gen "${a1:-1}" "${a2:-24}" ;;

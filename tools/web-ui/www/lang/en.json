@@ -49,7 +49,7 @@
  "desc-device-watch": "Watches DHCP/ARP; alerts when devices come and go.",
  "desc-dns-filter": "Builds a filter hosts file for dnsmasq; allowlist wins.",
  "desc-exposure-audit": "Checks UPnP / sensitive ports only; never changes anything.",
- "desc-file-share": "LAN token link for files; stops automatically at expiry.",
+ "desc-file-share": "Signaling-only direct transfer: router relays WebRTC signaling, stores no files. Open the link on both devices; expires automatically.",
  "desc-firmware-ssh-check": "Reminds you to recheck SSH persistence after firmware changes.",
  "desc-guest-portal": "Experimental: redeem codes allow guest MACs; misconfig can cut guest net.",
  "desc-mqtt": "mosquitto manager; LAN only, account required.",

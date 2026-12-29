@@ -49,7 +49,7 @@
  "desc-device-watch": "DHCP/ARP を見て端末の出入りを通知。",
  "desc-dns-filter": "dnsmasq用フィルタhosts生成。許可リスト優先。",
  "desc-exposure-audit": "UPnP/敏感ポートを確認のみ。自動変更なし。",
- "desc-file-share": "LAN内トークンリンク。期限で自動停止。",
+ "desc-file-share": "シグナリングのみの直接転送：ルーターはWebRTCシグナリング中継のみでファイル保存なし。両端末でリンクを開く。",
  "desc-firmware-ssh-check": "FW変更後にSSH固定の再確認を通知。",
  "desc-guest-portal": "実験：コードでゲストMACを許可。設定ミスでゲスト網が切れる場合あり。",
  "desc-mqtt": "mosquitto管理。LANのみ、アカウント必須。",
