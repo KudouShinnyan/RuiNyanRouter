@@ -431,5 +431,18 @@
  "clashStop": "Stop core",
  "clashProxies": "Nodes",
  "clashSwitch": "Switch node",
- "clashLogs": "Core logs"
+ "clashLogs": "Core logs",
+ "fieldNodeLink": "Node share link ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeName": "Manual node name",
+ "fieldNodeType": "Type ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeServer": "Server",
+ "fieldNodePort": "Port",
+ "fieldNodeSecret": "Password or UUID (masked, local)",
+ "fieldNodeExtra": "Extra k=v;k=v (e.g. cipher=aes-128-gcm)",
+ "clashAddLink": "Add link node",
+ "clashAddNode": "Add manual node",
+ "clashListNodes": "Manual nodes",
+ "clashRemoveNode": "Remove node",
+ "clashRenameNode": "Rename (new name in Node field)",
+ "clashDelay": "Test delay"
 }

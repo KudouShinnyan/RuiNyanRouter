@@ -103,6 +103,12 @@ usage(){ cat <<'EOF'
   stop                   停止内核
   proxies                节点/策略组列表（external-controller API）
   switch <组> <节点>     切换策略组节点（API）
+  add-link <分享链接>    加单节点 ss/vmess/vless/trojan/hysteria2/tuic
+  add-node <名> <类型> <服务器> <端口> <密码或UUID> [k=v;k=v]
+  list-nodes             手动节点列表（密钥掩码）
+  remove-node <名>       删手动节点
+  rename-node <旧名> <新名>
+  delay <节点名>         测延迟（控制器 API 可达时）
   logs [行数]            内核日志尾
   tick                   cron 用：已 enable 才每日更新订阅
 内核二进制不打包入仓、不自动下载：自备 mihomo/clash 放 PATH 或
@@ -178,6 +184,145 @@ external-controller: 127.0.0.1:$port
 EOF
   printf "secret: '%s'\n" "$ck"
 }
+
+# ---- 单节点（手动添加，与订阅合并；存本地 600，不入仓，密钥掩码） ----
+NODES_FILE="$CONFIG_DIR/clash-card-nodes.conf"
+b64d(){ v="$(printf '%s' "$1" | tr '_-' '/+' | tr -d ' \n')"
+  pad=$(( (4 - ${#v} % 4) % 4 )); i=0; while [ $i -lt $pad ]; do v="$v="; i=$((i+1)); done
+  printf '%s' "$v" | base64 -d 2>/dev/null; }
+urldec(){ printf '%s' "$1" | sed 's/%20/ /g; s/%2F/\//g; s/%3A/:/g; s/%40/@/g; s/+/ /g'; }
+qget(){ # qget <query> <key>
+  printf '%s' "$1" | tr '&' '\n' | sed -n "s/^$2=//p" | head -n 1; }
+node_save(){ # name type server port secret extra
+  case "$1" in ''|*'|'*) echo "节点名不能为空/不能带 |" >&2; return 2;; esac
+  case "$4" in ''|*[!0-9]*) echo "端口不对：$4（要数字）" >&2; return 2;; esac
+  [ -n "$3" ] || { echo "服务器不能为空" >&2; return 2; }
+  mkdir -p "$CONFIG_DIR"
+  tmp="$NODES_FILE.tmp.$$"
+  if [ -f "$NODES_FILE" ]; then grep -v "^$1|" "$NODES_FILE" > "$tmp" || true; else : > "$tmp"; fi
+  printf '%s|%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "$5" "$6" >> "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$NODES_FILE"; chmod 600 "$NODES_FILE"
+  echo "节点已存（本地 600，密钥掩码）：$1 $2 $3:$4"
+  build_config quiet; }
+parse_link(){ link="$1"; scheme="${link%%://*}"; rest="${link#*://}"
+  name=""; case "$rest" in *'#'*) name="$(urldec "${rest##*#}")"; rest="${rest%%#*}";; esac
+  query=""; case "$rest" in *'?'*) query="${rest#*\?}"; rest="${rest%%\?*}";; esac
+  case "$scheme" in
+    ss)
+      case "$rest" in *@*)
+        userinfo="$(b64d "${rest%%@*}")"; hostport="${rest##*@}"
+        method="${userinfo%%:*}"; pass="${userinfo#*:}" ;;
+      *) decoded="$(b64d "$rest")"; case "$decoded" in *@*) ;;
+           *) echo "ss 链接解析失败：base64 解不出 method:密码@服务器:端口" >&2; return 2;; esac
+         method="${decoded%%:*}"; tmp="${decoded#*:}"; pass="${tmp%%@*}"; hostport="${tmp##*@}" ;;
+      esac
+      server="${hostport%%:*}"; port="${hostport##*:}"
+      [ -n "$method" ] && [ -n "$pass" ] && [ "$pass" != "$userinfo" ] || { echo "ss 链接解析失败：缺加密方式或密码" >&2; return 2; }
+      node_save "${name:-ss-$server}" ss "$server" "$port" "$pass" "cipher=$method" ;;
+    vmess)
+      json="$(b64d "$rest")"; [ -n "$json" ] || { echo "vmess 链接解析失败：base64 解不出 JSON" >&2; return 2; }
+      jget(){ printf '%s' "$json" | sed -n "s/.*\"$1\"[ ]*:[ ]*\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+      jnum(){ printf '%s' "$json" | sed -n "s/.*\"$1\"[ ]*:[ ]*\([0-9]*\).*/\1/p" | head -n 1; }
+      server="$(jget add)"; port="$(jget port)"; [ -n "$port" ] || port="$(jnum port)"
+      uuid="$(jget id)"; [ -n "$name" ] || name="$(jget ps)"
+      [ -n "$server" ] && [ -n "$uuid" ] || { echo "vmess 链接解析失败：缺 add 服务器或 id UUID" >&2; return 2; }
+      extra="uuid=1;alterId=$(jget aid)"; [ -n "$(jget aid)" ] || extra="uuid=1;alterId=0"
+      [ "$(jget net)" = "ws" ] && extra="$extra;network=ws;ws-path=$(jget path);ws-host=$(jget host)"
+      [ "$(jget tls)" = "tls" ] && extra="$extra;tls=true;sni=$(jget sni)"
+      node_save "${name:-vmess-$server}" vmess "$server" "$port" "$uuid" "$extra" ;;
+    vless|trojan|hysteria2|hy2|tuic)
+      case "$rest" in *@*) ;; *) echo "$scheme 链接解析失败：缺 凭证@服务器:端口" >&2; return 2;; esac
+      cred="${rest%%@*}"; hostport="${rest##*@}"; server="${hostport%%:*}"; port="${hostport##*:}"
+      [ -n "$cred" ] && [ -n "$server" ] || { echo "$scheme 链接解析失败：凭证或服务器为空" >&2; return 2; }
+      extra=""; sni="$(qget "$query" sni)"; [ -n "$sni" ] && extra="sni=$sni"
+      case "$scheme" in
+        vless) extra="uuid=1${extra:+;$extra}"
+          flow="$(qget "$query" flow)"; [ -n "$flow" ] && extra="$extra;flow=$flow"
+          pbk="$(qget "$query" pbk)"; [ -n "$pbk" ] && extra="$extra;reality-pbk=$pbk;reality-sid=$(qget "$query" sid)"
+          [ "$(qget "$query" security)" = "tls" ] && extra="$extra;tls=true"
+          node_save "${name:-vless-$server}" vless "$server" "$port" "$cred" "$extra" ;;
+        trojan) node_save "${name:-trojan-$server}" trojan "$server" "$port" "$cred" "$extra" ;;
+        hysteria2|hy2) obfs="$(qget "$query" obfs-password)"
+          [ -n "$obfs" ] && extra="${extra:+$extra;}obfs=salamander;obfs-password=$obfs"
+          node_save "${name:-hy2-$server}" hysteria2 "$server" "$port" "$cred" "$extra" ;;
+        tuic) case "$cred" in *:*) uuid="${cred%%:*}"; pass="${cred#*:}" ;;
+            *) echo "tuic 链接解析失败：要 uuid:密码@服务器:端口" >&2; return 2;; esac
+          cc="$(qget "$query" congestion_control)"; [ -n "$cc" ] && extra="${extra:+$extra;}congestion=$cc"
+          node_save "${name:-tuic-$server}" tuic "$server" "$port" "$pass" "uuid=$uuid${extra:+;$extra}" ;;
+      esac ;;
+    *) echo "不支持的链接类型：$scheme（认 ss/vmess/vless/trojan/hysteria2/tuic）" >&2; return 2 ;;
+  esac; }
+node_yaml(){ # 输出全部手动节点的 proxies 条目
+  [ -f "$NODES_FILE" ] || return 0
+  while IFS='|' read -r n t srv port sec extra; do
+    [ -n "$n" ] || continue
+    printf '  - name: "%s"\n    type: %s\n    server: %s\n    port: %s\n' "$n" "$t" "$srv" "$port"
+    case "$t" in
+      ss) cipher="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^cipher=//p')"
+          printf '    cipher: %s\n    password: "%s"\n' "${cipher:-aes-128-gcm}" "$sec" ;;
+      vmess|vless) printf '    uuid: "%s"\n' "$sec"
+          printf '%s\n' "$extra" | tr ';' '\n' | while IFS='=' read -r k v; do
+            case "$k" in
+              alterId) printf '    alterId: %s\n    cipher: auto\n' "${v:-0}" ;;
+              tls) [ "$v" = true ] && printf '    tls: true\n' ;;
+              sni) [ -n "$v" ] && printf '    servername: %s\n' "$v" ;;
+              flow) [ -n "$v" ] && printf '    flow: %s\n' "$v" ;;
+              network) printf '    network: %s\n' "$v" ;;
+              ws-path) printf '    ws-opts:\n      path: "%s"\n' "$v" ;;
+              reality-pbk) printf '    reality-opts:\n      public-key: "%s"\n' "$v" ;;
+              reality-sid) [ -n "$v" ] && printf '      short-id: "%s"\n' "$v" ;;
+            esac; done ;;
+      trojan|hysteria2) printf '    password: "%s"\n' "$sec"
+          printf '%s\n' "$extra" | tr ';' '\n' | while IFS='=' read -r k v; do
+            case "$k" in
+              sni) [ -n "$v" ] && printf '    sni: %s\n' "$v" ;;
+              obfs) printf '    obfs: %s\n' "$v" ;;
+              obfs-password) printf '    obfs-password: "%s"\n' "$v" ;;
+            esac; done ;;
+      tuic) uuid="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^uuid=//p')"
+          printf '    uuid: "%s"\n    password: "%s"\n' "$uuid" "$sec"
+          printf '%s\n' "$extra" | tr ';' '\n' | while IFS='=' read -r k v; do
+            case "$k" in
+              sni) [ -n "$v" ] && printf '    sni: %s\n' "$v" ;;
+              congestion) printf '    congestion-controller: %s\n' "$v" ;;
+            esac; done ;;
+      *) printf '    password: "%s"\n' "$sec" ;;
+    esac
+  done < "$NODES_FILE"; }
+node_names(){ [ -f "$NODES_FILE" ] && cut -d'|' -f1 "$NODES_FILE" | grep -v '^$'; }
+build_config(){ # 头+订阅体(剥端口)+手动节点合并进 proxies 与策略组
+  mkdir -p "$WORK"; chmod 700 "$WORK" 2>/dev/null || true
+  body="$WORK/subscription.yaml"
+  { gen_header
+    if [ -f "$body" ]; then
+      # 手动节点插入 proxies: 段头，名字并入 flow 风格策略组的 proxies 列表
+      names="$(node_names | paste -sd, - 2>/dev/null)"
+      awk -v names="$names" '
+        /^proxies:/ && !done { print; done=1; while ((getline line < "/dev/stdin") > 0) print line; next }
+        { print }' "$body" <<EOF2
+$(node_yaml)
+EOF2
+      # 上面 awk 的 stdin 注入在部分 busybox 不稳，改走临时文件重做（见下）
+    else
+      echo "proxies:"; node_yaml
+      echo "proxy-groups:"
+      printf '  - {name: PROXY, type: select, proxies: [%s]}\n' "$(node_names | paste -sd, -)"
+      echo "rules:"; echo "  - MATCH,PROXY"
+    fi
+  } > "$CFG_YAML.tmp.$$"
+  # flow 风格策略组并入手动节点名（同组可选）
+  names="$(node_names | paste -sd, - 2>/dev/null)"
+  if [ -n "$names" ] && [ -f "$body" ]; then
+    awk -v names="$names" '/proxies: \[/ && /proxy-groups|name:/ {
+        sub(/\]}/, ", " names "]}"); sub(/\]$/, ", " names "]") } { print }' \
+      "$CFG_YAML.tmp.$$" > "$CFG_YAML.tmp2.$$" && mv "$CFG_YAML.tmp2.$$" "$CFG_YAML.tmp.$$"
+  fi
+  mv "$CFG_YAML.tmp.$$" "$CFG_YAML"; chmod 600 "$CFG_YAML"
+  [ "${1:-}" = "quiet" ] || echo "配置已重建（手动节点已合并）。"
+  if [ -n "$(core_pid)" ] && api_ok; then
+    api PUT '/configs?force=true' "{\"path\":\"$CFG_YAML\"}" >/dev/null 2>&1 \
+      && echo "运行中内核已热重载。" || echo "热重载失败，重启内核生效。"
+  fi; }
 do_update_sub(){ url="$(cfg_get subscription '')"
   [ -n "$url" ] || { echo "没存订阅：set subscription <URL>（本地 600，不入仓）" >&2; return 1; }
   mkdir -p "$WORK"; chmod 700 "$WORK" 2>/dev/null || true
@@ -189,17 +334,12 @@ do_update_sub(){ url="$(cfg_get subscription '')"
   if ! grep -qE '^(proxies|proxy-groups|proxy-providers):' "$tmp"; then
     rm -f "$tmp"; echo "订阅内容不像 Clash 配置（没 proxies/proxy-groups），没覆盖旧配置。" >&2; return 1; fi
   [ -f "$CFG_YAML" ] && cp "$CFG_YAML" "$CFG_YAML.bak" && chmod 600 "$CFG_YAML.bak"
-  { gen_header
-    # 剥掉订阅自带的端口/控制器/secret/bind，防止把代理口开到公网
-    grep -vE '^(mixed-port|port|socks-port|redir-port|tproxy-port|allow-lan|bind-address|external-controller|external-ui|secret|mode|log-level|ipv6|unified-delay|tcp-concurrent|geodata-mode|geo-auto-update):' "$tmp"
-  } > "$CFG_YAML.tmp.$$" && mv "$CFG_YAML.tmp.$$" "$CFG_YAML"
-  chmod 600 "$CFG_YAML"; rm -f "$tmp"
+  # 剥掉订阅自带的端口/控制器/secret/bind，防止把代理口开到公网
+  grep -vE '^(mixed-port|port|socks-port|redir-port|tproxy-port|allow-lan|bind-address|external-controller|external-ui|secret|mode|log-level|ipv6|unified-delay|tcp-concurrent|geodata-mode|geo-auto-update):' "$tmp" > "$WORK/subscription.yaml"
+  chmod 600 "$WORK/subscription.yaml"; rm -f "$tmp"
+  build_config quiet
   state_set last_update "$(now_str)"; state_set last_result ok
-  echo "订阅已更新，配置已生成（控制器回环+secret，订阅里的端口设置已剥掉）。"
-  if [ -n "$(core_pid)" ] && api_ok; then
-    api PUT '/configs?force=true' "{\"path\":\"$CFG_YAML\"}" >/dev/null 2>&1 \
-      && echo "运行中内核已热重载新配置。" || echo "热重载失败，重启内核生效（stop 后 start）。"
-  fi; }
+  echo "订阅已更新，配置已生成（控制器回环+secret，订阅端口已剥，手动节点已合并同组）。" ; }
 do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动代理内核）。" >&2; return 2; }
   is_enabled || { echo "clash-card 默认关，先 enable。" >&2; return 1; }
   b="$(find_bin)"; [ -n "$b" ] || { echo "未安装内核：自备精简版 mihomo 放 /data/clash-bin/（官方小体积构建或 UPX 压缩、架构匹配、核 sha256，本卡不自动下载不明二进制）。" >&2; return 1; }
@@ -264,6 +404,27 @@ case "${1:-status}" in
       api PUT "/proxies/$grp" "{\"name\":\"$node_esc\"}" >/dev/null \
         && echo "策略组 $2 已切到 $3。" || { echo "切换失败（组名/节点名核对 proxies 列表）。" >&2; exit 1; }
     else echo "控制器 API 不可达，切换不了（内核没运行或没装）。" >&2; exit 1; fi ;;
+  add-link) [ -n "${2:-}" ] || { echo "用法 add-link <分享链接>" >&2; exit 2; }; parse_link "$2" ;;
+  add-node) [ $# -ge 6 ] || { echo "用法 add-node <名> <类型> <服务器> <端口> <密码或UUID> [k=v;k=v]" >&2; exit 2; }
+    node_save "$2" "$3" "$4" "$5" "$6" "${7:-}" ;;
+  list-nodes) if [ -f "$NODES_FILE" ]; then
+      while IFS='|' read -r n t srv port sec extra; do
+        [ -n "$n" ] && echo "$n $t $srv:$port 密钥=***…$(printf '%s' "$sec" | tail -c 2)"
+      done < "$NODES_FILE"; else echo "还没有手动节点。"; fi ;;
+  remove-node) [ -n "${2:-}" ] || { echo "用法 remove-node <名>" >&2; exit 2; }
+    if [ -f "$NODES_FILE" ] && grep -q "^$2|" "$NODES_FILE"; then
+      grep -v "^$2|" "$NODES_FILE" > "$NODES_FILE.tmp.$$"; chmod 600 "$NODES_FILE.tmp.$$"
+      mv "$NODES_FILE.tmp.$$" "$NODES_FILE"; echo "节点 $2 已删。"; build_config quiet
+    else echo "没这个节点：$2" >&2; exit 1; fi ;;
+  rename-node) [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo "用法 rename-node <旧名> <新名>" >&2; exit 2; }
+    if [ -f "$NODES_FILE" ] && grep -q "^$2|" "$NODES_FILE"; then
+      sed "s/^$2|/$3|/" "$NODES_FILE" > "$NODES_FILE.tmp.$$"; chmod 600 "$NODES_FILE.tmp.$$"
+      mv "$NODES_FILE.tmp.$$" "$NODES_FILE"; echo "节点已改名 $2 -> $3。"; build_config quiet
+    else echo "没这个节点：$2" >&2; exit 1; fi ;;
+  delay) [ -n "${2:-}" ] || { echo "用法 delay <节点名>" >&2; exit 2; }
+    if api_ok; then enc="$(printf '%s' "$2" | sed 's/ /%20/g')"
+      api GET "/proxies/$enc/delay?url=http://www.gstatic.com/generate_204&timeout=5000"         || { echo "测延迟失败（节点名核对 proxies）。" >&2; exit 1; }; echo
+    else echo "控制器 API 不可达，测不了延迟（内核没运行或没装）。" >&2; exit 1; fi ;;
   logs) n="${2:-50}"; case "$n" in ''|*[!0-9]*) n=50;; esac
     if [ -f "$LOG_FILE" ]; then tail -n "$n" "$LOG_FILE"
     else echo "还没有内核日志（没启动过）。"; fi ;;

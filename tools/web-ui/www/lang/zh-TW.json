@@ -424,5 +424,18 @@
  "clashStop": "停止核心",
  "clashProxies": "節點列表",
  "clashSwitch": "切換節點",
- "clashLogs": "核心日誌"
+ "clashLogs": "核心日誌",
+ "fieldNodeLink": "節點分享連結 ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeName": "手動節點名",
+ "fieldNodeType": "類型 ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeServer": "伺服器",
+ "fieldNodePort": "連接埠",
+ "fieldNodeSecret": "密碼或UUID（遮罩存本地）",
+ "fieldNodeExtra": "額外參數 k=v;k=v（如 cipher=aes-128-gcm）",
+ "clashAddLink": "加連結節點",
+ "clashAddNode": "加手動節點",
+ "clashListNodes": "手動節點列表",
+ "clashRemoveNode": "刪手動節點",
+ "clashRenameNode": "改名（新名填節點框）",
+ "clashDelay": "測延遲"
 }

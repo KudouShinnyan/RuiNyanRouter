@@ -424,5 +424,18 @@
  "clashStop": "コア停止",
  "clashProxies": "ノード一覧",
  "clashSwitch": "ノード切替",
- "clashLogs": "コアログ"
+ "clashLogs": "コアログ",
+ "fieldNodeLink": "ノード共有リンク ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeName": "手動ノード名",
+ "fieldNodeType": "タイプ ss/vmess/vless/trojan/hysteria2/tuic",
+ "fieldNodeServer": "サーバー",
+ "fieldNodePort": "ポート",
+ "fieldNodeSecret": "パスワード/UUID（マスク・ローカル）",
+ "fieldNodeExtra": "追加 k=v;k=v（例 cipher=aes-128-gcm）",
+ "clashAddLink": "リンク追加",
+ "clashAddNode": "手動追加",
+ "clashListNodes": "手動ノード一覧",
+ "clashRemoveNode": "ノード削除",
+ "clashRenameNode": "改名（新名はノード欄）",
+ "clashDelay": "遅延測定"
 }

@@ -1939,5 +1939,40 @@ grep -q 'clash-card' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q '订阅不入仓' "$ROOT/tools/clash-card/README.md" \
   && ok "clash 订阅不入仓（仓内只有占位）" || bad "clash 订阅不入仓（仓内只有占位）"
 
+# clash 单节点：各 scheme 解析（占位）/掩码/合并同组/删改名/延迟
+clash_run add-link 'ss://YWVzLTEyOC1nY206cGFzc3dvcmQxMjM=@example.com:8388#ss-node' >/dev/null
+clash_run add-link "vmess://$(printf '{"v":"2","ps":"vm-node","add":"example.com","port":"443","id":"00000000-0000-4000-8000-000000000001","aid":"0","net":"ws","path":"/ws","tls":"tls"}' | base64 | tr -d '\n')" >/dev/null
+clash_run add-link 'vless://00000000-0000-4000-8000-000000000002@example.com:443?security=tls&sni=example.com#vl-node' >/dev/null
+clash_run add-link 'trojan://password123@example.com:443?sni=example.com#tj-node' >/dev/null
+clash_run add-link 'hysteria2://password123@example.com:443?sni=example.com#hy-node' >/dev/null
+clash_run add-link 'tuic://00000000-0000-4000-8000-000000000003:password123@example.com:443?sni=example.com#tu-node' >/dev/null
+out="$(clash_run list-nodes)"
+echo "$out" | grep -q 'ss-node ss example.com:8388' && echo "$out" | grep -q 'vm-node vmess' \
+  && echo "$out" | grep -q 'vl-node vless' && echo "$out" | grep -q 'tj-node trojan' \
+  && echo "$out" | grep -q 'hy-node hysteria2' && echo "$out" | grep -q 'tu-node tuic' \
+  && ! echo "$out" | grep -q 'password123' \
+  && [ "$(stat -c %a "$CL_T/cfg/clash-card-nodes.conf" 2>/dev/null || stat -f %Lp "$CL_T/cfg/clash-card-nodes.conf")" = "600" ] \
+  && ok "clash 单节点各 scheme 解析+掩码+600" || bad "clash 单节点各 scheme 解析+掩码+600"
+clash_run update-subscription >/dev/null
+grep -q 'name: "ss-node"' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'proxies: \[node-a, ss-node' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'tls: true' "$CL_T/state/clash-card/config.yaml" \
+  && ok "clash 手动节点合并订阅同策略组" || bad "clash 手动节点合并订阅同策略组"
+clash_run add-link 'foo://x' >/dev/null 2>&1; [ $? -ne 0 ] \
+  && clash_run add-link 'trojan://@example.com:443' >/dev/null 2>&1; [ $? -ne 0 ] \
+  && ok "clash 解析失败明说拒绝" || bad "clash 解析失败明说拒绝"
+clash_run rename-node ss-node ss-renamed >/dev/null \
+  && clash_run list-nodes | grep -q 'ss-renamed' \
+  && clash_run remove-node ss-renamed >/dev/null \
+  && ! clash_run list-nodes | grep -q 'ss-renamed' \
+  && ok "clash 节点改名/删除" || bad "clash 节点改名/删除"
+clash_run delay vl-node >/dev/null && grep -q '/proxies/vl-node/delay' "$CL_T/api.log" \
+  && ok "clash 节点测延迟走 API" || bad "clash 节点测延迟走 API"
+grep -q 'add-link' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"clashAddLink"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"clashAddLink"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"clashAddLink"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "clash 单节点网页卡+四语" || bad "clash 单节点网页卡+四语"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

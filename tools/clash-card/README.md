@@ -42,6 +42,10 @@ ruinyan-router.sh clash start --confirm
 ruinyan-router.sh clash set mode global   # rule/global/direct
 ruinyan-router.sh clash proxies           # 策略组/节点（控制器 API）
 ruinyan-router.sh clash switch <策略组> <节点>
+ruinyan-router.sh clash add-link 'ss://<占位>@example.com:8388#节点名'
+ruinyan-router.sh clash add-node 节点名 ss example.com 8388 '<占位密码>' 'cipher=aes-128-gcm'
+ruinyan-router.sh clash list-nodes        # 密钥掩码
+ruinyan-router.sh clash delay 节点名
 ruinyan-router.sh clash logs 50
 ruinyan-router.sh clash stop
 ```
@@ -49,6 +53,12 @@ ruinyan-router.sh clash stop
 节点列表/切换走本地 external-controller API（回环+secret）；
 API 不可达（内核没运行/没装）明说，不假装切成功。模式切换
 API 可达即时生效，否则改配置、重启内核生效并明说。
+
+单节点：分享链接解析 ss/vmess/vless/trojan/hysteria2/tuic，
+或手动填字段；存本地 `clash-card-nodes.conf`（600），不入仓、
+列表密钥掩码，可删/改名/测延迟（API 可达时）。手动节点与
+订阅节点合并进同一策略组（flow 风格组自动并入名字；没订阅
+时自建 PROXY 组）。解析失败明说哪项不对。
 
 本卡只管内核启停与配置，不做透明代理/iptables 引流；要全屋
 走代理自己另配，别指望这张卡顺手改防火墙。

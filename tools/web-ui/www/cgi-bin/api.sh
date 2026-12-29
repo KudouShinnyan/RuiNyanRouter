@@ -851,6 +851,12 @@ case "$action" in
                     clash-card:update-subscription) set -- update-subscription ;;
                     clash-card:start) set -- start --confirm ;;
                     clash-card:switch) set -- switch "$a1" "$a2" ;;
+                    clash-card:add-link) set -- add-link "$a1" ;;
+                    clash-card:add-node) set -- add-node "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" "$(param arg6)" ;;
+                    clash-card:list-nodes) set -- list-nodes ;;
+                    clash-card:remove-node) set -- remove-node "$a1" ;;
+                    clash-card:rename-node) set -- rename-node "$a1" "$a2" ;;
+                    clash-card:delay) set -- delay "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;
