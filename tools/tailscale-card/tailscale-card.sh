@@ -234,18 +234,30 @@ cmd_status() {
 
 bootstrap_script() {
     # 卡片唯一保留的安装逻辑：脚本不在时下载它，之后全转发。
+    # 跟 tailscale-start.sh 一致：直连不通逐个换镜像站，短超时，
+    # 校验语法与版本行，不过换下一个源；全失败明说连不上/超时。
     echo "首次引导：下载 tailscale-start.sh 到 $SCRIPT"
     mkdir -p "$(dirname "$SCRIPT")" || return 1
     tmp="$SCRIPT.tmp.$$"
-    if command -v curl >/dev/null 2>&1; then
-        curl -fsSL -o "$tmp" "$SCRIPT_URL" || { rm -f "$tmp"; return 1; }
-    elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "$tmp" "$SCRIPT_URL" || { rm -f "$tmp"; return 1; }
-    else
-        echo "没有 curl/wget，无法下载脚本。" >&2; return 1
-    fi
-    sh -n "$tmp" || { rm -f "$tmp"; echo "下载的脚本语法校验不过，不安装。" >&2; return 1; }
-    chmod +x "$tmp" && mv "$tmp" "$SCRIPT"
+    mirrors="${MIRRORS:-DIRECT https://mirror.ghproxy.com/ https://gh-proxy.com/ https://ghfast.top/ https://ghproxy.net/}"
+    for prefix in $mirrors; do
+        if [ "$prefix" = "DIRECT" ]; then url="$SCRIPT_URL"; else url="${prefix}${SCRIPT_URL}"; fi
+        rm -f "$tmp"
+        if command -v curl >/dev/null 2>&1; then
+            curl -fsSL --connect-timeout 4 --max-time 20 -o "$tmp" "$url" 2>/dev/null || continue
+        elif command -v wget >/dev/null 2>&1; then
+            wget -q -T 4 -O "$tmp" "$url" 2>/dev/null || continue
+        else
+            echo "没有 curl/wget，无法下载脚本。" >&2; return 1
+        fi
+        [ -s "$tmp" ] || continue
+        sh -n "$tmp" 2>/dev/null || continue
+        grep -q '^SCRIPT_VERSION="' "$tmp" || continue
+        chmod +x "$tmp" && mv "$tmp" "$SCRIPT" && return 0
+    done
+    rm -f "$tmp"
+    echo "下载 tailscale-start.sh 失败：直连和镜像站都试过了，连不上或超时，稍后再试。" >&2
+    return 1
 }
 
 cmd_install() {

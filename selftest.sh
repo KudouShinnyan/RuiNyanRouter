@@ -325,9 +325,32 @@ if grep -q 'JSON.stringify(s' "$ROOT/tools/web-ui/www/index.html"; then
 else
     ok "web 状态卡片排版不露 JSON"
 fi
-python3 -c "import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))" \
+python3 -c "import json,sys; [json.load(open(p)) for p in sys.argv[1:]]" \
     "$ROOT/tools/web-ui/www/lang/en.json" "$ROOT/tools/web-ui/www/lang/ja.json" \
-    && ok "web 语言包 JSON 合法" || bad "web 语言包 JSON 合法"
+    "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 语言包 JSON 合法（含繁体）" || bad "web 语言包 JSON 合法（含繁体）"
+# 查更新即时反馈：点下马上「检查中…」+禁用防重复，失败明说不显示未知
+grep -q 'checking:"检查中…"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'cmdBusy' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'x.disabled=true' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 查更新马上显示检查中并禁用按钮" || bad "web 查更新马上显示检查中并禁用按钮"
+if grep -q 'r.ok?"OK":dict.unknown' "$ROOT/tools/web-ui/www/index.html"; then
+    bad "web 动作失败不显示未知"
+else
+    ok "web 动作失败不显示未知"
+fi
+grep -q 'value="zh-TW"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'zh-hant\|hant' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"checking": "檢查中…"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 繁体中文可选且跟随浏览器识别" || bad "web 繁体中文可选且跟随浏览器识别"
+# 接口输出为空也明说连不上/超时（假卡片无输出失败）
+cat > "$TMP/empty-card.sh" <<'EOS'
+#!/bin/sh
+exit 1
+EOS
+chmod +x "$TMP/empty-card.sh"
+out="$(printf 'cmd=check-update' | TAILSCALE_CARD="$TMP/empty-card.sh" cgi POST 'action=tailscale' 16 "ruinyan_session=$token")"
+case "$out" in *'"ok":false'*'查更新失败：直连和镜像站都试过了，连不上或超时'*) ok "web 查更新空输出明说连不上" ;; *) bad "web 查更新空输出明说连不上" ;; esac
 
 
 # --- 配置页：改密码/hosts/提醒通道（假 uci/dnsmasq/curl，不碰真机）---

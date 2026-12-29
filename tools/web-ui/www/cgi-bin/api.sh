@@ -322,6 +322,16 @@ case "$action" in
                     *) fail 400 "不支持的动作" ;;
                 esac
                 out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
+                # 输出为空也明说原因，不让页面只剩一个「未知」
+                if [ -z "$out" ]; then
+                    if [ "$cmd" = "check-update" ]; then
+                        out="查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。"
+                    elif [ $rc = 0 ]; then
+                        out="执行完成。"
+                    else
+                        out="执行失败：没拿到结果（连不上或超时），稍后再试。"
+                    fi
+                fi
                 header_json
                 printf '{"ok":%s,"output":"%s"}\n' "$([ $rc = 0 ] && echo true || echo false)" "$(json_escape "$out")"
                 ;;
