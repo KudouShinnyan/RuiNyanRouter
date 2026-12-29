@@ -579,13 +579,17 @@ case "$out" in *"不重复补"*) ok "home-host 已有映射不重复补" ;; *) b
     && ok "home-host ensure 幂等不重复" || bad "home-host ensure 幂等不重复"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"home":{"host":"ruinyan.home","state":"active"'*'"lan_url":"http://ruinyan.home:18080/"'*'"magicdns":"router-test.example.ts.net"'*'"subnet_route":"yes"'*'"tailscale_url":"http://router-test.example.ts.net:18080/"'*) ok "web 配置页显示局域网+Tailscale 两种地址" ;; *) bad "web 配置页显示局域网+Tailscale 两种地址" ;; esac
-[ -f "$RUINYAN_ROUTER_CONFIG/home-host.done" ] \
-    && ok "home-host 补齐后记完成标记" || bad "home-host 补齐后记完成标记"
+grep -q '^complete=1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
+    && grep -q '^mapped=1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
+    && grep -q '^lan_ip=192.168.1.1$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
+    && grep -q '^tailnet_ip=100.64.0.5$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
+    && grep -q '^port=18080$' "$RUINYAN_ROUTER_CONFIG/home-host.state" \
+    && ok "home-host 单一状态文件记 lan/tailnet/port/mapped/complete" || bad "home-host 单一状态文件记 lan/tailnet/port/mapped/complete"
 calls_before="$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 [ "$(wc -l < "$TMP/tailscale-calls.log" | tr -d ' ')" = "$calls_before" ] \
-    && ok "home-host 有标记打开界面不再探测" || bad "home-host 有标记打开界面不再探测"
+    && ok "home-host complete 后打开界面不再探测" || bad "home-host complete 后打开界面不再探测"
 export WEB_UI_LAN_IP=192.168.1.2
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"state":"stale"'*) ok "home-host 局域网 IP 变才复查" ;; *) bad "home-host 局域网 IP 变才复查" ;; esac

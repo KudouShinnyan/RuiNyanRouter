@@ -100,8 +100,9 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
   事后装上（经卡片或自己装官方包/Docker 都算）界面打开/切页
   刷新时探测 tailnet IP/MagicDNS 自动补展示，卡片安装成功也
   自动补映射与完整地址。已有映射不重复补、不重启 dnsmasq，
-  IP 变了才更新。映射与 tailnet 地址都补齐后记完成标记
-  （`config/home-host.done`），之后打开界面走标记缓存不再每次
+  IP 变了才更新。状态只记一份 `config/home-host.state`
+  （lan_ip/tailnet_ip/port/mapped/complete 等）；映射与 tailnet
+  地址都补齐后 complete=1，之后打开界面走状态缓存不再每次
   查；只有局域网 IP 变化、安装/卸载动作、hosts 改动才复查。
 - CGI 没权限挂载时（部分固件降权）文件照样保存、页面明说
   未挂载，页面上点「挂载到 dnsmasq」补挂（文件还没有会先建
