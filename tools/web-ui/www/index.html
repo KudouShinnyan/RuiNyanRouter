@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RuiNyanRouter</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
+html,body{max-width:100%;overflow-x:hidden}body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
 @media(prefers-color-scheme:dark){body{background:#222;color:#eee}.card{background:#2e2e2e!important}th,td{border-color:#444!important}.bar{background:#444!important}input,textarea{background:#333;color:#eee;border-color:#555!important}}
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
@@ -18,7 +18,7 @@ nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer
 .tool-filter input{flex:1;min-width:160px}
 details.tool-fold{margin:8px 0}details.tool-fold>summary{cursor:pointer;color:#888;padding:6px 2px}
 .extras-table{width:100%;border-collapse:collapse}.extras-table td{padding:5px 6px;border-bottom:1px solid #ddd}
-.tools-layout{display:flex;gap:12px;align-items:flex-start}
+.tools-layout{display:flex;gap:12px;align-items:flex-start;max-width:100%;box-sizing:border-box}
 .tool-sidebar{position:sticky;top:12px;flex:0 0 168px;margin:12px 0 12px 12px;padding:10px}
 .tool-sidebar nav{display:flex;flex-direction:column;gap:4px}
 .tool-sidebar button{text-align:left;border:0;border-radius:8px;padding:9px 10px;background:transparent;color:inherit;cursor:pointer;font-size:15px}
@@ -28,7 +28,7 @@ details.tool-fold{margin:8px 0}details.tool-fold>summary{cursor:pointer;color:#8
 .tools-layout.collapsed .tool-sidebar button{text-align:center;padding:9px 2px}
 .tools-layout.collapsed .cat-label{display:none}.cat-short{display:none}.tools-layout.collapsed .cat-short{display:inline}
 @media(max-width:720px){.tools-layout{flex-direction:column}
-.tool-sidebar{position:static;flex:none;width:auto;margin:12px 12px 0}
+.tool-sidebar{position:static;flex:none;width:auto;max-width:calc(100vw - 24px);box-sizing:border-box;margin:12px 12px 0;overflow:hidden}
 .tool-sidebar nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .tool-sidebar nav::-webkit-scrollbar{display:none}
 .tool-sidebar button{flex:0 0 auto;white-space:nowrap}
@@ -1006,7 +1006,7 @@ function renderSidebar(){
   layout.classList.toggle("collapsed",localStorage.getItem("rr-sidebar-collapsed")==="1");
   const cats=[["all",dict.catAll||"全部"],...TOOL_CATS.map(([c])=>[c,dict[c]||c])];
   nav.innerHTML=`<button type="button" id="sidebar-toggle" title="${esc(dict.sidebarToggle||"")}">☰</button>`
-    +cats.map(([c,label])=>`<button type="button" data-cat="${c}" title="${esc(label)}" class="${selectedCat===c?"on":""}"><span class="cat-short">${esc(label.slice(0,1))}</span><span class="cat-label">${esc(label)}</span></button>`).join("");
+    +cats.map(([c,label])=>`<button type="button" data-cat="${c}" title="${esc(label)}" aria-label="${esc(label)}" class="${selectedCat===c?"on":""}"><span class="cat-short">${{all:"☰",catStatus:"📊",catNetwork:"🌐",catWifi:"📶",catProxy:"🧩",catFiles:"⬇️",catTools:"🛠️",catSystem:"⚙️"}[c]||"•"}</span><span class="cat-label">${esc(label)}</span></button>`).join("");
   document.getElementById("sidebar-toggle").onclick=()=>{
     const v=localStorage.getItem("rr-sidebar-collapsed")==="1"?"0":"1";
     localStorage.setItem("rr-sidebar-collapsed",v);renderSidebar();};
