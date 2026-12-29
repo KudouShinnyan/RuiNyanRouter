@@ -10,7 +10,7 @@ body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
 .card{background:#fff;border-radius:12px;padding:14px;margin:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px}
 .grid .card{margin:0}
 table{border-collapse:collapse;width:100%}
 th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14px;word-break:break-all}
@@ -41,13 +41,12 @@ a{color:#b45309;text-underline-offset:2px;word-break:break-all}
 a:visited{color:#b45309}
 @media(prefers-color-scheme:dark){a,a:visited{color:#fbbf24}}
 .tool-desc{margin:4px 0 8px}
-.tool-cell{display:flex;flex-direction:column;gap:12px;min-width:0}
-.tool-cell>.card{margin:0}
-#tool-out-card{margin:0;border:2px solid #f59e0b}
+#page-tools{position:relative}
+#tool-out-card{position:absolute;z-index:6;margin:0;border:2px solid #f59e0b;box-sizing:border-box;box-shadow:0 12px 36px rgba(0,0,0,.35)}
 #tool-out-card[hidden]{display:none}
 .tool-out-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tool-out-head h3{margin:0}
-#tool-out{max-height:320px;overflow:auto;margin:8px 0 0}
+#tool-out{min-height:96px;max-height:320px;overflow:auto;margin:8px 0 0;font-size:14px;line-height:1.5}
 .tool-detail{font-size:12px;margin:8px 0}
 .share-link{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .share-link input{flex:1 1 220px;min-width:0}
@@ -326,66 +325,67 @@ function usageCard(title,avail,total){
   <div class="kv"><span>${esc(dict.available)}</span><b>${mb(avail)}</b></div>
   <div class="kv"><span>${esc(dict.total)}</span><span>${mb(total)}</span></div></div>`;
 }
-// 工具执行日志框：与被点工具卡片包进同一网格格（同列、日志在上），
-// 卡片排第几还是第几，不切行、不在行尾留空，也不跳页底。
-// 状态存这里，render() 重建卡片后按 tool id 恢复到原工具同格上方。
+// 工具执行日志框：悬浮锚在被点工具卡片处（优先卡片正上方，第一行放不下贴卡片下方），
+// 宽度展开到最多 760px 不随单列变小；不进网格、不切行、不撑高行，网格保持等高整齐，
+// 也不跳页底。状态存这里，render() 重建卡片后按 tool id 重新锚回原工具，
+// 窗口拉大小时按新位置重锚，卡片排第几还是第几。
 let toolOutState={tool:null,text:"",visible:false};
 function toolOutTitle(id){
   if(id==="tailscale")return"Tailscale";
   return dict["tool-"+id]||id||"";
 }
-function unwrapToolOut(){
-  const card=document.getElementById("tool-out-card");
-  const cell=card&&card.closest(".tool-cell");
-  if(!cell)return;
-  const anchor=cell.querySelector("[data-tool-card]");
-  if(anchor)cell.replaceWith(anchor);else cell.remove();
-  document.getElementById("page-tools").appendChild(card);
+function findToolAnchor(){
+  const grid=document.getElementById("tool-cards");
+  if(!grid||!toolOutState.tool)return null;
+  return [...grid.querySelectorAll("[data-tool-card]")]
+    .find(el=>el.dataset.toolCard===toolOutState.tool)||null;
 }
-function wrapToolOut(anchor){
+function positionToolOut(anchor){
   const card=document.getElementById("tool-out-card");
-  if(!anchor||!anchor.parentNode)return false;
-  if(anchor.parentNode.classList.contains("tool-cell")){
-    anchor.parentNode.insertBefore(card,anchor);return true;
+  const page=document.getElementById("page-tools");
+  if(!card||!page)return;
+  if(page&&card.parentNode!==page)page.appendChild(card);
+  const width=Math.max(280,Math.min(760,page.clientWidth-24));
+  card.style.width=width+"px";
+  card.hidden=false;
+  if(!anchor){
+    card.style.left="12px";card.style.top="12px";return;
   }
-  unwrapToolOut();
-  const cell=document.createElement("div");
-  cell.className="tool-cell";
-  anchor.parentNode.insertBefore(cell,anchor);
-  cell.append(card,anchor);
-  return true;
+  const pageRect=page.getBoundingClientRect();
+  const rect=anchor.getBoundingClientRect();
+  const anchorLeft=rect.left-pageRect.left;
+  const anchorTop=rect.top-pageRect.top;
+  const maxLeft=Math.max(12,page.clientWidth-width-12);
+  card.style.left=Math.min(Math.max(12,anchorLeft),maxLeft)+"px";
+  const above=anchorTop-card.offsetHeight-12;
+  card.style.top=(above>=8?above:anchorTop+anchor.offsetHeight+12)+"px";
 }
 function placeToolOut(){
   const card=document.getElementById("tool-out-card");
   if(!card)return;
-  if(!toolOutState.visible){unwrapToolOut();card.hidden=true;return;}
+  if(!toolOutState.visible){card.hidden=true;return;}
   document.getElementById("tool-out-title").textContent=toolOutTitle(toolOutState.tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
-  const grid=document.getElementById("tool-cards");
-  const anchor=grid&&toolOutState.tool
-    ?[...grid.querySelectorAll("[data-tool-card]")].find(el=>el.dataset.toolCard===toolOutState.tool):null;
-  if(!wrapToolOut(anchor)&&grid)grid.appendChild(card);
-  card.hidden=false;
+  positionToolOut(findToolAnchor());
 }
 function showToolOut(tool,text,anchor){
   toolOutState={tool,text:String(text??""),visible:true};
-  const card=document.getElementById("tool-out-card");
   document.getElementById("tool-out-title").textContent=toolOutTitle(tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
-  if(!wrapToolOut(anchor))placeToolOut();
-  card.hidden=false;
+  positionToolOut(anchor||findToolAnchor());
   return document.getElementById("tool-out");
 }
 function setToolOutText(text){
   toolOutState.text=String(text??"");
   const out=document.getElementById("tool-out");
   if(out)out.textContent=toolOutState.text;
+  if(toolOutState.visible)positionToolOut(findToolAnchor());
 }
 document.getElementById("tool-out-close").onclick=()=>{
   toolOutState.visible=false;
-  unwrapToolOut();
   document.getElementById("tool-out-card").hidden=true;
 };
+window.addEventListener("resize",()=>{if(toolOutState.visible)placeToolOut();});
 function render(){
   if(lastStatus){
     const s=lastStatus,t=s.tailscale||{};

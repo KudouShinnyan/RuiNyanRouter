@@ -372,11 +372,14 @@ grep -q 'TOOL_META' "$ROOT/tools/web-ui/www/index.html" \
 grep -q 'data-tool-card' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'showToolOut(tid' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'placeToolOut()' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q 'wrapToolOut(anchor)' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q '.tool-cell{display:flex' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'positionToolOut(anchor||findToolAnchor())' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '#tool-out-card{position:absolute' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'Math.min(760' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'tool-cell' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q '#tool-out-card{grid-column:1/-1' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'margin:12px;align-items:start' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q 'tool-out-card.*scrollIntoView\|outCard.scrollIntoView' "$ROOT/tools/web-ui/www/index.html" \
-    && ok "web 工具日志框同列卡片上方不切行不跳页底" || bad "web 工具日志框同列卡片上方不切行不跳页底"
+    && ok "web 工具日志框悬浮锚卡片不进网格不变小网格等高" || bad "web 工具日志框悬浮锚卡片不进网格不变小网格等高"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认
