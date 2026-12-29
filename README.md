@@ -24,7 +24,7 @@
 
 ## 快速开始
 
-### 1. 先拿到 SSH（小米实测例子）
+### 1. 开 SSH 并固化（小米实测例子）
 
 本仓工具都跑在路由器 SSH 里，先得有 root SSH。通用条件：路由器
 能开 SSH（原厂或类 OpenWrt 底子，不是所有原厂固件都行）、有
@@ -46,16 +46,39 @@
 （authorized_keys、主机密钥会被冲），公钥登录配本仓
 `tools/router-ssh/` 开机恢复。开 SSH 的风险自担。
 
-### 2. 拉管理器（路由器 SSH 里）
+### 2. curl 拉脚本（路由器 SSH 里）
+
+路由器自带 `wget` 不支持 https，用 `curl`。SSH 登录后整段跑
+（经 gh-proxy 镜像，国内一般通）：
 
 ```sh
-curl -L -o /data/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh
-chmod +x /data/ruinyan-router.sh
-/data/ruinyan-router.sh help
-/data/ruinyan-router.sh tools
+curl -L -o /data/ruinyan-router.sh https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /data/ruinyan-router.sh && /data/ruinyan-router.sh help
 ```
 
-Tailscale 卡片（脚本不在时首次引导下载 tailscale-start.sh 并无参运行）：
+镜像不通换直连（或把 `gh-proxy.com` 换其他镜像前缀如
+`mirror.ghproxy.com`）：
+
+```sh
+curl -L -o /data/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /data/ruinyan-router.sh && /data/ruinyan-router.sh help
+```
+
+也可以电脑下载脚本用 WinSCP 传到 `/data/` 再 `chmod +x` 手动跑。
+卡片首次引导下载 tailscale-start.sh、脚本下载架构包时都先直连
+GitHub，不通逐个换镜像（mirror.ghproxy.com、gh-proxy.com、
+ghfast.top、ghproxy.net），校验不过换下一个源；镜像列表
+`MIRRORS` 可环境变量覆盖。
+
+### 3. Tailscale 卡片（首次运行、授权、开机自启）
+
+脚本不在时首次引导下载 tailscale-start.sh 并无参运行；首次
+授权两次（路由器加入、使用方机器加入，是两个不同链接），
+装完先验稳至少 10 分钟，再配开机自启：卡片转发
+`persist`（自动检测 systemd/UCI/钩子/cron、推荐排第一、
+开机短命启动连续 3 次自动撤销防重启循环），
+`persist status` 查、`persist remove` 撤销。设备名新装默认
+`ruinyan-tailscale-router-xxxx`（Docker 版
+`ruinyan-tailscale-docker-xxxx`），老安装升级不改名，
+想改用 `rename`。
 
 ```sh
 sh tools/tailscale-card/tailscale-card.sh status
@@ -64,7 +87,7 @@ sh tools/tailscale-card/tailscale-card.sh install
 sh tools/tailscale-card/tailscale-card.sh update
 ```
 
-SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）：
+### 4. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）
 
 ```sh
 sh tools/router-ssh/install-router-ssh.sh --dry-run
@@ -107,7 +130,7 @@ custom），日志走 `/tmp/ruinyan-router/` 轮转护闪存；SSH 自动恢复
 
 ## 许可证
 
-Apache-2.0，署名见 NOTICE。品牌（锐喵/RuiNyan 名字与头像）不随
-代码授权，改名换皮自用请用自己的名字头像。
+Apache-2.0，见 LICENSE。署名 Copyright © KudouShinnyan (RuiNyan / 锐喵)；
+锐喵 / RuiNyan 名字与品牌不随代码授权，代码可抄、品牌不可冒充，见 NOTICE。
 
 爱发电：afdian.com/a/RuiNyan
