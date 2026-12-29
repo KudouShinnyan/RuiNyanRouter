@@ -12,6 +12,10 @@ IMAGE="${ROUTER_TAILSCALE_IMAGE:-ghcr.io/kudoushinnyan/router-tailscale:latest}"
 STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
 ANNOT_FILE="$STATE_DIR/tailscale-peers.tsv"
 PEERS_FILE="${TAILSCALE_PEERS_FILE:-}"
+TAILSCALE_BIN="${TAILSCALE_BIN:-tailscale}"
+STATUS_JSON_FILE="${TAILSCALE_STATUS_JSON_FILE:-}"
+SOCKS_PROBE="${TAILSCALE_SOCKS_PROBE:-0}"
+NC_BIN="${NC_BIN:-nc}"
 COMPOSE_FILE="${RUINYAN_ROUTER_COMPOSE:-}"
 
 json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
@@ -48,19 +52,69 @@ set_annotation() {
     mv "$tmp" "$ANNOT_FILE"
 }
 
-# 外部节点线索：PEERS_FILE 每行一个节点名（由上层从 tailnet 状态填入）。
-# 形态分不清，一律称疑似外部节点；标注/不用管后按标注显示。
+# 外部节点线索：优先自动探测——读 `tailscale status --json` 的 Peer 表
+# （主机名/系统/版本字段/出口广播/子网路由/tailnet IP），
+# TAILSCALE_STATUS_JSON_FILE 可喂离线样本；没有 tailscale 命令时退回
+# PEERS_FILE 名单（每行一个节点名）。形态分不清，一律称疑似外部节点；
+# 标注/不用管后按标注显示。SOCKS5 线索默认不探（不乱发流量），
+# TAILSCALE_SOCKS_PROBE=1 时对 peer 的 tailnet IP:1055 做 1 秒 TCP 探测。
+# 输出 TSV：节点名 \t 标注(suspected|docker|direct|official) \t 线索串
+parse_status_peers() {
+    # stdin: status --json；stdout: name \t clues（跳过离线节点与本机）
+    sed 's/,/,\
+/g' | awk '
+        function val(line, field,   pat) { pat="\"" field "\": *\""; sub(".*" pat, "", line); sub(/".*$/, "", line); return line }
+        function flush() {
+            if (name != "" && online != "false" && name != self)
+                printf "%s\tos=%s;version=%s;exit_node=%s;routes=%s;ip=%s\n", name, os, ver, exitn, routes, ip
+            name=""; os="unknown"; ver="unknown"; exitn="unknown"; routes="no"; ip=""; online=""
+        }
+        BEGIN { name=""; os="unknown"; ver="unknown"; exitn="unknown"; routes="no"; ip=""; self=""; inpeer=0; inslf=0 }
+        /"Self":/ { inslf=1 }
+        /"Peer":/ { inslf=0; inpeer=1 }
+        inslf && /"HostName":/ { self=val($0, "HostName") }
+        inpeer && /"HostName":/ { flush(); name=val($0, "HostName") }
+        inpeer && /"OS":/ { os=val($0, "OS") }
+        inpeer && /"Version":/ { ver=val($0, "Version") }
+        inpeer && /"ExitNodeOption": *true/ { exitn="yes" }
+        inpeer && /"ExitNodeOption": *false/ { exitn="no" }
+        inpeer && /"PrimaryRoutes":/ && /\// { routes="yes" }
+        inpeer && /"Online": *false/ { online="false" }
+        inpeer && /"Online": *true/ { online="true" }
+        inpeer && ip=="" && match($0, /100\.[0-9]+\.[0-9]+\.[0-9]+/) { ip=substr($0, RSTART, RLENGTH) }
+        END { flush() }
+    '
+}
+
+detected_peers() {
+    if [ -n "$STATUS_JSON_FILE" ] && [ -f "$STATUS_JSON_FILE" ]; then
+        parse_status_peers < "$STATUS_JSON_FILE"
+    elif [ -n "$PEERS_FILE" ] && [ -f "$PEERS_FILE" ]; then
+        # 显式给名单时以名单为准（离线/上层已探测好的场景）
+        while IFS= read -r peer; do
+            [ -n "$peer" ] && printf '%s\tos=unknown;version=unknown;exit_node=unknown;routes=no;ip=\n' "$peer"
+        done < "$PEERS_FILE"
+    elif command -v "$TAILSCALE_BIN" >/dev/null 2>&1; then
+        "$TAILSCALE_BIN" status --json 2>/dev/null | parse_status_peers
+    fi
+}
+
 external_peers() {
-    [ -n "$PEERS_FILE" ] && [ -f "$PEERS_FILE" ] || return 0
-    while IFS= read -r peer; do
+    detected_peers | while IFS="$(printf '\t')" read -r peer clues; do
         [ -n "$peer" ] || continue
         ann="$(annotation_of "$peer")"
         case "$ann" in
-            ignore) ;;
-            docker|direct|official) printf '%s\t%s\n' "$peer" "$ann" ;;
-            *) printf '%s\tsuspected\n' "$peer" ;;
+            ignore) continue ;;
+            docker|direct|official) ;;
+            *) ann="suspected" ;;
         esac
-    done < "$PEERS_FILE"
+        socks="unknown"
+        ip="$(printf '%s' "$clues" | sed -n 's/.*ip=\([0-9.]*\).*/\1/p')"
+        if [ "$SOCKS_PROBE" = "1" ] && [ -n "$ip" ] && command -v "$NC_BIN" >/dev/null 2>&1; then
+            if "$NC_BIN" -z -w 1 "$ip" 1055 >/dev/null 2>&1; then socks="open"; else socks="closed"; fi
+        fi
+        printf '%s\t%s\t%s;socks5=%s\n' "$peer" "$ann" "$clues" "$socks"
+    done
 }
 
 cmd_status() {
@@ -80,11 +134,11 @@ cmd_status() {
             "$(json_str "$owned")" "$(json_str "$foreign")" \
             "$(json_bool "$([ -n "$owned" ] && echo 1 || echo 0)")"
         first=1
-        printf '%s\n' "$peers" | while IFS="$(printf '\t')" read -r p a; do
+        printf '%s\n' "$peers" | while IFS="$(printf '\t')" read -r p a c; do
             [ -n "$p" ] || continue
             [ "$first" = "1" ] || printf ','
             first=0
-            printf '{"node":%s,"annotation":%s}' "$(json_str "$p")" "$(json_str "$a")"
+            printf '{"node":%s,"annotation":%s,"clues":%s}' "$(json_str "$p")" "$(json_str "$a")" "$(json_str "$c")"
         done
         printf ']}\n'
         return 0
@@ -101,11 +155,11 @@ cmd_status() {
     [ -n "$foreign" ] && echo "发现同镜像但无自有标签的容器（只报告，不接管）：$foreign"
     if [ -n "$peers" ]; then
         echo "外部节点："
-        printf '%s\n' "$peers" | while IFS="$(printf '\t')" read -r p a; do
+        printf '%s\n' "$peers" | while IFS="$(printf '\t')" read -r p a c; do
             [ -n "$p" ] || continue
             case "$a" in
-                suspected) echo "  $p：疑似外部节点（可 annotate 标注形态，或 dismiss 不用管）" ;;
-                *) echo "  $p：已标注 $a" ;;
+                suspected) echo "  $p：疑似外部节点 [$c]（可 annotate 标注形态，或 dismiss 不用管）" ;;
+                *) echo "  $p：已标注 $a [$c]" ;;
             esac
         done
     fi

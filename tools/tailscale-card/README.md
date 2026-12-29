@@ -21,7 +21,10 @@
   更新拉镜像重建、登录卷保留、可回滚旧标签；卸载默认保留卷，
   连状态删二次确认。非自有同镜像容器只报告，确认导入
   （核对镜像/卷/环境变量）后才接管。
-- **外部节点**：tailnet 里有节点、局域网端口等线索只能标
+- **外部节点**：卡片自动读 `tailscale status --json` 的 Peer 表
+  （主机名/系统/版本/出口广播/子网路由/tailnet IP；SOCKS5 线索
+  设 `TAILSCALE_SOCKS_PROBE=1` 才对 peer IP:1055 探测，默认不探），
+  离线节点与本机不提示。这些线索只能标
   「疑似外部节点」，证明不了形态，不写死 Docker 版，不拦装原生。
   只提示状态与更新、给一键复制命令，不做异机接管
   （不配对代理、不登记 SSH/Docker 接口）。可手动标注
@@ -38,6 +41,9 @@ sh tools/tailscale-card/tailscale-card.sh help
 ```
 
 环境变量：`TAILSCALE_START_SCRIPT`（默认 `/data/tailscale-start.sh`）、
-`DOCKER_BIN`、`TAILSCALE_PEERS_FILE`（外部节点名单，每行一个）、
+`DOCKER_BIN`、`TAILSCALE_BIN`（默认 `tailscale`，自动探测用）、
+`TAILSCALE_STATUS_JSON_FILE`（离线 status 样本，优先于自动探测）、
+`TAILSCALE_PEERS_FILE`（外部节点名单，每行一个，显式给时以名单为准）、
+`TAILSCALE_SOCKS_PROBE=1`（探测 peer 的 SOCKS5 1055，默认关）、
 `RUINYAN_ROUTER_STATE`（标注存放）、`RUINYAN_ROUTER_COMPOSE`
 （同机 Docker 更新重建用的 compose 文件）。

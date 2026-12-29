@@ -108,6 +108,47 @@ case "$out" in *phone-node*) bad "dismiss 后不再提示" ;; *) ok "dismiss 后
 out="$(sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status --json)"
 case "$out" in *'"form":"external"'*) ok "status --json 外部形态" ;; *) bad "status --json 外部形态" ;; esac
 
+# --- 异机自动探测：离线 status --json 样本 ---
+cat > "$TMP/status.json" <<'EOS'
+{
+  "Self": {"HostName": "router-self", "OS": "linux", "TailscaleIPs": ["100.64.0.1"]},
+  "Peer": {
+    "nodekey:aaa": {"HostName": "nas-node", "OS": "linux", "Version": "1.106.7",
+      "TailscaleIPs": ["100.64.0.2"], "ExitNodeOption": true,
+      "PrimaryRoutes": ["192.168.1.0/24"], "Online": true},
+    "nodekey:bbb": {"HostName": "phone-node", "OS": "android",
+      "TailscaleIPs": ["100.64.0.3"], "ExitNodeOption": false, "Online": true},
+    "nodekey:ccc": {"HostName": "offline-node", "OS": "linux",
+      "TailscaleIPs": ["100.64.0.4"], "ExitNodeOption": true, "Online": false}
+  }
+}
+EOS
+out="$(env RUINYAN_ROUTER_STATE="$TMP/state2" TAILSCALE_PEERS_FILE= \
+    TAILSCALE_STATUS_JSON_FILE="$TMP/status.json" \
+    sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
+case "$out" in *"nas-node：疑似外部节点"*"os=linux"*"exit_node=yes"*"routes=yes"*) ok "自动探测线索(系统/出口/路由)" ;; *) bad "自动探测线索(系统/出口/路由)" ;; esac
+case "$out" in *phone-node*"os=android"*) ok "自动探测手机节点" ;; *) bad "自动探测手机节点" ;; esac
+case "$out" in *offline-node*) bad "离线节点不提示" ;; *) ok "离线节点不提示" ;; esac
+case "$out" in *router-self*) bad "本机不算外部节点" ;; *) ok "本机不算外部节点" ;; esac
+out="$(env RUINYAN_ROUTER_STATE="$TMP/state2" TAILSCALE_PEERS_FILE= \
+    TAILSCALE_STATUS_JSON_FILE="$TMP/status.json" \
+    sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status --json)"
+case "$out" in *'"clues":"os=linux;version=1.106.7'*) ok "status --json 带线索" ;; *) bad "status --json 带线索" ;; esac
+# 自动探测下 annotate/dismiss 仍按节点记住
+env RUINYAN_ROUTER_STATE="$TMP/state2" sh "$ROOT/tools/tailscale-card/tailscale-card.sh" annotate nas-node docker >/dev/null
+env RUINYAN_ROUTER_STATE="$TMP/state2" sh "$ROOT/tools/tailscale-card/tailscale-card.sh" dismiss phone-node >/dev/null
+out="$(env RUINYAN_ROUTER_STATE="$TMP/state2" TAILSCALE_PEERS_FILE= \
+    TAILSCALE_STATUS_JSON_FILE="$TMP/status.json" \
+    sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
+case "$out" in *"已标注 docker"*) ok "自动探测后标注生效" ;; *) bad "自动探测后标注生效" ;; esac
+case "$out" in *phone-node*) bad "自动探测后 dismiss 生效" ;; *) ok "自动探测后 dismiss 生效" ;; esac
+# SOCKS5 线索探测（假 nc）
+printf '#!/bin/sh\nexit 0\n' > "$TMP/bin/nc"; chmod +x "$TMP/bin/nc"
+out="$(env RUINYAN_ROUTER_STATE="$TMP/state3" TAILSCALE_PEERS_FILE= \
+    TAILSCALE_STATUS_JSON_FILE="$TMP/status.json" TAILSCALE_SOCKS_PROBE=1 NC_BIN="$TMP/bin/nc" \
+    sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
+case "$out" in *"socks5=open"*) ok "SOCKS5 线索探测" ;; *) bad "SOCKS5 线索探测" ;; esac
+
 # --- SSH 自动恢复：临时目录全流程 ---
 mkdir -p "$TMP/etc/dropbear" "$TMP/data/router-ssh"
 echo "ssh-rsa AAAATESTKEY test@example" > "$TMP/etc/dropbear/authorized_keys"
