@@ -17,6 +17,7 @@ if [ ! -f "$CARD" ] && [ -n "${SCRIPT_FILENAME:-}" ]; then
 fi
 [ -f "$CARD" ] || CARD="/data/ruinyan-router/tailscale-card/tailscale-card.sh"
 DHCP_LEASES="${DHCP_LEASES:-/tmp/dhcp.leases}"
+ARP_FILE="${ARP_FILE:-/proc/net/arp}"
 PROC_MEMINFO="${PROC_MEMINFO:-/proc/meminfo}"
 DATA_DIR="${RUINYAN_DATA_DIR:-/data}"
 
@@ -74,8 +75,11 @@ param() {
     urldecode "$raw"
 }
 new_token() {
-    t="$(head -c 32 /dev/urandom 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')"
-    [ -n "$t" ] || t="$(sha256_of "$(date +%s 2>/dev/null)-$$-$RANDOM")"
+    # 小米 busybox 没 od、ash 没 $RANDOM（set -u 下引用未设变量还会
+    # 杀子 shell，真机实测 token 变空），走 uuid/urandom+md5sum
+    t="$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-')"
+    [ -n "$t" ] || t="$(head -c 32 /dev/urandom 2>/dev/null | md5sum 2>/dev/null | awk '{print $1}')"
+    [ -n "$t" ] || t="$(sha256_of "$(date +%s 2>/dev/null)-$$")"
     printf '%s' "$t"
 }
 authed() {
@@ -96,6 +100,7 @@ case "$action" in
         [ "$(sha256_of "$(param password)")" = "$want" ] || fail 401 "密码不对"
         mkdir -p "$STATE_DIR"
         sess="$(new_token)"
+        [ -n "$sess" ] || fail 500 "会话生成失败"
         printf '%s\n' "$sess" > "$SESSION_FILE"; chmod 600 "$SESSION_FILE"
         header_json "Set-Cookie: ruinyan_session=$sess; HttpOnly; Path=/; SameSite=Strict"
         printf '{"ok":true}\n'
@@ -115,10 +120,47 @@ case "$action" in
                 flash="$(df -k "$DATA_DIR" 2>/dev/null | awk 'NR==2{print $2","$4}')"
                 uptime_s="$(awk '{print int($1)}' /proc/uptime 2>/dev/null)"
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
-                devices=""
-                if [ -f "$DHCP_LEASES" ]; then
-                    devices="$(awk '{printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\"}", (NR>1?",":""), $2, $3, $4}' "$DHCP_LEASES")"
-                fi
+                # 设备名：租约主机名优先；没报主机名的（多是手机随机
+                # MAC）本地没有别的来源（小米 devicelist 只有时间戳、
+                # 无 mDNS、ubus 租约为空，真机核查过），按随机 MAC/
+                # OUI 厂商/未知设备兜底不留空；ARP 里有但没租约的
+                # （静态 IP 等）也并进来。
+                devices="$(awk -v leases="$DHCP_LEASES" -v arp="$ARP_FILE" '
+                    function vendor(mac,   oui) {
+                        oui=toupper(substr(mac,1,8))
+                        if (oui in V) return V[oui]
+                        return "" }
+                    function emit(mac, ip, name, source,   kind, vend, disp) {
+                        vend=vendor(mac)
+                        if (name!="" && name!="*") { kind="hostname"; disp=name }
+                        else if (substr(mac,2,1) ~ /[26AaEe]/) {
+                            kind="random"; disp="未知设备（随机MAC）" }
+                        else if (vend!="") { kind="vendor"; disp=vend " 设备" }
+                        else { kind="unknown"; disp="未知设备" }
+                        gsub(/\\/,"\\\\",disp); gsub(/"/,"\\\"",disp)
+                        printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\",\"name_kind\":\"%s\",\"vendor\":\"%s\",\"source\":\"%s\"}",
+                            (count++?",":""), mac, ip, disp, kind, vend, source }
+                    BEGIN {
+                        split("00:03:93 Apple|00:0A:27 Apple|3C:07:54 Apple|AC:DE:48 Apple|" \
+                          "00:12:47 Samsung|5C:3C:27 Samsung|00:E0:FC Huawei|48:DB:50 Huawei|" \
+                          "64:09:80 Xiaomi|78:11:DC Xiaomi|F8:A4:5F Xiaomi|50:C7:BF TP-Link|" \
+                          "64:66:B3 TP-Link|00:1B:21 Intel|3C:FD:FE Intel|8C:8D:28 Intel|" \
+                          "00:E0:4C Realtek|24:0A:C4 Espressif|30:AE:A4 Espressif|84:CC:A8 Espressif|" \
+                          "B8:27:EB Raspberry Pi|DC:A6:32 Raspberry Pi|E4:5F:01 Raspberry Pi|" \
+                          "3C:5A:B4 Google|F4:F5:D8 Google|00:FC:8B Amazon|44:65:0D Amazon|" \
+                          "00:15:5D Microsoft|7C:1E:52 Microsoft|00:14:22 Dell|F8:BC:12 Dell|" \
+                          "54:EE:75 Lenovo|1C:87:2C ASUSTek|00:0C:76 Foxconn|00:15:AF AzureWave", pairs, "|")
+                        for (i in pairs) { split(pairs[i], kv, " "); V[kv[1]]=substr(pairs[i],10) }
+                        while ((getline line < leases) > 0) {
+                            n=split(line, f, /[ \t]+/)
+                            if (n>=4) { seen[tolower(f[2])]=1; emit(f[2], f[3], f[4], "dhcp") } }
+                        while ((getline line < arp) > 0) {
+                            n=split(line, f, /[ \t]+/)
+                            # /proc/net/arp: IP 类型 标志 MAC 掩码 接口；只收完整条目
+                            if (n>=6 && f[3]=="0x2" && f[4]!="00:00:00:00:00:00" \
+                                && !(tolower(f[4]) in seen))
+                                emit(f[4], f[1], "*", "arp") }
+                    }' 2>/dev/null)"
                 header_json
                 printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"devices":[%s]}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
@@ -155,6 +197,7 @@ case "$action" in
                 # 换新会话 token，旧 cookie 立刻失效
                 mkdir -p "$STATE_DIR"
                 sess="$(new_token)"
+                [ -n "$sess" ] || fail 500 "会话生成失败"
                 printf '%s\n' "$sess" > "$SESSION_FILE"; chmod 600 "$SESSION_FILE"
                 header_json "Set-Cookie: ruinyan_session=$sess; HttpOnly; Path=/; SameSite=Strict"
                 printf '{"ok":true,"message":"%s"}\n' "$(json_escape "$out")"

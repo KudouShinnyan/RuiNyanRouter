@@ -36,7 +36,10 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 ## 有什么
 
 - 首页状态：Tailscale 连接/版本/节点（调卡片 `status --json`）、
-  RAM/闪存、在线设备（DHCP 租约）。
+  RAM/闪存、在线设备（DHCP 租约 + ARP 并入静态 IP 设备）。
+  没报主机名的设备（多是手机随机 MAC，本地无其他名字来源：
+  小米 devicelist 只有时间戳、无 mDNS）按「未知设备（随机
+  MAC）」/OUI 厂商/「未知设备」兜底显示，不留空。
 - 工具页：Tailscale 卡片安装/查更新/更新入口（更新要确认，
   逻辑仍在 tailscale-start.sh）、router-ssh 状态。
 - 配置页：改密码、hosts 编辑、提醒通道（见下）。
