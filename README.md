@@ -15,39 +15,39 @@
 
 ## 工具列表
 
-| 工具 | 状态 | 说明 |
+| 工具 | 状态&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 说明 |
 |---|---|---|
-| Tailscale 卡片 | 已实装 | `tools/tailscale-card/` 包装层，状态/动作转发/异机提示，逻辑在 tailscale-start.sh |
-| SSH 自动恢复 | 已实装 | `tools/router-ssh/`，/etc 不持久机型开机恢复公钥与主机密钥（时序未重启验证） |
-| 管理器入口 | 已实装 | `ruinyan-router.sh`，工具列表与转发 |
-| 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，只绑局域网+tailnet、要登录、端口 18080，工具页全部露面 |
-| 断网监测 | 已实装，默认关 | `tools/net-monitor/`，管理器 `net` |
-| 设备上下线提醒 | 已实装，默认关 | `tools/device-watch/`，管理器 `devices`，带主机名/IP 走统一提醒通道 |
-| 网络唤醒 | 已实装，默认关 | `tools/wol/`，管理器 `wol` |
-| 配置备份 | 已实装，默认关 | `tools/config-backup/`，管理器 `backup` |
-| 来电提醒 | 已实装，默认关 | `tools/power-notify/`，管理器 `power` |
-| 温度提醒 | 已实装，默认关 | `tools/temp-alert/`，管理器 `temp` |
-| 暴露审计 | 已实装，默认关 | `tools/exposure-audit/`，管理器 `audit` |
-| 固件 SSH 检测 | 已实装，默认关 | `tools/firmware-ssh-check/`，管理器 `fw-ssh` |
-| WiFi 二维码 | 已实装，默认关 | `tools/wifi-qr/`，2.4G/5G 双频切换，管理器 `wifi-qr` |
-| 信道扫描 | 已实装，默认关 | `tools/channel-scan/`，管理器 `channel` |
-| 流量统计 | 已实装，默认关 | `tools/traffic-stats/`，管理器 `traffic` |
-| 设备管控 | 已实装，默认关 | `tools/device-control/`，管理器 `control` |
-| DDNS | 已实装，默认关 | `tools/ddns/`，管理器 `ddns` |
-| DNS 过滤 | 已实装，默认关 | `tools/dns-filter/`，管理器 `dns-filter` |
-| 测速 | 已实装，默认关 | `tools/speedtest/`，管理器 `speed` |
-| 拓扑 | 已实装，默认关 | `tools/topology/`，管理器 `topology` |
-| 快传 | 已实装，默认关 | `tools/file-share/`，牵线直传链接卡片内显示，管理器 `share` |
-| 访客 portal | 实验，默认关 | `tools/guest-portal/`，管理器 `guest` |
-| MQTT | 已实装，默认关 | `tools/mqtt/`，需自备 mosquitto，管理器 `mqtt` |
-| PXE | 实验，默认关 | `tools/pxe/`，管理器 `pxe` |
-| 访客 SSID 定时 | 已实装，默认关 | `tools/guest-ssid/`，管理器 `guest-ssid` |
-| 自定义脚本 | 已实装，默认关 | `tools/custom-scripts/`，主人专属二次确认+审计，管理器 `custom` |
-| UDP 中继卡片 | 已实装，默认关 | `tools/udp-relay/`，已有部署认领、只绑私网 token 鉴权，管理器 `udp-relay` |
-| 端口转发 | 已实装，默认关 | `tools/port-forward/`，UCI redirect、敏感端口确认，管理器 `forward` |
-| 定时重启 | 已实装，默认关 | `tools/scheduled-reboot/`，防连环护栏，管理器 `reboot` |
-| 日志查看 | 已实装，默认关 | `tools/log-viewer/`，只读白名单+打码，管理器 `logs` |
-| 固件API/兼容模式 | 已实装，默认关 | `tools/firmware-api/`，auto 跟固件自动选可强制切换，管理器 `fw-api` |
+| Tailscale 卡片 | 已实装&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/tailscale-card/` 包装层，状态/动作转发/异机提示，逻辑在 tailscale-start.sh |
+| SSH 自动恢复 | 已实装&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/router-ssh/`，/etc 不持久机型开机恢复公钥与主机密钥（时序未重启验证） |
+| 管理器入口 | 已实装&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `ruinyan-router.sh`，工具列表与转发 |
+| 网页管理界面 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/web-ui/`，只绑局域网+tailnet、要登录、端口 18080，工具页全部露面 |
+| 断网监测 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/net-monitor/`，管理器 `net` |
+| 设备上下线提醒 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/device-watch/`，管理器 `devices`，带主机名/IP 走统一提醒通道 |
+| 网络唤醒 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/wol/`，管理器 `wol` |
+| 配置备份 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/config-backup/`，管理器 `backup` |
+| 来电提醒 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/power-notify/`，管理器 `power` |
+| 温度提醒 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/temp-alert/`，管理器 `temp` |
+| 暴露审计 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/exposure-audit/`，管理器 `audit` |
+| 固件 SSH 检测 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/firmware-ssh-check/`，管理器 `fw-ssh` |
+| WiFi 二维码 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/wifi-qr/`，2.4G/5G 双频切换，管理器 `wifi-qr` |
+| 信道扫描 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/channel-scan/`，管理器 `channel` |
+| 流量统计 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/traffic-stats/`，管理器 `traffic` |
+| 设备管控 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/device-control/`，管理器 `control` |
+| DDNS | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/ddns/`，管理器 `ddns` |
+| DNS 过滤 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/dns-filter/`，管理器 `dns-filter` |
+| 测速 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/speedtest/`，管理器 `speed` |
+| 拓扑 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/topology/`，管理器 `topology` |
+| 快传 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/file-share/`，牵线直传链接卡片内显示，管理器 `share` |
+| 访客 portal | 实验，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/guest-portal/`，管理器 `guest` |
+| MQTT | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/mqtt/`，需自备 mosquitto，管理器 `mqtt` |
+| PXE | 实验，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/pxe/`，管理器 `pxe` |
+| 访客 SSID 定时 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/guest-ssid/`，管理器 `guest-ssid` |
+| 自定义脚本 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/custom-scripts/`，主人专属二次确认+审计，管理器 `custom` |
+| UDP 中继卡片 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/udp-relay/`，已有部署认领、只绑私网 token 鉴权，管理器 `udp-relay` |
+| 端口转发 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/port-forward/`，UCI redirect、敏感端口确认，管理器 `forward` |
+| 定时重启 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/scheduled-reboot/`，防连环护栏，管理器 `reboot` |
+| 日志查看 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/log-viewer/`，只读白名单+打码，管理器 `logs` |
+| 固件API/兼容模式 | 已实装，默认关&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | `tools/firmware-api/`，auto 跟固件自动选可强制切换，管理器 `fw-api` |
 
 ## 快速开始
 
