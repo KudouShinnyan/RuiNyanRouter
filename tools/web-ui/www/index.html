@@ -26,11 +26,14 @@ details.tool-fold{margin:8px 0}details.tool-fold>summary{cursor:pointer;color:#8
 .tools-main{flex:1;min-width:0}
 .tools-layout.collapsed .tool-sidebar{flex-basis:44px;padding:8px 4px}
 .tools-layout.collapsed .tool-sidebar button{text-align:center;padding:9px 2px}
-.tools-layout.collapsed .cat-label{display:none}
+.tools-layout.collapsed .cat-label{display:none}.cat-short{display:none}.tools-layout.collapsed .cat-short{display:inline}
 @media(max-width:720px){.tools-layout{flex-direction:column}
 .tool-sidebar{position:static;flex:none;width:auto;margin:12px 12px 0}
-.tool-sidebar nav{flex-direction:row;flex-wrap:wrap}
-.tools-layout.collapsed .cat-label{display:inline}}
+.tool-sidebar nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tool-sidebar nav::-webkit-scrollbar{display:none}
+.tool-sidebar button{flex:0 0 auto;white-space:nowrap}
+.tools-layout.collapsed .cat-label{display:inline}
+.tools-layout.collapsed .cat-short{display:none}}
 table{border-collapse:collapse;width:100%}
 th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14px;word-break:break-all}
 .bar{background:#f3e5d0;border-radius:6px;height:10px;overflow:hidden;margin:6px 0}
@@ -1010,13 +1013,16 @@ function renderSidebar(){
   layout.classList.toggle("collapsed",localStorage.getItem("rr-sidebar-collapsed")==="1");
   const cats=[["all",dict.catAll||"全部"],...TOOL_CATS.map(([c])=>[c,dict[c]||c])];
   nav.innerHTML=`<button type="button" id="sidebar-toggle" title="${esc(dict.sidebarToggle||"")}">☰</button>`
-    +cats.map(([c,label])=>`<button type="button" data-cat="${c}" class="${selectedCat===c?"on":""}"><span class="cat-label">${esc(label)}</span></button>`).join("");
+    +cats.map(([c,label])=>`<button type="button" data-cat="${c}" title="${esc(label)}" class="${selectedCat===c?"on":""}"><span class="cat-short">${esc(label.slice(0,1))}</span><span class="cat-label">${esc(label)}</span></button>`).join("");
   document.getElementById("sidebar-toggle").onclick=()=>{
     const v=localStorage.getItem("rr-sidebar-collapsed")==="1"?"0":"1";
     localStorage.setItem("rr-sidebar-collapsed",v);renderSidebar();};
   nav.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{
     selectedCat=b.dataset.cat;localStorage.setItem("rr-tool-cat",selectedCat);
-    renderSidebar();refresh();});
+    // 只本地重渲染（不走 refresh 拉接口，那是点完隔几秒才跳的根因），立即定位
+    render();
+    const cards=document.getElementById("tool-cards");
+    if(cards)cards.scrollIntoView({behavior:"smooth",block:"start"});});
 }
 function groupedToolsHtml(items,tailscaleHtml){
   const q=(document.getElementById("tool-search")?.value||"").trim().toLowerCase();
