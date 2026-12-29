@@ -487,7 +487,7 @@ case "$action" in
                         # 事后装 Tailscale：自动补映射并回完整地址
                         # （局域网 IP+域名+MagicDNS/tailnet IP），
                         # 前端刷新状态即补展示
-                        home_host_ensure >/dev/null 2>&1 || true
+                        home_host_ensure "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)" >/dev/null 2>&1 || true
                         extra=",\"home\":$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
                     fi
                 fi

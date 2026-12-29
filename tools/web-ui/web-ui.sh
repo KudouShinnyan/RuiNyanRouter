@@ -134,7 +134,7 @@ ensure_home_host() {
         echo "config-lib.sh 缺失，ruinyan.home 映射没写（网页仍可用 IP 打开）"
         return 0
     fi
-    home_host_ensure || true
+    home_host_ensure "$port" || true
     lan_ip="$(home_host_lan_ip)"
     [ -n "$lan_ip" ] && echo "局域网 IP 打开: http://$lan_ip:$port/"
     echo "局域网域名打开: http://ruinyan.home:$port/"

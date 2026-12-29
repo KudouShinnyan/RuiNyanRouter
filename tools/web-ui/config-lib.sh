@@ -501,10 +501,14 @@ home_host_ensure_inner() {
     fi
     return "$rc"
 }
-home_host_ensure() {
+home_host_ensure() { # home_host_ensure [实际端口]
     home_host_ensure_inner; rc=$?
-    # 补齐后写状态文件记 complete（没装 Tailscale 时 complete=0，刷新仍探测）
-    [ "$rc" = "0" ] && home_host_info >/dev/null
+    # 安装/启用动作允许复查：清状态后探测补齐并写状态文件记
+    # complete（没装 Tailscale 时 complete=0，刷新仍探测）
+    if [ "$rc" = "0" ]; then
+        home_host_state_clear
+        home_host_info "${1:-}" >/dev/null
+    fi
     return "$rc"
 }
 # remove：去掉我们 hosts 里的 ruinyan.home（停用/卸载可选移除）。
@@ -631,11 +635,13 @@ home_host_tailnet_info() {
             *) tip="" ;; esac
         printf '\t%s\t\n' "$tip"; return
     fi
-    dns="$(printf '%s' "$json" | sed -n 's/.*"DNSName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | sed 's/\.$//')"
-    tip="$(printf '%s' "$json" | sed -n 's/.*"TailscaleIPs"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+    # 真机 status --json 是多行 pretty JSON，数组跨行：先压成一行再解析
+    flat="$(printf '%s' "$json" | tr '\n' ' ')"
+    dns="$(printf '%s' "$flat" | sed -n 's/.*"DNSName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed 's/\.$//')"
+    tip="$(printf '%s' "$flat" | sed -n 's/.*"TailscaleIPs"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p')"
     case "$tip" in 100.*) ;; *) tip="" ;; esac
     # 子网路由是否在广播：Self.PrimaryRoutes 或 AdvertiseRoutes 含 /24 等
-    routes="$(printf '%s' "$json" | sed -n 's/.*"PrimaryRoutes"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p' | head -n 1)"
+    routes="$(printf '%s' "$flat" | sed -n 's/.*"PrimaryRoutes"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p')"
     subnet=""
     if [ -n "$dns" ] || [ -n "$tip" ]; then
         case "$routes" in */*) subnet="yes" ;; *) subnet="no" ;; esac

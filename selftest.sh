@@ -563,7 +563,11 @@ case "$out" in *"Tailscale 打开"*|*"Tailscale IP 打开"*) bad "没装 Tailsca
 cat > "$TMP/bin/tailscale" <<EOS
 #!/bin/sh
 echo call >> "$TMP/tailscale-calls.log"
-echo '{"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":["100.64.0.5"],"PrimaryRoutes":["192.168.1.0/24"]}}'
+cat <<'JSON'
+{"Self":{"DNSName":"router-test.example.ts.net.","TailscaleIPs":[
+"100.64.0.5"],"PrimaryRoutes":[
+"192.168.1.0/24"]}}
+JSON
 EOS
 : > "$TMP/tailscale-calls.log"
 chmod +x "$TMP/bin/tailscale"
