@@ -1,0 +1,13 @@
+# 私有配置与运行时状态不入仓
+config.json
+*.local
+state/
+data/
+*.bak
+*.bak-*
+*.orig
+*.lock
+authorized_keys
+*host*key*
+*.pem
+*.key

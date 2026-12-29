@@ -1,0 +1,43 @@
+# Tailscale 卡片（轻量包装层）
+
+逻辑只有 [router-tailscale](https://github.com/KudouShinnyan/router-tailscale)
+的 `tailscale-start.sh` 一份：下载镜像源、架构检测、sha256 校验、
+回滚、版本锁定、改名、持久化都在脚本里。卡片只留四件事：
+
+1. **状态展示**：调脚本 `status --json` 摆卡片，解析 JSON 不抠文本。
+   脚本子命令是对外接口，参数与 JSON 字段只增不改名。
+2. **动作转发**：版本选择器调 `versions`，更新/降级/改名/停启/
+   持久化调对应子命令，确认弹窗在界面做、确认后传 `--yes`，
+   日志流式显示。
+3. **首次引导**：脚本不在时下载脚本并无参运行，这是卡片唯一保留
+   的安装逻辑。
+4. **异机那套**：疑似提示、手动标注、复制命令，脚本管不了异机。
+
+## 三形态
+
+- **本机原生**：转发脚本子命令。
+- **本机 Docker**：检测认自有标签 `ruinyan.managed=true`，不认名字。
+  显示「Docker 版已安装」不另装原生（明确要第二节点才放行）；
+  更新拉镜像重建、登录卷保留、可回滚旧标签；卸载默认保留卷，
+  连状态删二次确认。非自有同镜像容器只报告，确认导入
+  （核对镜像/卷/环境变量）后才接管。
+- **外部节点**：tailnet 里有节点、局域网端口等线索只能标
+  「疑似外部节点」，证明不了形态，不写死 Docker 版，不拦装原生。
+  只提示状态与更新、给一键复制命令，不做异机接管
+  （不配对代理、不登记 SSH/Docker 接口）。可手动标注
+  Docker/直接跑/官方客户端/不用管，按节点记住；「知道了，不用管」
+  后节点消失或换新才再提示。未标注只给通用指引。
+
+## 示例（原样可跑，见 selftest）
+
+```sh
+sh tools/tailscale-card/tailscale-card.sh status
+sh tools/tailscale-card/tailscale-card.sh status --json
+sh tools/tailscale-card/tailscale-card.sh copy-commands docker
+sh tools/tailscale-card/tailscale-card.sh help
+```
+
+环境变量：`TAILSCALE_START_SCRIPT`（默认 `/data/tailscale-start.sh`）、
+`DOCKER_BIN`、`TAILSCALE_PEERS_FILE`（外部节点名单，每行一个）、
+`RUINYAN_ROUTER_STATE`（标注存放）、`RUINYAN_ROUTER_COMPOSE`
+（同机 Docker 更新重建用的 compose 文件）。

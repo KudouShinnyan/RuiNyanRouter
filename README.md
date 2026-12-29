@@ -1,0 +1,87 @@
+# RuiNyanRouter
+
+能 SSH 的路由器的轻量工具全家桶：纯 shell 优先、小闪存小内存友好，
+工具按需装卸。配套仓库：
+
+- [router-tailscale](https://github.com/KudouShinnyan/router-tailscale)：
+  Tailscale 精简版与自管理脚本 `tailscale-start.sh`（下载、校验、
+  回滚、锁定、改名、持久化的逻辑只有这一份）。
+- [RuiNyanBot](https://github.com/KudouShinnyan/RuiNyanBot)：群机器人，
+  专属菜单里的路由器入口调本仓工具。
+
+本仓本体跑在路由器上（要摸 UCI/ubus/iptables/DHCP/WiFi/hosts 等
+固件接口），以路由器原生形态交付。router-tailscale 的 Docker 版
+给 NAS/服务器/软路由，见该仓说明。
+
+## 第一版有什么
+
+| 工具 | 状态 | 说明 |
+|---|---|---|
+| Tailscale 卡片 | 已实装（包装层） | `tools/tailscale-card/`，状态展示/动作转发/首次引导/异机提示，逻辑全在 tailscale-start.sh |
+| SSH 自动恢复 | 已实装，开机时序未重启验证 | `tools/router-ssh/`，/etc 重启不持久的机型开机恢复公钥与主机密钥 |
+| 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
+| 监测/设备/唤醒/hosts 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
+
+## 快速开始（路由器 SSH 里）
+
+```sh
+curl -L -o /data/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh
+chmod +x /data/ruinyan-router.sh
+/data/ruinyan-router.sh help
+/data/ruinyan-router.sh tools
+```
+
+Tailscale 卡片（脚本不在时首次引导下载 tailscale-start.sh 并无参运行）：
+
+```sh
+sh tools/tailscale-card/tailscale-card.sh status
+sh tools/tailscale-card/tailscale-card.sh status --json
+sh tools/tailscale-card/tailscale-card.sh install
+sh tools/tailscale-card/tailscale-card.sh update
+```
+
+SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）：
+
+```sh
+sh tools/router-ssh/install-router-ssh.sh --dry-run
+sh tools/router-ssh/install-router-ssh.sh
+```
+
+## Tailscale 三种形态
+
+卡片检测后按形态显示，不重复装：
+
+- **本机原生**：路由器上跑 tailscale-start.sh，卡片转发其子命令
+  （`status/versions/check-update/update/install/rename/persist/stop/restart`，
+  解析 `--json` 输出，不抠人看文本）。
+- **本机 Docker**（软路由/NAS 同机有 Docker）：检测认自有标签
+  `ruinyan.managed=true`，显示「Docker 版已安装」，不另装原生版；
+  更新拉新镜像重建容器、登录状态卷保留；卸载默认保留登录卷，
+  连状态一起删须二次确认。非自有标签的同名容器只报告不动手，
+  确认导入后才接管。
+- **外部节点**（异机，如 Docker 版在 NAS）：只能标「疑似外部节点」，
+  形态分不清不写死。卡片只做状态提示、手动标注
+  （Docker/直接跑/官方客户端/不用管，按节点记住）、
+  一键复制更新/卸载命令贴到异机执行，不做异机远程接管。
+  疑似提示可「知道了，不用管」，节点消失或换新才再提示。
+
+## 锐喵CQ 联动
+
+锐喵CQ 内置 SSH 的系统选择含「路由器」一档，常用命令直接调
+tailscale-start.sh 子命令（安装 router-tailscale、status、
+check-update、update、persist 等一键菜单），与本仓卡片是同一套
+能力的两个入口。细节见 `docs/ruinyancq-ssh.md`。
+
+## 目录
+
+路由器端统一 `/data/ruinyan-router/`（bin/tools/config/state/backup/
+custom），日志走 `/tmp/ruinyan-router/` 轮转护闪存；SSH 自动恢复
+独立 `/data/router-ssh/`，一件事一个目录不混放。仓库目录与
+路由器端结构镜像对应。
+
+## 许可证
+
+Apache-2.0，署名见 NOTICE。品牌（锐喵/RuiNyan 名字与头像）不随
+代码授权，改名换皮自用请用自己的名字头像。
+
+爱发电：afdian.com/a/RuiNyan
