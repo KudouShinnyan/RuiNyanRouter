@@ -155,7 +155,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card router-ssh web-ui"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh web-ui"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -675,11 +675,12 @@ case "$action" in
                     wifi-schedule:enable|wifi-schedule:disable|wifi-schedule:apply|wifi-schedule:on|wifi-schedule:off|\
                     led-control:enable|led-control:off|\
                     wifi-settings:enable|wifi-settings:set-ssid|wifi-settings:set-key|wifi-settings:set-channel|wifi-settings:set-htmode|wifi-settings:set-txpower|wifi-settings:set-hidden|wifi-settings:set-roaming|wifi-settings:set-same-ssid|wifi-settings:apply|\
-                    network-settings:enable|network-settings:set-dhcp|network-settings:set-lan-ip|network-settings:set-ipv6|network-settings:dmz|network-settings:upnp|network-settings:set-mode|network-settings:apply|\
+                    network-settings:enable|network-settings:set-dhcp|network-settings:set-lan-ip|network-settings:set-ipv6|network-settings:dmz|network-settings:upnp|network-settings:set-mode|network-settings:apply|network-settings:set-wan|network-settings:set-wan-ping|\
                     parental-control:enable|parental-control:disable|mac-filter:enable|mac-filter:disable|\
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
-                    clash-card:enable|clash-card:start|\
+                    clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
+                    extras:enable|extras:install|extras:uninstall|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
@@ -811,7 +812,7 @@ case "$action" in
                     wifi-settings:set-roaming) set -- set-roaming "$a1" "$a2" --confirm ;;
                     wifi-settings:set-same-ssid) set -- set-same-ssid "$a1" --confirm ;;
                     wifi-settings:apply) set -- apply --confirm ;;
-                    network-settings:enable|network-settings:disable|network-settings:remote) set -- "$top" ;;
+                    network-settings:enable|network-settings:disable|network-settings:remote|network-settings:firewall|network-settings:factory-reset) set -- "$top" ;;
                     network-settings:set-dhcp) set -- set-dhcp "$a1" "$a2" "$a3" --confirm ;;
                     network-settings:set-lan-ip) set -- set-lan-ip "$a1" --confirm ;;
                     network-settings:set-ipv6) set -- set-ipv6 "$a1" --confirm ;;
@@ -819,6 +820,10 @@ case "$action" in
                     network-settings:upnp) set -- upnp "$a1" --confirm ;;
                     network-settings:set-mode) set -- set-mode "$a1" --confirm ;;
                     network-settings:apply) set -- apply --confirm ;;
+                    network-settings:set-wan) set -- set-wan "$a1" "$a2" "$(param arg3)" "$(param arg4)" --confirm ;;
+                    network-settings:firewall) set -- firewall ;;
+                    network-settings:set-wan-ping) set -- set-wan-ping "$a1" --confirm ;;
+                    network-settings:factory-reset) set -- factory-reset ;;
                     parental-control:enable|parental-control:disable|parental-control:list) set -- "$top" ;;
                     parental-control:add) set -- add "$a1" "$a2" "$a3" "${a4:-daily}" "${a5:-block}" ;;
                     parental-control:remove) set -- remove "$a1" ;;
@@ -857,6 +862,12 @@ case "$action" in
                     clash-card:remove-node) set -- remove-node "$a1" ;;
                     clash-card:rename-node) set -- rename-node "$a1" "$a2" ;;
                     clash-card:delay) set -- delay "$a1" ;;
+                    clash-card:set-core) set -- set core "$a1" ;;
+                    clash-card:install-core) set -- install-core --confirm ;;
+                    clash-card:uninstall-core) set -- uninstall-core --confirm ;;
+                    extras:enable|extras:disable|extras:list) set -- "$top" ;;
+                    extras:install) set -- install "$a1" --confirm ;;
+                    extras:uninstall) set -- uninstall "$a1" --confirm ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

@@ -49,7 +49,8 @@
 | USB/Samba/FTP | 已实装&nbsp;&nbsp;<br>默认关 | `tools/usb-share/`，挂载容量只读，Samba/FTP 只启停已装服务不装包 |
 | VPN 客户端 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/vpn-client/`，已有 WG/OpenVPN 接口启停，凭证不经网页 |
 | 固件版本检查 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/firmware-update/`，自备 https 检查源，不接厂商云不自动升级 |
-| Clash 卡片 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/clash-card/`，精简内核管理，订阅不入仓，内核自备（/data/clash-bin 精简版优先） |
+| Clash 卡片 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/clash-card/`，精简内核管理，订阅不入仓，精简内核 Extras 按需拉取（/data/clash-bin） |
+| Extras 组件 | 已实装&nbsp;&nbsp;<br>默认关 | `tools/extras/`，可选附加组件按需拉取/删除（镜像优先、sha256 校验），成品在 RuiNyanRouter-Extras Releases |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；

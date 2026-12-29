@@ -1974,5 +1974,50 @@ grep -q 'add-link' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"clashAddLink"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && ok "clash 单节点网页卡+四语" || bad "clash 单节点网页卡+四语"
 
+# clash 精简内核按需拉取 + extras 管理卡（假资产 file://，sha256 校验）
+EX_T="$TMP/extras-test"; mkdir -p "$EX_T/assets" "$EX_T/cfg" "$EX_T/state" "$EX_T/log" "$EX_T/corebin" "$EX_T/extrasdir"
+printf '#!/bin/sh\necho "Mihomo Meta v1.19.36-slim test"\n' > "$EX_T/fake-mihomo"; chmod +x "$EX_T/fake-mihomo"
+case "$(uname -m)" in aarch64|arm64) TARCH=arm64;; armv7*) TARCH=armv7;; *) TARCH=amd64;; esac
+gzip -9 -c "$EX_T/fake-mihomo" > "$EX_T/assets/clash-mihomo-slim-$TARCH-v1.19.36.gz"
+( cd "$EX_T/assets" && sha256sum "clash-mihomo-slim-$TARCH-v1.19.36.gz" > "clash-mihomo-slim-$TARCH-v1.19.36.gz.sha256" )
+clash_core_run(){ CLASH_EXTRAS_BASE_URL="file://$EX_T/assets" CLASH_CORE_DIR="$EX_T/corebin" \
+  RUINYAN_ROUTER_CONFIG="$EX_T/cfg" RUINYAN_ROUTER_STATE="$EX_T/state" \
+  RUINYAN_ROUTER_LOG="$EX_T/log" sh "$ROOT/tools/clash-card/clash-card.sh" "$@"; }
+clash_core_run install-core >/dev/null 2>&1; [ $? -ne 0 ] \
+  && ok "clash install-core 无确认拒绝" || bad "clash install-core 无确认拒绝"
+out="$(clash_core_run install-core --confirm)"
+echo "$out" | grep -q 'sha256 校验通过' && [ -x "$EX_T/corebin/mihomo" ] \
+  && clash_core_run status | grep -q 'core=mihomo-slim' \
+  && clash_core_run status | grep -q 'form=slim' \
+  && ok "clash 精简内核按需拉取+校验+状态" || bad "clash 精简内核按需拉取+校验+状态"
+clash_core_run set core sing-box >/dev/null 2>&1; [ $? -ne 0 ] \
+  && ok "clash sing-box 未做明说拒绝" || bad "clash sing-box 未做明说拒绝"
+clash_core_run uninstall-core --confirm --purge-config >/dev/null 2>&1; [ $? -ne 0 ] \
+  && [ -x "$EX_T/corebin/mihomo" ] \
+  && ok "clash 连配置删须单独确认" || bad "clash 连配置删须单独确认"
+clash_core_run uninstall-core --confirm >/dev/null && [ ! -e "$EX_T/corebin/mihomo" ] \
+  && ok "clash 删内核保留配置" || bad "clash 删内核保留配置"
+printf '#!/bin/sh\necho gost-test\n' > "$EX_T/fake-gost"; chmod +x "$EX_T/fake-gost"
+gzip -9 -c "$EX_T/fake-gost" > "$EX_T/assets/gost-slim-$TARCH-v0.0.0.gz"
+( cd "$EX_T/assets" && sha256sum "gost-slim-$TARCH-v0.0.0.gz" > "gost-slim-$TARCH-v0.0.0.gz.sha256" )
+extras_run(){ EXTRAS_BASE_URL="file://$EX_T/assets" EXTRAS_VERSION="v0.0.0" \
+  EXTRAS_DIR="$EX_T/extrasdir" RUINYAN_ROUTER_CONFIG="$EX_T/cfg" \
+  RUINYAN_ROUTER_STATE="$EX_T/state" sh "$ROOT/tools/extras/extras.sh" "$@"; }
+extras_run status | grep -q 'enabled=0' && extras_run list | grep -q 'sing-box 未装' \
+  && ok "extras 默认关+清单" || bad "extras 默认关+清单"
+extras_run install gost >/dev/null 2>&1; [ $? -ne 0 ] \
+  && extras_run install gost --confirm >/dev/null && [ -x "$EX_T/extrasdir/gost/gost" ] \
+  && extras_run list | grep -q 'gost 已装' \
+  && ok "extras 按需拉取+校验+确认" || bad "extras 按需拉取+校验+确认"
+extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
+  && ok "extras 删除组件" || bad "extras 删除组件"
+grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'extras:install' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'install-core' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "extras/clash 内核网页卡+四语+API 白名单" || bad "extras/clash 内核网页卡+四语+API 白名单"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

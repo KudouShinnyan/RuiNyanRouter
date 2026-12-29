@@ -104,6 +104,14 @@ usage(){ cat <<'EOF'
                                LAN 改 DHCP 客户端、关 DHCP 服务，重启生效，
                                改错可能要重置，先确认上级路由能发地址）
   set-mode repeater            中继模式：只给计划说明，不自动改（见输出）
+  set-wan dhcp --confirm       WAN 上网方式 DHCP（改前备份 UCI，只写不重启）
+  set-wan pppoe <账号> <密码> --confirm
+                               WAN PPPoE（密码只写 UCI 不回显，改前备份）
+  set-wan static <IP> <掩码> <网关> [DNS] --confirm
+                               WAN 静态 IP（改前备份，只写 UCI 不重启）
+  firewall                     防火墙/安全状态（只读）
+  set-wan-ping on|off --confirm  WAN 口 ping 开关（改前备份）
+  factory-reset                恢复出厂入口说明（不自研乱擦，见输出）
   remote                       远程管理状态（只读；公网远程管理不做，
                                用 Tailscale/tailnet 进，见输出）
   apply --confirm              重启 dnsmasq/firewall 使 DHCP/DMZ/UPnP 生效
@@ -120,6 +128,15 @@ need_enabled(){ is_enabled || { echo "$TOOL 默认关，先 enable（启用本�
 uci_ok(){ command -v "$UCI_BIN" >/dev/null 2>&1 || { echo "没找到 uci，这台固件用不了本工具。" >&2; return 1; }; }
 uget(){ "$UCI_BIN" -q get "$1" 2>/dev/null; }
 guard(){ need_enabled && need_confirm "$@" && uci_ok; }
+backup_uci(){ # 危险改动前备份相关 UCI，留回滚路
+  d="$CONFIG_DIR/uci-backup"; mkdir -p "$d" 2>/dev/null || return 0
+  ts="$(date '+%Y%m%d%H%M%S')"
+  for f in network dhcp firewall wireless; do
+    [ -f "/etc/config/$f" ] && cp "/etc/config/$f" "$d/$f.$ts" 2>/dev/null
+  done
+  ls -t "$d" 2>/dev/null | tail -n +21 | while read -r old; do rm -f "$d/$old"; done
+  echo "改前已备份 UCI 到 $d（回滚：把对应文件拷回 /etc/config/ 后重启）。"
+}
 do_status(){ base_status; uci_ok || return 1
   echo "dhcp_start=$(uget dhcp.lan.start) dhcp_limit=$(uget dhcp.lan.limit) dhcp_leasetime=$(uget dhcp.lan.leasetime) dhcp_ignore=$(uget dhcp.lan.ignore)"
   echo "lan_proto=$(uget network.lan.proto) lan_ip=$(uget network.lan.ipaddr) lan_netmask=$(uget network.lan.netmask)"
@@ -133,7 +150,7 @@ do_status(){ base_status; uci_ok || return 1
 case "${1:-status}" in
   status) do_status;;
   enable|disable) base_cmd "$1";;
-  set-dhcp) guard "$@" || exit 1; start="$2"; limit="$3"; lease="$4"
+  set-dhcp) guard "$@" || exit 1; backup_uci; start="$2"; limit="$3"; lease="$4"
     case "$start" in ''|*[!0-9]*) echo "起始要数字（如 100）" >&2; exit 2;; esac
     case "$limit" in ''|*[!0-9]*) echo "数量要数字（如 150）" >&2; exit 2;; esac
     case "$lease" in *[!0-9smhd]*|'') echo "租约如 12h/30m/7d" >&2; exit 2;; esac
@@ -141,7 +158,7 @@ case "${1:-status}" in
     "$UCI_BIN" set "dhcp.lan.start=$start"; "$UCI_BIN" set "dhcp.lan.limit=$limit"
     "$UCI_BIN" set "dhcp.lan.leasetime=$lease"; "$UCI_BIN" commit dhcp
     echo "DHCP 池已写 UCI（起始 .$start 共 $limit 个，租约 $lease；apply 重启 dnsmasq 生效，静态绑定别落进池里冲突）。";;
-  set-lan-ip) guard "$@" || exit 1; ip="$2"
+  set-lan-ip) guard "$@" || exit 1; backup_uci; ip="$2"
     valid_ip "$ip" || { echo "IP 格式不对" >&2; exit 2; }
     case "$ip" in 192.168.*|10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;;
       *) echo "LAN IP 只许私网地址（192.168/10/172.16-31），拒绝 $ip" >&2; exit 2;; esac
@@ -184,7 +201,7 @@ case "${1:-status}" in
 或 Mesh 硬件。本工具不硬凑。
 PLAN
       exit 0; fi
-    guard "$@" || exit 1
+    guard "$@" || exit 1; backup_uci
     case "$mode" in
       ap)
         "$UCI_BIN" set network.lan.proto=dhcp
@@ -199,6 +216,55 @@ PLAN
         echo "路由模式已写 UCI（LAN 静态+开 DHCP 服务，没重启；重启生效，WAN 口记得接上级/光猫）。";;
       *) echo "mode 只认 router/ap/repeater" >&2; exit 2;;
     esac;;
+
+  set-wan) guard "$@" || exit 1; backup_uci
+    case "$2" in
+      dhcp) "$UCI_BIN" set network.wan.proto=dhcp
+        "$UCI_BIN" delete network.wan.username 2>/dev/null
+        "$UCI_BIN" delete network.wan.password 2>/dev/null
+        "$UCI_BIN" commit network
+        echo "WAN 已写 UCI 为 DHCP（没重启；重启/重拨后生效，改错断网时有线进后台改回或用备份回滚）。";;
+      pppoe) [ -n "${3:-}" ] && [ -n "${4:-}" ] || { echo "PPPoE 要账号和密码（密码只写 UCI 不回显）" >&2; exit 2; }
+        "$UCI_BIN" set network.wan.proto=pppoe
+        "$UCI_BIN" set "network.wan.username=$3"
+        "$UCI_BIN" set "network.wan.password=$4"
+        "$UCI_BIN" commit network
+        echo "WAN 已写 UCI 为 PPPoE（账号已存、密码不回显；没重启，重启/重拨生效）。";;
+      static) valid_ip "${3:-}" && valid_ip "${4:-}" && valid_ip "${5:-}" \
+          || { echo "静态 IP 要 IP/掩码/网关三项合法地址" >&2; exit 2; }
+        "$UCI_BIN" set network.wan.proto=static
+        "$UCI_BIN" set "network.wan.ipaddr=$3"
+        "$UCI_BIN" set "network.wan.netmask=$4"
+        "$UCI_BIN" set "network.wan.gateway=$5"
+        [ -n "${6:-}" ] && [ "$6" != "--confirm" ] && "$UCI_BIN" set "network.wan.dns=$6"
+        "$UCI_BIN" commit network
+        echo "WAN 已写 UCI 为静态 IP $3（没重启；重启生效，填错会断网，用备份回滚）。";;
+      *) echo "set-wan 只认 dhcp/pppoe/static" >&2; exit 2;;
+    esac;;
+  firewall) uci_ok || exit 1
+    echo "wan_input=$(uget firewall.@defaults[0].input) wan_forward=$(uget firewall.@defaults[0].forward)"
+    echo "dmz_dest=$(uget firewall.ruinyan_dmz.dest_ip)"
+    echo "upnp=$(uget upnpd.config.enabled)"
+    echo "note=端口转发/DMZ/UPnP/MAC过滤/家长控制在各自卡片；暴露面用 exposure-audit 查";;
+  set-wan-ping) guard "$@" || exit 1; backup_uci
+    case "$2" in on) v=ACCEPT;; off) v=DROP;; *) echo "只认 on/off" >&2; exit 2;; esac
+    # 只动我们自己的 ruinyan_wan_ping 规则段，不改固件默认规则
+    "$UCI_BIN" set firewall.ruinyan_wan_ping=rule
+    "$UCI_BIN" set firewall.ruinyan_wan_ping.name=ruinyan_wan_ping
+    "$UCI_BIN" set firewall.ruinyan_wan_ping.src=wan
+    "$UCI_BIN" set firewall.ruinyan_wan_ping.proto=icmp
+    "$UCI_BIN" set "firewall.ruinyan_wan_ping.target=$v"
+    "$UCI_BIN" commit firewall
+    echo "WAN ping=$2 已写 UCI（apply 重载防火墙生效；关 ping 不影响正常上网）。";;
+  factory-reset)
+    echo "恢复出厂：本工具不自研擦除，只给入口说明。"
+    echo "官方路子：官方后台 系统设置>恢复出厂，或长按机身 Reset 键（看说明书时长）。"
+    if command -v firstboot >/dev/null 2>&1; then
+      echo "检测到固件有 firstboot 命令（官方机制），要用的话 SSH 里手动执行并确认，本卡不代跑。"
+    else
+      echo "没检测到 firstboot，走官方后台/Reset 键。"
+    fi
+    echo "恢复前先用 config-backup 备份；恢复后 SSH/米家绑定/我们的工具都要重来。";;
   remote)
     echo "远程管理：公网远程管理不做（把管理界面暴露公网太危险）。"
     echo "现有路子：Tailscale/tailnet 里打开网页界面（只绑局域网+tailnet），"
