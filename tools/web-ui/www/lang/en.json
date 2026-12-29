@@ -110,7 +110,7 @@
  "fieldLogSource": "Source system/kernel/tools/relay",
  "fieldMac": "MAC",
  "fieldMinutes": "Minutes (0 = permanent)",
- "fieldMode": "Mode auto/api/compat",
+ "fieldMode": "Mode",
  "fieldName": "Name",
  "fieldOffTime": "Off HH:MM",
  "fieldOnTime": "On HH:MM",
@@ -285,5 +285,8 @@
  "webhookUrl": "Webhook URL",
  "wifiQrFail": "QR generation failed: no SSID/password, or payload too long.",
  "wifiShareHint": "Tap Generate page for an openable/copyable link. The QR contains the password; do not post it publicly.",
- "wifiShareLink": "WiFi share link (valid 24h)"
+ "wifiShareLink": "WiFi share link (valid 24h)",
+ "modeAuto": "Auto (follow firmware)",
+ "modeApi": "Firmware API",
+ "modeCompat": "Compatibility"
 }

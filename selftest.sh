@@ -1454,6 +1454,16 @@ out="$(sh "$ROOT/tools/firmware-api/firmware-api.sh" route system)"
 if sh "$ROOT/tools/firmware-api/firmware-api.sh" set mode bogus >/dev/null 2>&1; then
     bad "firmware-api 非法模式拒绝"; else ok "firmware-api 非法模式拒绝"; fi
 sh "$ROOT/tools/firmware-api/firmware-api.sh" set mode auto >/dev/null
+grep -q 'mode-switch' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-op="set-mode" data-arg1' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '"firmware-api":{fields' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 固件API模式按钮切换无输入框" || bad "web 固件API模式按钮切换无输入框"
+grep -q 'firmware-api:set-mode.*顺带\|切模式后顺带 check' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && ok "web 切模式后顺带 check 看效果" || bad "web 切模式后顺带 check 看效果"
+out="$(sh "$ROOT/tools/firmware-api/firmware-api.sh" status)"
+case "$out" in *"routes: devices="*"wifi="*"logs="*) ok "firmware-api status 每项标API/兼容" ;; *) bad "firmware-api status 每项标API/兼容" ;; esac
+out="$(sh "$ROOT/tools/firmware-api/firmware-api.sh" check)"
+case "$out" in *"system："*"（route="*) ok "firmware-api check 每项中文标注" ;; *) bad "firmware-api check 每项中文标注" ;; esac
 out="$(sh "$ROOT/ruinyan-router.sh" tools)"
 case "$out" in *udp-relay*port-forward*scheduled-reboot*log-viewer*firmware-api*) ok "管理器 tools 列新五项" ;; *) bad "管理器 tools 列新五项" ;; esac
 

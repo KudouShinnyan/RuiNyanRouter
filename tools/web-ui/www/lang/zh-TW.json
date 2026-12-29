@@ -110,7 +110,7 @@
  "fieldLogSource": "來源 system/kernel/tools/relay",
  "fieldMac": "MAC",
  "fieldMinutes": "分鐘（0=長期）",
- "fieldMode": "模式 auto/api/compat",
+ "fieldMode": "模式",
  "fieldName": "名字",
  "fieldOffTime": "關 HH:MM",
  "fieldOnTime": "開 HH:MM",
@@ -285,5 +285,8 @@
  "webhookUrl": "Webhook 地址",
  "wifiQrFail": "二維碼生成失敗：沒拿到 SSID/密碼，或載荷太長。",
  "wifiShareHint": "點「生成分享頁」生成可打開/複製的連結；二維碼含密碼，別公開掛。",
- "wifiShareLink": "WiFi 分享連結（24 小時有效）"
+ "wifiShareLink": "WiFi 分享連結（24 小時有效）",
+ "modeAuto": "跟固件（自動）",
+ "modeApi": "固件API",
+ "modeCompat": "相容模式"
 }

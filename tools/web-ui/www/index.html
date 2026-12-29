@@ -53,6 +53,9 @@ a:visited{color:#b45309}
 a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8px;background:#f59e0b;color:#fff!important;text-decoration:none}
 .tool-fields{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tool-fields input{flex:1 1 140px;min-width:0}
+.mode-switch,.band-switch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.mode-switch button.act,.band-switch button.act{background:transparent;color:inherit;border:1px solid #bbb;margin:0}
+.mode-switch button.act.on,.band-switch button.act.on{background:#f59e0b;color:#fff;border-color:#f59e0b}
 .badge.off{background:rgba(127,127,127,.18);color:inherit}
 .badge.on{background:#d1fae5;color:#065f46}
 @media(prefers-color-scheme:dark){.badge.on{background:#064e3b;color:#a7f3d0}}
@@ -241,7 +244,7 @@ fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
 fieldExtPort:"外部端口",fieldDestIp:"内网 IP",fieldDestPort:"内网端口",fieldProto:"协议 tcp/udp/tcpudp",
-fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"来源 system/kernel/tools/relay",fieldMode:"模式 auto/api/compat",fieldKeyword:"关键词",fieldLines:"行数",
+fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"来源 system/kernel/tools/relay",fieldMode:"模式",modeAuto:"跟固件（自动）",modeApi:"固件API",modeCompat:"兼容模式",fieldKeyword:"关键词",fieldLines:"行数",
 rebootNow:"立刻重启",showLog:"查看",searchLog:"搜索",addRule:"加规则",restartNow:"重启中继",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期（daily 或 1-7 逗号）",fieldSchedule:"定时 HH:MM 或 off",
 shareLink:"直传链接（两台设备都打开）",shareHint:"还没启动，点「启动」生成直传链接，两台设备都打开同一条链接",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
@@ -577,8 +580,7 @@ const TOOL_META={
 "log-viewer":{fields:[["source","fieldLogSource","text","system"],["lines","fieldLines","number","50"],
  ["keyword","fieldKeyword","text",""]],
  ops:[["list","listNow"],["show","showLog",0,["source","lines"]],["search","searchLog",0,["source","keyword"]]]},
-"firmware-api":{fields:[["mode","fieldMode","text","auto"]],
- ops:[["check","checkNow"],["set-mode","saveSetting",0,["mode"]]]},
+"firmware-api":{ops:[["check","checkNow"]]},
 "router-ssh":{ops:[["dry-run","dryRun"],["install","installSsh",1]]},
 "web-ui":{ops:[]}};
 function toolCard(it){
@@ -612,6 +614,13 @@ function toolCard(it){
           +`<button class="act" data-copy-target="wifi-share-url">${esc(dict.copyLink||"复制链接")}</button></div>`;
       }else body+=`<p class="muted">${esc(dict.wifiShareHint||"")}</p>`;
     }else if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
+    if(it.id==="firmware-api"){
+      const cur=((it.detail||"").match(/^mode=(\w+)$/m)||[])[1]||"auto";
+      body+=`<div class="mode-switch"><span class="muted">${esc(dict.fieldMode||"模式")}</span>`
+        +[["auto","modeAuto"],["api","modeApi"],["compat","modeCompat"]].map(m=>
+          `<button class="act${cur===m[0]?" on":""}" data-tool="firmware-api" data-op="set-mode" data-arg1="${m[0]}" aria-pressed="${cur===m[0]}">${esc(dict[m[1]]||m[0])}</button>`).join("")
+        +`</div>`;
+    }
     if(it.id==="file-share"){
       const m=(it.detail||"").match(/^url=(https?:\/\/\S+)$/m);
       if(m)body+=`<div class="share-link"><span>${esc(dict.shareLink||"直传链接")}</span>`+
@@ -663,6 +672,7 @@ function bindToolOps(){
     (b.dataset.args?b.dataset.args.split(","):[]).forEach((name,i)=>{
       const el=document.getElementById("f-"+tid+"-"+name);
       params["arg"+(i+1)]=el?el.value.trim():"";});
+    if(b.dataset.arg1)params.arg1=b.dataset.arg1;
     cmdBusy=true;
     const btns=[...document.querySelectorAll("[data-tool],[data-cmd]")];
     btns.forEach(x=>x.disabled=true);

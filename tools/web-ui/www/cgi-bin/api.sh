@@ -539,6 +539,12 @@ case "$action" in
                 out="$(printf '%s' "$out" | sed '/^__RR_RC__/d' | head -c 8000)"
                 fi
                 case "$rc" in ''|*[!0-9]*) rc=1 ;; esac
+                # 固件API切模式后顺带 check，日志框直接看每项走哪条路
+                if [ "$tid:$top" = "firmware-api:set-mode" ] && [ "$rc" = "0" ]; then
+                    _chk="$(run_with_timeout 30 sh "$tscript" check 2>&1 | head -c 4000)"
+                    [ -n "$_chk" ] && out="$out
+$_chk"
+                fi
                 # 启用/关闭同步 cron tick（有 tick 的工具）
                 if [ "$top" = "enable" ] && tool_enabled "$tid"; then
                     cron_note="$(cron_sync "$tid" on "$tscript")"

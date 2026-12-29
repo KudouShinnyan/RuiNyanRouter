@@ -77,6 +77,13 @@ effective_route() { # effective_route <功能> -> api|compat|none
                 else echo none; fi ;;
     esac
 }
+route_label() { # route_label <api|compat|none> -> 中文标注
+    case "$1" in
+        api) echo "固件API" ;;
+        compat) echo "兼容模式" ;;
+        *) echo "都不可用" ;;
+    esac
+}
 do_check() {
     echo "mode=$(mode)（auto=跟固件自动选，api=强制固件API，compat=强制兼容）"
     if [ -r /etc/openwrt_release ]; then
@@ -87,7 +94,8 @@ do_check() {
     fi
     for f in $FEATURES; do
         set -- $(probe "$f")
-        echo "$f api=$1 compat=$2 route=$(effective_route "$f")"
+        _r="$(effective_route "$f")"
+        echo "$f：$(route_label "$_r")（route=$_r，API路可用=$1，兼容路可用=$2）"
     done
     state_set last_check "$(now_str)"
     state_set last_result "mode-$(mode)"
@@ -112,6 +120,11 @@ case "${1:-status}" in
         echo "tool=$TOOL"
         echo "enabled=$(cfg_get enabled 0)"
         echo "mode=$(mode)"
+        _routes=""
+        for f in $FEATURES; do
+            _routes="$_routes $f=$(route_label "$(effective_route "$f")")"
+        done
+        echo "routes:$_routes"
         echo "last_result=$(state_get last_result unknown)"
         ;;
     enable) cfg_set enabled 1; echo "firmware-api 已启用（模式 $(mode)）。" ;;

@@ -110,7 +110,7 @@
  "fieldLogSource": "ソース system/kernel/tools/relay",
  "fieldMac": "MAC",
  "fieldMinutes": "分（0=無期限）",
- "fieldMode": "モード auto/api/compat",
+ "fieldMode": "モード",
  "fieldName": "名前",
  "fieldOffTime": "オフ HH:MM",
  "fieldOnTime": "オン HH:MM",
@@ -285,5 +285,8 @@
  "webhookUrl": "Webhook URL",
  "wifiQrFail": "QR 生成失敗：SSID/パスワードが取れないか、長すぎます。",
  "wifiShareHint": "「ページ生成」で開ける/コピーできるリンクを作ります。QR にはパスワードが含まれるので公開しないでください。",
- "wifiShareLink": "WiFi 共有リンク（24時間有効）"
+ "wifiShareLink": "WiFi 共有リンク（24時間有効）",
+ "modeAuto": "自動（ファーム追随）",
+ "modeApi": "ファームAPI",
+ "modeCompat": "互換モード"
 }

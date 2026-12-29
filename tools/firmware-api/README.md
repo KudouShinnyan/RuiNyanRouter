@@ -8,6 +8,8 @@
 
 模式 `auto`（默认，跟固件探测自动选：有固件 API 走 API、没有走
 兼容）/ `api`（强制固件 API）/ `compat`（强制兼容）。
+网页工具页里是三个按钮点选即切（跟固件（自动）/固件API/兼容模式，
+当前模式高亮），切完自动跑一遍 check 看每项走哪条路；命令行同效：
 
 ```sh
 sh tools/firmware-api/firmware-api.sh check
