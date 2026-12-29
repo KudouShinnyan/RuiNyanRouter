@@ -369,6 +369,11 @@ grep -q 'TOOL_META' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"desc-pxe"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"enableTool"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 工具卡片与四语词条齐" || bad "web 工具卡片与四语词条齐"
+grep -q 'data-tool-card' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'showToolOut(tid' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'placeToolOut()' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'tool-out-card.*scrollIntoView\|outCard.scrollIntoView' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 工具日志框跟随卡片上方不跳页底" || bad "web 工具日志框跟随卡片上方不跳页底"
 out="$(cgi GET 'action=config' 0 "ruinyan_session=$token")"
 case "$out" in *'"placeholder":false'*'"password_is_default":false'*) ok "web 配置页实装（非占位）" ;; *) bad "web 配置页实装（非占位）" ;; esac
 # 端口：配置页改端口（合法落盘/非法拒绝），改回默认
@@ -1384,9 +1389,9 @@ if sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" reboot-now >/dev/null 2
     bad "scheduled-reboot 立刻重启须确认"; else ok "scheduled-reboot 立刻重启须确认"; fi
 sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" set time 04:30 >/dev/null
 sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" enable >/dev/null
-env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 \
+env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 REBOOT_UPTIME_S=3600 \
     sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" tick >/dev/null
-env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 \
+env REBOOT_CMD="$TMP/fake-reboot" REBOOT_NOW_HM=04:30 REBOOT_NOW_DOW=3 REBOOT_UPTIME_S=3600 \
     sh "$ROOT/tools/scheduled-reboot/scheduled-reboot.sh" tick >/dev/null
 sleep 3
 [ "$(grep -c rebooted "$TMP/reboot.log" 2>/dev/null || echo 0)" = "1" ] \

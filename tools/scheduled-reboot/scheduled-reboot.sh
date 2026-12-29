@@ -45,7 +45,7 @@ valid_days() { case "$1" in daily) return 0 ;; esac
     oldifs="$IFS"; IFS=','; set -- $1; IFS="$oldifs"
     [ $# -ge 1 ] || return 1
     for d in "$@"; do case "$d" in [1-7]) ;; *) return 1 ;; esac; done; }
-uptime_s() { awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 999999; }
+uptime_s() { [ -n "${REBOOT_UPTIME_S:-}" ] && { echo "$REBOOT_UPTIME_S"; return; }; awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 999999; }
 do_reboot() { # do_reboot <原因>
     state_set last_reboot "$(date '+%Y-%m-%d')"
     state_set last_result "rebooted-$(now_str)"
