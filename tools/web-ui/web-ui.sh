@@ -152,7 +152,7 @@ ensure_home_host() {
 
 case "${1:-status}" in
     status)
-        echo "enabled=$(cfg_get enabled 0)"
+        echo "enabled=$(cfg_get enabled 1)"
         echo "port=$(cfg_get port $PORT_DEFAULT)"
         actual="$(own_running_port)"
         echo "actual_port=${actual:-$(cfg_get port $PORT_DEFAULT)}"
@@ -279,7 +279,7 @@ case "${1:-status}" in
             || exit 1
         ;;
     start)
-        [ "$(cfg_get enabled 0)" = "1" ] || { echo "网页界面默认关，没启用不启动。先 enable。" >&2; exit 1; }
+        [ "$(cfg_get enabled 1)" = "1" ] || { echo "网页界面已被手动关闭，先 enable 再 start。" >&2; exit 1; }
         if [ -z "$(cfg_get password_sha256 '')" ]; then
             cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
             echo "登录密码用默认 ruinyan，按需 set-password 修改。"

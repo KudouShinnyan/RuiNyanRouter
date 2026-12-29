@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已⁠实⁠装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已⁠实⁠装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
-| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；工具页分类分组+搜索筛选，日志框可拖动兼终端，首页网络信息/设备管理/一键诊断，配置页端口/密码/hosts/提醒 |
+| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；工具页分类分组+搜索筛选，日志框可拖动兼终端，首页网络信息/设备管理/一键诊断，配置页端口/密码/hosts/提醒 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
 | 网络唤醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
@@ -126,11 +126,10 @@ sh tools/tailscale-card/tailscale-card.sh install
 sh tools/tailscale-card/tailscale-card.sh update
 ```
 
-### 4. 网页管理界面（默认关）
+### 4. 网页管理界面（安装后默认开，仅此项例外；其他工具仍默认关）
 
 ```sh
-sh tools/web-ui/web-ui.sh enable
-sh tools/web-ui/web-ui.sh start
+sh tools/web-ui/web-ui.sh start   # 默认开，可手动 disable 关闭
 sh tools/web-ui/web-ui.sh status
 ```
 

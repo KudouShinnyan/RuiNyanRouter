@@ -12,7 +12,7 @@
 | 设备管控（禁网/限速） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-control/`，iptables 链+tc HTB，到期自动解除；硬件加速可能绕过，真机待验 |
 | 远程唤醒电脑 | 已⁠实⁠装 | `tools/wol/`，纯 shell 魔术包，无常驻，真机待验 |
 | 配置自动备份 | 已⁠实⁠装<br>定⁠时⁠默⁠认⁠关 | `tools/config-backup/`，tar.gz+sha256+轮转，恢复默认 dry-run，真机待验 |
-| 网页管理界面/状态面板 | 已⁠实⁠装<br>默⁠认⁠关 | 静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；工具页全部工具露面，未启用只露启用、已启用露状态与操作（白名单固定动作，网页启停同步 cron tick 标记行）；配置页含改密码（验旧密码，SSH reset-password 兜底）/hosts/提醒通道；enable/start 写 ruinyan.home 映射并按实际端口显示局域网+MagicDNS/tailnet IP 地址 |
+| 网页管理界面/状态面板 | 已⁠实⁠装<br>默⁠认⁠开 | 静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；工具页全部工具露面，未启用只露启用、已启用露状态与操作（白名单固定动作，网页启停同步 cron tick 标记行）；配置页含改密码（验旧密码，SSH reset-password 兜底）/hosts/提醒通道；enable/start 写 ruinyan.home 映射并按实际端口显示局域网+MagicDNS/tailnet IP 地址 |
 | hosts 编辑 | 已⁠实⁠装 | 网页配置页编辑，/data 持久 hosts 挂 dnsmasq addn-hosts（UCI 追加列表），保存前差异确认、校验+备份+回滚、关键域名保护；真机挂载重启待验 |
 | 提醒通道配置 | 已⁠实⁠装⁠基⁠础⁠版⁠，⁠默⁠认⁠关 | 网页配置页 Webhook/Telegram/PushPlus，配置 600、掩码回显、测试发送；真机真发待验 |
 | WiFi 信道扫描/优化建议 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/channel-scan/`，只建议不自动改，真机待验 |
