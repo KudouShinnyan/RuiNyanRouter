@@ -9,7 +9,7 @@
 | 管理器入口 | 已实装（最小版） | 工具列表与转发 |
 | 断网/延迟监测 | 已实装，默认关 | `tools/net-monitor/`，ping 多目标，断网/变差/恢复边沿通知，真机待验 |
 | 设备在线检测 | 已实装，默认关 | `tools/device-watch/`，DHCP 租约 + ARP，上下线通知，真机待验 |
-| 设备管控（禁网/限速） | 规划中 | 硬件加速可能绕过，须真机实测 |
+| 设备管控（禁网/限速） | 已实装，默认关 | `tools/device-control/`，iptables 链+tc HTB，到期自动解除；硬件加速可能绕过，真机待验 |
 | 远程唤醒电脑 | 已实装 | `tools/wol/`，纯 shell 魔术包，无常驻，真机待验 |
 | 配置自动备份 | 已实装，定时默认关 | `tools/config-backup/`，tar.gz+sha256+轮转，恢复默认 dry-run，真机待验 |
 | 网页管理界面/状态面板 | 已实装，默认关 | 静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；配置页含改密码（验旧密码，SSH reset-password 兜底）/hosts/提醒通道；enable/start 写 ruinyan.home 映射并按实际端口显示局域网+MagicDNS/tailnet IP 地址 |
@@ -17,20 +17,20 @@
 | 提醒通道配置 | 已实装基础版，默认关 | 网页配置页 Webhook/Telegram/PushPlus，配置 600、掩码回显、测试发送；真机真发待验 |
 | WiFi 信道扫描/优化建议 | 已实装，默认关 | `tools/channel-scan/`，只建议不自动改，真机待验 |
 | 每设备流量统计 | 已实装基础版，定时默认关 | `tools/traffic-stats/`，接口计数+日统计，可选 iptables 记账链（硬件加速可能绕过），真机待验 |
-| 定时宽带测速 | 规划中 | iperf3 小二进制候选 |
+| 定时宽带测速 | 已实装，默认关 | `tools/speedtest/`，下载+延迟，iperf3 可选，真机待验 |
 | 来电/重启提醒 | 已实装，默认关 | `tools/power-notify/`，boot_id+心跳估停机时长，真机待验 |
 | 温度过热告警 | 已实装，默认关 | `tools/temp-alert/`，thermal_zone，滞回防抖，没传感器报 unknown，真机待验 |
 | UPnP/端口暴露审计 | 已实装，默认关 | `tools/exposure-audit/`，只查不改，真机待验 |
 | 固件更新与 SSH 固化失效检测 | 已实装，默认关 | `tools/firmware-ssh-check/`，版本基线+SSH/公钥/恢复件核对，真机待验 |
-| 访客网络定时开关 | 规划中 | |
+| 访客网络定时开关 | 规划中 | 访客 SSID 开关未做，兑换码 portal 见下 |
 | WiFi 二维码分享页 | 已实装 | `tools/wifi-qr/`，shell+awk 生成 QR 不联网，无常驻，真机待验 |
-| 局域网临时文件快传 | 规划中 | |
-| 网络拓扑图 | 规划中 | |
-| 访客兑换码 portal | 规划中 | 码靠自动发卡/手动发 |
-| MQTT 小服务器 | 规划中 | 小二进制 |
-| PXE 网络启动 | 规划中 | 小二进制 |
-| DNS 广告过滤 | 规划中 | 谨慎 |
-| IPv6 DDNS | 规划中 | 需公网 IPv6 |
+| 局域网临时文件快传 | 已实装，默认关 | `tools/file-share/`，令牌路径+到期自停，真机待验 |
+| 网络拓扑图 | 已实装 | `tools/topology/`，文本/JSON/HTML，只看局域网一层 |
+| 访客兑换码 portal | 实验，默认关 | `tools/guest-portal/`，码手动发/自动发卡，DROP 链先 dry-run，真机待验 |
+| MQTT 小服务器 | 已实装管理层，默认关 | `tools/mqtt/`，管 mosquitto，没装明说，真机待验 |
+| PXE 网络启动 | 实验，默认关 | `tools/pxe/`，dnsmasq TFTP+DHCP 66/67，启动文件自备，真机待验 |
+| DNS 广告过滤 | 已实装，默认关 | `tools/dns-filter/`，白名单+条数上限+卸挂载，真机待验 |
+| DDNS（IPv4/IPv6） | 已实装，默认关 | `tools/ddns/`，模板更新，私网/CGNAT 明说，真机待验 |
 | 自定义脚本/二进制 | 规划中 | 只主人、二次确认、审计、默认关 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先

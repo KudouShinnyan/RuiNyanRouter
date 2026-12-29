@@ -951,5 +951,109 @@ out="$(cd "$ROOT" && sh tools/traffic-stats/traffic-stats.sh sample)"
 case "$out" in *eth0*) ok "示例 traffic-stats sample" ;; *) bad "示例 traffic-stats sample" ;; esac
 
 
+# --- 规划工具批：device-control/ddns/dns-filter/speedtest/topology/file-share/guest/mqtt/pxe ---
+# device-control：登记/dry-run/非法拒绝/未enable apply拒绝
+out="$(sh "$ROOT/tools/device-control/device-control.sh" block aa:bb:cc:dd:ee:ff 60)"
+case "$out" in *已登记禁网*) ok "control block 登记";; *) bad "control block 登记";; esac
+out="$(sh "$ROOT/tools/device-control/device-control.sh" apply --dry-run)"
+case "$out" in *RUINYAN_CONTROL*DROP*) ok "control apply dry-run";; *) bad "control apply dry-run";; esac
+if sh "$ROOT/tools/device-control/device-control.sh" block not-a-target >/dev/null 2>&1; then bad "control 非法目标拒绝"; else ok "control 非法目标拒绝"; fi
+if sh "$ROOT/tools/device-control/device-control.sh" apply >/dev/null 2>&1; then bad "control 未enable apply拒绝"; else ok "control 未enable apply拒绝"; fi
+sh "$ROOT/tools/device-control/device-control.sh" limit 192.168.1.50 2048 >/dev/null
+out="$(sh "$ROOT/tools/device-control/device-control.sh" apply --dry-run)"
+case "$out" in *htb*2048kbit*) ok "control limit dry-run";; *) bad "control limit dry-run";; esac
+
+# ddns：check 私网明说/更新/不变不重复/token不回显
+echo 100.100.1.2 > "$TMP/ddns_ip"; echo "" > "$TMP/ddns_ip6"
+export DDNS_IP_FILE="$TMP/ddns_ip" DDNS_IP6_FILE="$TMP/ddns_ip6"
+out="$(sh "$ROOT/tools/ddns/ddns.sh" check)"
+case "$out" in *私网*) ok "ddns 私网明说";; *) bad "ddns 私网明说";; esac
+cat > "$TMP/toolbin/ddns-fetch" <<'EOS'
+#!/bin/sh
+echo "$1" >> "$DDNS_FETCH_LOG"; echo OK
+EOS
+chmod +x "$TMP/toolbin/ddns-fetch"; export DDNS_FETCH_CMD="$TMP/toolbin/ddns-fetch" DDNS_FETCH_LOG="$TMP/ddns_fetch.log"; : > "$DDNS_FETCH_LOG"
+sh "$ROOT/tools/ddns/ddns.sh" set host example >/dev/null
+sh "$ROOT/tools/ddns/ddns.sh" set url 'https://example.com/update?host={host}&token=SECRETTOKEN&ip={ip}' >/dev/null
+out="$(sh "$ROOT/tools/ddns/ddns.sh" update)"
+case "$out" in *已更新*) ok "ddns update";; *) bad "ddns update";; esac
+case "$out" in *SECRETTOKEN*) bad "ddns token不回显";; *) ok "ddns token不回显";; esac
+out="$(sh "$ROOT/tools/ddns/ddns.sh" update)"
+case "$out" in *没变*) ok "ddns 不变不重复";; *) bad "ddns 不变不重复";; esac
+grep -q 'ip=100.100.1.2' "$DDNS_FETCH_LOG" && ok "ddns 模板替换" || bad "ddns 模板替换"
+
+# dns-filter：生成/白名单/去重/apply dry-run
+cat > "$TMP/toolbin/dns-fetch" <<'EOS'
+#!/bin/sh
+printf '0.0.0.0 ads.example.com\n127.0.0.1 tracker.example.net\nplain.example.org\n# comment\n0.0.0.0 ads.example.com\n'
+EOS
+chmod +x "$TMP/toolbin/dns-fetch"; export DNS_FILTER_FETCH_CMD="$TMP/toolbin/dns-fetch"
+sh "$ROOT/tools/dns-filter/dns-filter.sh" set urls https://example.com/hosts.txt >/dev/null
+sh "$ROOT/tools/dns-filter/dns-filter.sh" allow tracker.example.net >/dev/null
+out="$(sh "$ROOT/tools/dns-filter/dns-filter.sh" update)"
+case "$out" in *"2 条"*) ok "dns-filter 生成去重白名单";; *) bad "dns-filter 生成去重白名单";; esac
+out="$(sh "$ROOT/tools/dns-filter/dns-filter.sh" apply --dry-run)"
+case "$out" in *addnhosts*) ok "dns-filter apply dry-run";; *) bad "dns-filter apply dry-run";; esac
+
+# speedtest：假下载计速/历史
+cat > "$TMP/toolbin/speed-fetch" <<'EOS'
+#!/bin/sh
+echo 12500000
+EOS
+chmod +x "$TMP/toolbin/speed-fetch"; export SPEEDTEST_FETCH_CMD="$TMP/toolbin/speed-fetch"
+sh "$ROOT/tools/speedtest/speedtest.sh" set url https://example.com/big.bin >/dev/null
+out="$(sh "$ROOT/tools/speedtest/speedtest.sh" run)"
+case "$out" in *Mbps*) ok "speedtest run";; *) bad "speedtest run";; esac
+out="$(sh "$ROOT/tools/speedtest/speedtest.sh" history 1)"
+case "$out" in *down_mbps*) ok "speedtest history";; *) bad "speedtest history";; esac
+
+# topology：text/json/html
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" TOPOLOGY_LAN_IP=192.168.1.1 sh "$ROOT/tools/topology/topology.sh" text)"
+case "$out" in *路由器*laptop*) ok "topology text";; *) bad "topology text";; esac
+out="$(env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/topology/topology.sh" json)"
+case "$out" in *'"devices"'*laptop*) ok "topology json";; *) bad "topology json";; esac
+check "topology html" env DHCP_LEASES="$TMP/dhcp2.leases" PROC_NET_ARP="$TMP/arp2" sh "$ROOT/tools/topology/topology.sh" html
+
+# file-share：未enable拒绝启动/put/list/stop清目录
+export RUINYAN_SHARE_DIR="$TMP/share-test"
+if sh "$ROOT/tools/file-share/file-share.sh" start 5 >/dev/null 2>&1; then bad "share 未enable拒绝"; else ok "share 未enable拒绝"; fi
+echo hello-share > "$TMP/share-file.txt"
+sh "$ROOT/tools/file-share/file-share.sh" put "$TMP/share-file.txt" >/dev/null
+out="$(sh "$ROOT/tools/file-share/file-share.sh" list)"
+case "$out" in *share-file*) ok "share put/list";; *) bad "share put/list";; esac
+sh "$ROOT/tools/file-share/file-share.sh" stop >/dev/null
+[ ! -e "$TMP/share-test" ] && ok "share stop清目录" || bad "share stop清目录"
+
+# guest-portal：gen/redeem/重复兑换拒绝/apply dry-run
+code="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" gen 1 24)"
+[ -n "$code" ] && ok "guest gen" || bad "guest gen"
+out="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" redeem "$code" aa:bb:cc:dd:ee:01)"
+case "$out" in *兑换成功*) ok "guest redeem";; *) bad "guest redeem";; esac
+if sh "$ROOT/tools/guest-portal/guest-portal.sh" redeem "$code" aa:bb:cc:dd:ee:02 >/dev/null 2>&1; then bad "guest 重复兑换拒绝"; else ok "guest 重复兑换拒绝"; fi
+out="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" apply --dry-run)"
+case "$out" in *RUINYAN_GUEST*DROP*) ok "guest apply dry-run";; *) bad "guest apply dry-run";; esac
+
+# mqtt：status 明说 mosquitto 在不在；没装 start 拒绝不装假
+out="$(env MOSQUITTO_BIN=mosquitto-not-exist-xyz sh "$ROOT/tools/mqtt/mqtt.sh" status)"
+case "$out" in *mosquitto=missing*) ok "mqtt status missing";; *) bad "mqtt status missing";; esac
+sh "$ROOT/tools/mqtt/mqtt.sh" enable >/dev/null
+if env MOSQUITTO_BIN=mosquitto-not-exist-xyz sh "$ROOT/tools/mqtt/mqtt.sh" start >/dev/null 2>&1; then bad "mqtt 没装拒绝"; else ok "mqtt 没装拒绝"; fi
+sh "$ROOT/tools/mqtt/mqtt.sh" disable >/dev/null
+
+# pxe：check/apply dry-run/未设boot_file拒绝
+export RUINYAN_TFTP_DIR="$TMP/tftp"; mkdir -p "$TMP/tftp"; touch "$TMP/tftp/ipxe.efi"
+sh "$ROOT/tools/pxe/pxe.sh" set boot_file ipxe.efi >/dev/null
+out="$(sh "$ROOT/tools/pxe/pxe.sh" check)"
+case "$out" in *tftp_file=present*) ok "pxe check";; *) bad "pxe check";; esac
+out="$(env PXE_SERVER_IP=192.168.1.1 sh "$ROOT/tools/pxe/pxe.sh" apply --dry-run)"
+case "$out" in *dhcp_option=67,ipxe.efi*) ok "pxe apply dry-run";; *) bad "pxe apply dry-run";; esac
+
+# 管理器转发新工具
+out="$(sh "$ROOT/ruinyan-router.sh" topology status)"
+case "$out" in *tool=topology*) ok "管理器 topology 转发";; *) bad "管理器 topology 转发";; esac
+out="$(sh "$ROOT/ruinyan-router.sh" tools)"
+case "$out" in *device-control*pxe*) ok "管理器 tools 列新工具";; *) bad "管理器 tools 列新工具";; esac
+
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

@@ -22,7 +22,7 @@
 | 管理器入口 | 已实装（最小版） | `ruinyan-router.sh`，工具列表与转发 |
 | 网页管理界面 | 已实装，默认关 | `tools/web-ui/`，静态页+CGI，只绑局域网+tailnet、要登录、端口 18080；配置页含改端口/改密码/hosts 编辑/提醒通道，显示局域网与 Tailscale 两种打开地址 |
 | 断网监测/设备检测/唤醒/备份/来电/温度/暴露审计/固件SSH检测/WiFi二维码/信道扫描/流量统计 | 已实装，默认关 | `tools/` 下同名目录，纯 shell，管理器 `net/devices/wol/backup/power/temp/audit/fw-ssh/wifi-qr/channel/traffic` 转发，真机待验 |
-| portal/MQTT 等 | 规划中 | 见 `docs/tools-status.md` 状态表，逐个实装验证 |
+| 设备管控/DDNS/DNS过滤/测速/拓扑/快传/访客portal/MQTT/PXE | 已实装或实验，默认关 | `tools/` 下同名目录，管理器 `control/ddns/dns-filter/speed/topology/share/guest/mqtt/pxe` 转发；访客/PXE 标实验，MQTT 需自备 mosquitto，真机待验 |
 
 ## 快速开始
 

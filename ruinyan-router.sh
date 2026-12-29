@@ -22,6 +22,15 @@ usage() {
   wifi-qr <参数...>     WiFi 二维码分享页
   channel <参数...>     WiFi 信道扫描建议（默认关）
   traffic <参数...>     流量统计（定时采样默认关）
+  control <参数...>     设备管控禁网/限速（默认关）
+  ddns <参数...>        DDNS（默认关）
+  dns-filter <参数...>  DNS 广告过滤（默认关）
+  speed <参数...>       定时测速（默认关）
+  topology <参数...>    网络拓扑图
+  share <参数...>       临时文件快传（默认关）
+  guest <参数...>       访客兑换码 portal（实验，默认关）
+  mqtt <参数...>        MQTT mosquitto 管理（默认关）
+  pxe <参数...>         PXE 网络启动（实验，默认关）
   help                  本说明
 EOF
 }
@@ -47,6 +56,15 @@ case "${1:-help}" in
         echo "wifi-qr           已实装（WiFi 二维码页，无常驻）"
         echo "channel-scan      已实装（默认关，信道扫描建议）"
         echo "traffic-stats     已实装（定时采样默认关，流量统计）"
+        echo "device-control    已实装（默认关，禁网/限速）"
+        echo "ddns              已实装（默认关）"
+        echo "dns-filter        已实装（默认关，DNS 过滤）"
+        echo "speedtest         已实装（默认关，定时测速）"
+        echo "topology          已实装（拓扑图，无常驻）"
+        echo "file-share        已实装（默认关，临时快传）"
+        echo "guest-portal      实验（默认关，访客兑换码）"
+        echo "mqtt              已实装管理层（默认关，需 mosquitto）"
+        echo "pxe               实验（默认关，PXE）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -66,6 +84,15 @@ case "${1:-help}" in
     wifi-qr) shift; forward wifi-qr "$@" ;;
     channel) shift; forward channel-scan "$@" ;;
     traffic) shift; forward traffic-stats "$@" ;;
+    control) shift; forward device-control "$@" ;;
+    ddns) shift; forward ddns "$@" ;;
+    dns-filter) shift; forward dns-filter "$@" ;;
+    speed) shift; forward speedtest "$@" ;;
+    topology) shift; forward topology "$@" ;;
+    share) shift; forward file-share "$@" ;;
+    guest) shift; forward guest-portal "$@" ;;
+    mqtt) shift; forward mqtt "$@" ;;
+    pxe) shift; forward pxe "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac
