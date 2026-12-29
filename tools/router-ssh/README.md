@@ -24,6 +24,9 @@ sh tools/router-ssh/install-router-ssh.sh
 `firewall.router_ssh` include。没有 UCI 的机型把
 `restore-ssh.sh` 加到自己的开机钩子。
 
+`restore-ssh.sh --dry-run` 只打印将恢复什么，不建目录、
+不复制、不改权限，可先看一遍再真跑。
+
 路径可用环境变量改：`ROUTER_SSH_DIR`、
 `SSH_AUTHORIZED_KEYS_TARGET`、`SSH_HOSTKEY_TARGET_DIR`。
 

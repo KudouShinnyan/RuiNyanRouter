@@ -149,6 +149,55 @@ out="$(env RUINYAN_ROUTER_STATE="$TMP/state3" TAILSCALE_PEERS_FILE= \
     sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
 case "$out" in *"socks5=open"*) ok "SOCKS5 线索探测" ;; *) bad "SOCKS5 线索探测" ;; esac
 
+# --- 异机自动探测：CLI 不在 PATH，自动找精简版目录与 socket ---
+# 假精简版 CLI 放搜索目录，socket 用真 unix socket 文件占位；
+# OS 为空串的节点兜底 os=unknown，不显示空。
+mkdir -p "$TMP/tsbin"
+cat > "$TMP/tsbin/tailscale" <<EOS
+#!/bin/sh
+case "\$*" in
+  *"--socket=$TMP/tailscaled.sock"*"status --json"*)
+    cat <<'JSON'
+{"Self":{"HostName":"router-self","OS":"linux"},
+ "Peer":{"nodekey:x":{"HostName":"mystery-node","OS":"","Version":"",
+   "TailscaleIPs":["100.64.0.9"],"ExitNodeOption":false,"Online":true}}}
+JSON
+    ;;
+  *) echo "unexpected args: \$*" >&2; exit 1 ;;
+esac
+EOS
+chmod +x "$TMP/tsbin/tailscale"
+python3 -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$TMP/tailscaled.sock" 2>/dev/null \
+    || mkfifo "$TMP/tailscaled.sock"
+# mkfifo 不是 socket，-S 判断会落空；没有 python3 时跳过 socket 断言只测找 CLI
+if [ -S "$TMP/tailscaled.sock" ]; then
+    out="$(env RUINYAN_ROUTER_STATE="$TMP/state4" TAILSCALE_PEERS_FILE= TAILSCALE_STATUS_JSON_FILE= \
+        TAILSCALE_BIN= TAILSCALE_SEARCH_DIRS="$TMP/tsbin" \
+        TAILSCALE_SOCKET_CANDIDATES="$TMP/tailscaled.sock" \
+        sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
+    case "$out" in *"mystery-node：疑似外部节点"*"os=unknown"*) ok "自动找精简版CLI+socket探测，os空兜底" ;; *) bad "自动找精简版CLI+socket探测，os空兜底" ;; esac
+else
+    ok "自动找精简版CLI+socket探测，os空兜底 (skip: 无 python3 建 socket)"
+fi
+# 问 tailscale-start.sh 要 bin_dir：脚本报的目录优先于搜索目录
+mkdir -p "$TMP/scriptbin"
+cat > "$TMP/scriptbin/tailscale" <<'EOS'
+#!/bin/sh
+echo '{"Self":{"HostName":"router-self"},"Peer":{"nodekey:y":{"HostName":"script-node","OS":"linux","Online":true,"TailscaleIPs":["100.64.0.10"]}}}'
+EOS
+chmod +x "$TMP/scriptbin/tailscale"
+cat > "$TMP/start-with-bindir.sh" <<EOS
+#!/bin/sh
+[ "\$1" = "status" ] && [ "\${2:-}" = "--json" ] && echo '{"running":true,"bin_dir":"$TMP/scriptbin"}'
+[ "\$1" = "status" ] && [ -z "\${2:-}" ] && echo "running"
+exit 0
+EOS
+out="$(env RUINYAN_ROUTER_STATE="$TMP/state4" TAILSCALE_PEERS_FILE= TAILSCALE_STATUS_JSON_FILE= \
+    TAILSCALE_BIN= TAILSCALE_START_SCRIPT="$TMP/start-with-bindir.sh" \
+    TAILSCALE_SEARCH_DIRS="$TMP/nonexistent" TAILSCALE_SOCKET_CANDIDATES="$TMP/nonexistent.sock" \
+    sh "$ROOT/tools/tailscale-card/tailscale-card.sh" status)"
+case "$out" in *"script-node：疑似外部节点"*) ok "从 tailscale-start.sh bin_dir 找 CLI" ;; *) bad "从 tailscale-start.sh bin_dir 找 CLI" ;; esac
+
 # --- SSH 自动恢复：临时目录全流程 ---
 mkdir -p "$TMP/etc/dropbear" "$TMP/data/router-ssh"
 echo "ssh-rsa AAAATESTKEY test@example" > "$TMP/etc/dropbear/authorized_keys"
@@ -162,6 +211,19 @@ check "router-ssh 安装" env ROUTER_SSH_DIR="$TMP/data/router-ssh" \
     SSH_HOSTKEY_TARGET_DIR="$TMP/etc/dropbear" \
     sh "$ROOT/tools/router-ssh/install-router-ssh.sh"
 [ -f "$TMP/data/router-ssh/authorized_keys" ] && ok "公钥已备份" || bad "公钥已备份"
+# restore --dry-run 只打印不执行：目标内容与存在性都不变
+echo "ORIGINAL-CONTENT" > "$TMP/etc/dropbear/authorized_keys"
+rm -f "$TMP/etc/dropbear/dropbear_rsa_host_key"
+out="$(env ROUTER_SSH_DIR="$TMP/data/router-ssh" \
+    SSH_AUTHORIZED_KEYS_TARGET="$TMP/etc/dropbear/authorized_keys" \
+    SSH_HOSTKEY_TARGET_DIR="$TMP/etc/dropbear" \
+    sh "$ROOT/tools/router-ssh/restore-ssh.sh" --dry-run)"
+case "$out" in *"[dry-run] would restore authorized_keys"*) ok "restore dry-run 打印将恢复公钥" ;; *) bad "restore dry-run 打印将恢复公钥" ;; esac
+case "$out" in *"[dry-run] would restore host key"*) ok "restore dry-run 打印将恢复主机密钥" ;; *) bad "restore dry-run 打印将恢复主机密钥" ;; esac
+[ "$(cat "$TMP/etc/dropbear/authorized_keys")" = "ORIGINAL-CONTENT" ] \
+    && ok "restore dry-run 不改已有文件" || bad "restore dry-run 不改已有文件"
+[ ! -e "$TMP/etc/dropbear/dropbear_rsa_host_key" ] \
+    && ok "restore dry-run 不新建文件" || bad "restore dry-run 不新建文件"
 # 模拟重启冲掉 /etc 后恢复
 rm -f "$TMP/etc/dropbear/authorized_keys" "$TMP/etc/dropbear/dropbear_rsa_host_key"
 check "restore-ssh 恢复" env ROUTER_SSH_DIR="$TMP/data/router-ssh" \

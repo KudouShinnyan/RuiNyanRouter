@@ -12,7 +12,13 @@ IMAGE="${ROUTER_TAILSCALE_IMAGE:-ghcr.io/kudoushinnyan/router-tailscale:latest}"
 STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
 ANNOT_FILE="$STATE_DIR/tailscale-peers.tsv"
 PEERS_FILE="${TAILSCALE_PEERS_FILE:-}"
-TAILSCALE_BIN="${TAILSCALE_BIN:-tailscale}"
+TAILSCALE_BIN="${TAILSCALE_BIN:-}"
+# 精简版不在 PATH 里：二进制在 /data/tailscale-bin/tailscale（MODE=data）
+# 或 /tmp/tailscale-bin/tailscale（MODE=tmp），守护 socket 在
+# /tmp/tailscaled.sock。自动探测要自己找，不能只指望 PATH 里的 tailscale。
+TAILSCALE_SEARCH_DIRS="${TAILSCALE_SEARCH_DIRS:-/data/tailscale-bin:/tmp/tailscale-bin}"
+TAILSCALE_SOCKET="${TAILSCALE_SOCKET:-}"
+TAILSCALE_SOCKET_CANDIDATES="${TAILSCALE_SOCKET_CANDIDATES:-/tmp/tailscaled.sock:/var/run/tailscale/tailscaled.sock}"
 STATUS_JSON_FILE="${TAILSCALE_STATUS_JSON_FILE:-}"
 SOCKS_PROBE="${TAILSCALE_SOCKS_PROBE:-0}"
 NC_BIN="${NC_BIN:-nc}"
@@ -65,6 +71,11 @@ parse_status_peers() {
 /g' | awk '
         function val(line, field,   pat) { pat="\"" field "\": *\""; sub(".*" pat, "", line); sub(/".*$/, "", line); return line }
         function flush() {
+            # OS/Version 字段可能缺失或是空串（如某些客户端不报 OS），
+            # 空着显示像坏了，统一兜底 unknown，不猜具体系统。
+            if (os == "") os="unknown"
+            if (ver == "") ver="unknown"
+            if (exitn == "") exitn="unknown"
             if (name != "" && online != "false" && name != self)
                 printf "%s\tos=%s;version=%s;exit_node=%s;routes=%s;ip=%s\n", name, os, ver, exitn, routes, ip
             name=""; os="unknown"; ver="unknown"; exitn="unknown"; routes="no"; ip=""; online=""
@@ -86,6 +97,56 @@ parse_status_peers() {
     '
 }
 
+# 找 tailscale CLI：显式 TAILSCALE_BIN > tailscale-start.sh status --json
+# 报的 bin_dir > 精简版常见目录 > PATH。找到打印路径，找不到返回 1。
+find_tailscale_bin() {
+    if [ -n "$TAILSCALE_BIN" ]; then
+        if [ -x "$TAILSCALE_BIN" ] || command -v "$TAILSCALE_BIN" >/dev/null 2>&1; then
+            printf '%s\n' "$TAILSCALE_BIN"; return 0
+        fi
+        return 1
+    fi
+    if [ -f "$SCRIPT" ]; then
+        bin_dir="$(sh "$SCRIPT" status --json 2>/dev/null \
+            | sed -n 's/.*"bin_dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+        if [ -n "$bin_dir" ] && [ -x "$bin_dir/tailscale" ]; then
+            printf '%s\n' "$bin_dir/tailscale"; return 0
+        fi
+    fi
+    old_ifs="$IFS"; IFS=:
+    for d in $TAILSCALE_SEARCH_DIRS; do
+        IFS="$old_ifs"
+        if [ -n "$d" ] && [ -x "$d/tailscale" ]; then
+            printf '%s\n' "$d/tailscale"; return 0
+        fi
+        IFS=:
+    done
+    IFS="$old_ifs"
+    if command -v tailscale >/dev/null 2>&1; then
+        printf '%s\n' "tailscale"; return 0
+    fi
+    return 1
+}
+
+# 找守护 socket：显式 TAILSCALE_SOCKET > 常见候选（精简版 /tmp/tailscaled.sock
+# 在前，官方 /var/run/tailscale/tailscaled.sock 在后）。没有就不带 --socket，
+# 让 CLI 自己找默认位置。
+find_tailscale_socket() {
+    if [ -n "$TAILSCALE_SOCKET" ]; then
+        printf '%s\n' "$TAILSCALE_SOCKET"; return 0
+    fi
+    old_ifs="$IFS"; IFS=:
+    for s in $TAILSCALE_SOCKET_CANDIDATES; do
+        IFS="$old_ifs"
+        if [ -n "$s" ] && [ -S "$s" ]; then
+            printf '%s\n' "$s"; return 0
+        fi
+        IFS=:
+    done
+    IFS="$old_ifs"
+    return 1
+}
+
 detected_peers() {
     if [ -n "$STATUS_JSON_FILE" ] && [ -f "$STATUS_JSON_FILE" ]; then
         parse_status_peers < "$STATUS_JSON_FILE"
@@ -94,8 +155,14 @@ detected_peers() {
         while IFS= read -r peer; do
             [ -n "$peer" ] && printf '%s\tos=unknown;version=unknown;exit_node=unknown;routes=no;ip=\n' "$peer"
         done < "$PEERS_FILE"
-    elif command -v "$TAILSCALE_BIN" >/dev/null 2>&1; then
-        "$TAILSCALE_BIN" status --json 2>/dev/null | parse_status_peers
+    else
+        ts_bin="$(find_tailscale_bin)" || return 0
+        ts_sock="$(find_tailscale_socket || true)"
+        if [ -n "$ts_sock" ]; then
+            "$ts_bin" --socket="$ts_sock" status --json 2>/dev/null | parse_status_peers
+        else
+            "$ts_bin" status --json 2>/dev/null | parse_status_peers
+        fi
     fi
 }
 
