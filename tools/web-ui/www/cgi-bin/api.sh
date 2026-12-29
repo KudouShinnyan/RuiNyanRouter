@@ -867,7 +867,7 @@ case "$action" in
                     clash-card:uninstall-core) set -- uninstall-core --confirm ;;
                     extras:enable|extras:disable|extras:list) set -- "$top" ;;
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
-                    extras:uninstall) set -- uninstall "$a1" --confirm ;;
+                    extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

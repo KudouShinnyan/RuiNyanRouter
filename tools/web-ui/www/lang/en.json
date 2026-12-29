@@ -479,5 +479,8 @@
  "extrasFlash": "Flash",
  "extrasRam": "RAM",
  "extrasModeFlash": "Flash",
- "extrasModeRam": "RAM"
+ "extrasModeRam": "RAM",
+ "extrasKeepConfig": "Keep config (survives reinstall)",
+ "extrasUninstallKeep": "Delete {name}? Binary only (flash/RAM alike), config kept.",
+ "extrasUninstallClean": "Delete {name} completely? Config deleted too, cannot undo."
 }

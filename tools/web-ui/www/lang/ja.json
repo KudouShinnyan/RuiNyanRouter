@@ -472,5 +472,8 @@
  "extrasFlash": "フラッシュ",
  "extrasRam": "RAM",
  "extrasModeFlash": "フラッシュ",
- "extrasModeRam": "RAM"
+ "extrasModeRam": "RAM",
+ "extrasKeepConfig": "設定を保持（再導入時も残る）",
+ "extrasUninstallKeep": "{name} を削除？バイナリのみ（フラッシュ/RAM 共通）、設定は保持。",
+ "extrasUninstallClean": "{name} を完全削除？設定も削除され戻せません。"
 }

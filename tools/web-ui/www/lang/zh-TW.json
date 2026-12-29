@@ -472,5 +472,8 @@
  "extrasFlash": "裝閃存",
  "extrasRam": "裝RAM",
  "extrasModeFlash": "閃存",
- "extrasModeRam": "RAM"
+ "extrasModeRam": "RAM",
+ "extrasKeepConfig": "保留配置（重裝還在）",
+ "extrasUninstallKeep": "刪除 {name}？只刪二進制（閃存/RAM 都一樣），保留配置。",
+ "extrasUninstallClean": "刪乾淨 {name}？連配置一起刪，不可恢復。"
 }

@@ -42,7 +42,9 @@ usage() { cat <<EOF
                          ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件），
                          闪存不够时用 ram；切换模式自动清理旧位置
   boot                   开机恢复：ram 模式组件重新下载校验，失败明说不假装运行
-  uninstall <组件> --confirm   删除组件（不删你的配置数据目录外文件）
+  uninstall <组件> --confirm [--purge-config --confirm-purge-config]
+                         删除组件（闪存/RAM 都一样）；默认保留配置，
+                         连配置一起删要再单独确认
 组件：$COMPONENTS
 成品在 RuiNyanRouter-Extras Releases；没发布的组件会明说还没出包。
 装到 $EXTRAS_DIR/<组件>/，本卡不自动启动组件。
@@ -137,13 +139,26 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
 }
 do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
-    confirm=0; for a in "$@"; do [ "$a" = "--confirm" ] && confirm=1; done
+    confirm=0; purge=0; purge_confirm=0
+    for a in "$@"; do case "$a" in
+        --confirm) confirm=1 ;; --purge-config) purge=1 ;;
+        --confirm-purge-config) purge_confirm=1 ;;
+        *) echo "uninstall 不认参数：$a" >&2; return 2 ;;
+    esac; done
     [ "$confirm" = 1 ] || { echo "uninstall 要 --confirm（删除 $comp）。" >&2; return 2; }
+    if [ "$purge" = 1 ] && [ "$purge_confirm" != 1 ]; then
+        echo "连配置一起删要再单独确认：加 --confirm-purge-config。" >&2; return 2; fi
     removed=0
     for d in "$EXTRAS_DIR/$comp" "/tmp/extras/$comp"; do
         [ -d "$d" ] && { rm -rf "$d"; removed=1; echo "已删 $d"; }
     done
     cfg_set "installed_$comp" ""; cfg_set "mode_$comp" ""; cfg_set "dir_$comp" ""
+    if [ "$purge" = 1 ]; then
+        rm -rf "$CONFIG_DIR/extras/$comp" "$STATE_DIR/extras/$comp"
+        echo "配置已删（$CONFIG_DIR/extras/$comp）。"
+    else
+        echo "配置保留（重装还在）。"
+    fi
     [ "$removed" = 1 ] || echo "$comp 本来就没装。"
 }
 case "${1:-status}" in
