@@ -56,7 +56,7 @@ sha256_of(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk 
   else echo ""; fi; }
 fetch_one() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --connect-timeout 6 --max-time 180 -o "$2" "$1" 2>/dev/null
+        curl -fsSL --connect-timeout 6 --max-time 180 --speed-limit 10240 --speed-time 20 -o "$2" "$1" 2>/dev/null
     elif command -v wget >/dev/null 2>&1; then
         wget -q -T 30 -O "$2" "$1" 2>/dev/null
     else echo "没 curl/wget，拉不了组件。" >&2; return 1; fi
@@ -65,7 +65,7 @@ fetch_mirrored() { # <github url> <输出>
     if [ -n "${EXTRAS_BASE_URL:-}" ]; then
         fetch_one "$EXTRAS_BASE_URL/$(basename "$1")" "$2"; return $?
     fi
-    mirrors="${MIRRORS:-https://mirror.ghproxy.com/ https://gh-proxy.com/ https://ghfast.top/ https://ghproxy.net/ DIRECT}"
+    mirrors="${MIRRORS:-https://gh-proxy.com/ https://ghproxy.net/ https://mirror.ghproxy.com/ DIRECT}"
     for prefix in $mirrors; do
         if [ "$prefix" = "DIRECT" ]; then url="$1"; else url="${prefix}$1"; fi
         rm -f "$2"

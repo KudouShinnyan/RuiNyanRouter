@@ -421,7 +421,7 @@ fetch_mirrored(){ # fetch_mirrored <github url> <输出>；镜像优先直连兜
     # 测试/自备源：base 下直接放资产文件
     fetch_one "$CLASH_EXTRAS_BASE_URL/$(basename "$1")" "$2"; return $?
   fi
-  mirrors="${MIRRORS:-https://mirror.ghproxy.com/ https://gh-proxy.com/ https://ghfast.top/ https://ghproxy.net/ DIRECT}"
+  mirrors="${MIRRORS:-https://gh-proxy.com/ https://ghproxy.net/ https://mirror.ghproxy.com/ DIRECT}"
   for prefix in $mirrors; do
     if [ "$prefix" = "DIRECT" ]; then url="$1"; else url="${prefix}$1"; fi
     rm -f "$2"

@@ -866,7 +866,8 @@ case "$action" in
                     else rc=1; out="二维码生成失败：没拿到 SSID/密码或载荷太长。"; fi
                 else
                 # 退出码单独带回（管道后 $? 是 head 的，恒 0 会假报成功）
-                out="$(run_with_timeout 120 sh "$tscript" "$@" 2>&1; echo "__RR_RC__$?")"
+                _tmo=120; [ "$tid:$top" = "extras:install" ] && _tmo=300
+                out="$(run_with_timeout "$_tmo" sh "$tscript" "$@" 2>&1; echo "__RR_RC__$?")"
                 rc="$(printf '%s' "$out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
                 out="$(printf '%s' "$out" | sed '/^__RR_RC__/d' | head -c 8000)"
                 fi
