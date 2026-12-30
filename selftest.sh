@@ -1990,8 +1990,8 @@ grep -q 'add-link' "$ROOT/tools/web-ui/www/index.html" \
 EX_T="$TMP/extras-test"; mkdir -p "$EX_T/assets" "$EX_T/cfg" "$EX_T/state" "$EX_T/log" "$EX_T/corebin" "$EX_T/extrasdir"
 printf '#!/bin/sh\necho "Mihomo Meta v1.19.36-slim test"\n' > "$EX_T/fake-mihomo"; chmod +x "$EX_T/fake-mihomo"
 case "$(uname -m)" in aarch64|arm64) TARCH=arm64;; armv7*) TARCH=armv7;; *) TARCH=amd64;; esac
-cp "$EX_T/fake-mihomo" "$EX_T/assets/clash-mihomo-slim-$TARCH-v1.19.36"
-( cd "$EX_T/assets" && sha256sum "clash-mihomo-slim-$TARCH-v1.19.36" > "clash-mihomo-slim-$TARCH-v1.19.36.sha256" )
+cp "$EX_T/fake-mihomo" "$EX_T/assets/clash-mihomo-slim-$TARCH"
+( cd "$EX_T/assets" && sha256sum "clash-mihomo-slim-$TARCH" > "clash-mihomo-slim-$TARCH.sha256" )
 clash_core_run(){ CLASH_EXTRAS_BASE_URL="file://$EX_T/assets" CLASH_CORE_DIR="$EX_T/corebin" \
   RUINYAN_ROUTER_CONFIG="$EX_T/cfg" RUINYAN_ROUTER_STATE="$EX_T/state" \
   RUINYAN_ROUTER_LOG="$EX_T/log" sh "$ROOT/tools/clash-card/clash-card.sh" "$@"; }
@@ -2010,8 +2010,8 @@ clash_core_run uninstall-core --confirm --purge-config >/dev/null 2>&1; [ $? -ne
 clash_core_run uninstall-core --confirm >/dev/null && [ ! -e "$EX_T/corebin/mihomo" ] \
   && ok "clash 删内核保留配置" || bad "clash 删内核保留配置"
 printf '#!/bin/sh\necho gost-test\n' > "$EX_T/fake-gost"; chmod +x "$EX_T/fake-gost"
-cp "$EX_T/fake-gost" "$EX_T/assets/gost-slim-$TARCH-v0.0.0"
-( cd "$EX_T/assets" && sha256sum "gost-slim-$TARCH-v0.0.0" > "gost-slim-$TARCH-v0.0.0.sha256" )
+cp "$EX_T/fake-gost" "$EX_T/assets/gost-slim-$TARCH"
+( cd "$EX_T/assets" && sha256sum "gost-slim-$TARCH" > "gost-slim-$TARCH.sha256" )
 extras_run(){ EXTRAS_BASE_URL="file://$EX_T/assets" EXTRAS_VERSION="v0.0.0" \
   EXTRAS_DIR="$EX_T/extrasdir" RUINYAN_ROUTER_CONFIG="$EX_T/cfg" \
   RUINYAN_ROUTER_STATE="$EX_T/state" sh "$ROOT/tools/extras/extras.sh" "$@"; }
@@ -2023,6 +2023,8 @@ extras_run install gost >/dev/null 2>&1; [ $? -ne 0 ] \
   && ok "extras 按需拉取+校验+确认" || bad "extras 按需拉取+校验+确认"
 extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
   && ok "extras 删除组件" || bad "extras 删除组件"
+! grep -q 'asset="[^"]*slim-[^"]*\$ver' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \
+  && ok "Extras 资产名无版本号（版本号只在 Release Tag）" || bad "Extras 资产名带版本号"
 grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/ja.json" \

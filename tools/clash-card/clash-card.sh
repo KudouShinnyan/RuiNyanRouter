@@ -460,7 +460,7 @@ do_install_core(){ confirm=0; to="flash"
     echo "闪存只剩 ${avail_kb}KB，不够装精简内核（预留 10MB），没硬塞。" >&2
     echo "可选：install-core --confirm --to memory（装内存，重启没）或 --to external:<已挂载目录>。" >&2
     return 1; fi
-  asset="$slug-slim-$arch-$ver"
+  asset="$slug-slim-$arch"
   base="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$slug-slim-$ver"
   tmpd="$(mktemp -d 2>/dev/null || echo /tmp/clash-core.$$)"
   mkdir -p "$tmpd"
