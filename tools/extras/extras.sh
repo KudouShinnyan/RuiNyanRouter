@@ -45,6 +45,7 @@ usage() { cat <<EOF
   uninstall <组件> --confirm [--purge-config --confirm-purge-config]
                          删除组件（闪存/RAM 都一样）；默认保留配置，
                          连配置一起删要再单独确认
+  use-start|use-stop|use-status <组件>  已装组件通用启停/状态（pidfile+日志）
 组件：$COMPONENTS
 成品在 RuiNyanRouter-Extras Releases；没发布的组件会明说还没出包。
 装到 $EXTRAS_DIR/<组件>/，本卡不自动启动组件。
@@ -161,6 +162,49 @@ do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     fi
     [ "$removed" = 1 ] || echo "$comp 本来就没装。"
 }
+# 使用入口：已装组件通用启停（pidfile+日志），没装明说；需要配置的组件
+# 启动失败把日志尾巴带出来，不假装跑起来了。
+pkg_bin() { # <comp> -> 可执行路径
+    d="$(cfg_get "dir_$1" '')"
+    [ -n "$d" ] || return 1
+    for cand in "$d/$1" "$d/bin/$1"; do
+        [ -x "$cand" ] && { printf '%s\n' "$cand"; return 0; }
+    done
+    # tar 包里找第一个可执行文件
+    for cand in "$d"/*; do
+        [ -f "$cand" ] && [ -x "$cand" ] && { printf '%s\n' "$cand"; return 0; }
+    done
+    return 1
+}
+do_use() { action="$1"; comp="${2:-}"
+    known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
+    [ -n "$(cfg_get "installed_$comp" '')" ] || { echo "$comp 还没装，先在软件包里装。" >&2; return 1; }
+    mkdir -p "$STATE_DIR/extras" 2>/dev/null || true
+    pidfile="$STATE_DIR/extras/$comp.pid"; logfile="$STATE_DIR/extras/$comp.log"
+    pid=""; [ -f "$pidfile" ] && pid="$(cat "$pidfile" 2>/dev/null)"
+    running=0; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && running=1
+    case "$action" in
+        use-status)
+            if [ "$running" = 1 ]; then echo "$comp 运行中 pid=$pid 日志 $logfile";
+            else echo "$comp 没在跑（已装 $(cfg_get "installed_$comp" '') 模式=$(cfg_get "mode_$comp" flash)）"; fi
+            [ -f "$logfile" ] && { echo "--- 日志尾巴 ---"; tail -n 10 "$logfile"; } ;;
+        use-start)
+            [ "$running" = 1 ] && { echo "$comp 已在跑 pid=$pid"; return 0; }
+            bin="$(pkg_bin "$comp")" || { echo "$comp 找不到可执行文件（目录 $(cfg_get "dir_$comp" '?')），没启动。" >&2; return 1; }
+            nohup "$bin" >>"$logfile" 2>&1 &
+            echo $! > "$pidfile"
+            sleep 1
+            if kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+                echo "$comp 已启动 pid=$(cat "$pidfile") 日志 $logfile"
+            else
+                echo "$comp 启动后退出了，看日志尾巴：" >&2; tail -n 10 "$logfile" >&2; return 1
+            fi ;;
+        use-stop)
+            if [ "$running" = 1 ]; then kill "$pid" 2>/dev/null; rm -f "$pidfile"; echo "$comp 已停";
+            else echo "$comp 本来就没在跑"; fi ;;
+    esac
+}
+
 case "${1:-status}" in
     status) echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
         echo "extras_dir=$EXTRAS_DIR"; echo "arch=$(arch)"
@@ -185,6 +229,7 @@ case "${1:-status}" in
         done
         echo "状态/体积/砍留见 RuiNyanRouter-Extras 仓状态表；没出包的 install 会明说。" ;;
     install) shift; do_install "$@" ;;
+    use-start|use-stop|use-status) do_use "$1" "${2:-}" ;;
     uninstall) shift; do_uninstall "$@" ;;
     boot|tick)
         # 开机恢复 ram 模式：文件不在了就重新下载校验；失败明说，不假装运行

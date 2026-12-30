@@ -2030,7 +2030,7 @@ grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'extras:install' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && grep -q 'install-core' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'PKG_GROUPS' "$ROOT/tools/web-ui/www/index.html" \
   && ok "extras/clash 内核网页卡+四语+API 白名单" || bad "extras/clash 内核网页卡+四语+API 白名单"
 
 grep -q 'TOP_PAGES=\["home","devices","network","proxy","extras","files","tools","config"\]' "$ROOT/tools/web-ui/www/index.html" \
@@ -2054,8 +2054,15 @@ grep -q '"mode","fieldClashMode","select"' "$ROOT/tools/web-ui/www/index.html" \
   && ! grep -q '"onoff","fieldOnOff","text"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"optExecute"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && ok "枚举下拉+字段显隐+动作下拉收敛" || bad "枚举下拉+字段显隐+动作下拉收敛"
-! grep -q 'EXTRAS_COMPONENTS=\["clash-mihomo"' "$ROOT/tools/web-ui/www/index.html" \
-  && grep -q 'proxyOnlyNote' "$ROOT/tools/web-ui/www/index.html" \
-  && ok "mihomo/sing-box 移代理页 Extras 不重复" || bad "mihomo/sing-box 移代理页 Extras 不重复"
+grep -q 'pkgGroupProxy' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-goto-pkg' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkgUseCardsHtml' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'login.tailscale.com/admin' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q '"Extras"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"navExtras": "Packages"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && ok "软件包分组+tailscale统一装卸+代理页只使用+使用入口" || bad "软件包分组+tailscale统一装卸+代理页只使用+使用入口"
+printf '%s' '{"BackendState":"Running","Self":{"HostName":"r1","TailscaleIPs":["100.64.0.1"]},"Peer":{"k":{"HostName":"phone","TailscaleIPs":["100.64.0.2"],"Online":true,"ExitNodeOption":true}}}' > "$TMP/ts-usage.json"
+out="$(TAILSCALE_STATUS_JSON_FILE="$TMP/ts-usage.json" sh "$ROOT/tools/tailscale-card/tailscale-card.sh" usage --json 2>/dev/null)"
+case "$out" in *'"backend_state":"Running"'*'"name":"phone"'*) ok "tailscale usage 节点/登录状态" ;; *) bad "tailscale usage 节点/登录状态" ;; esac
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

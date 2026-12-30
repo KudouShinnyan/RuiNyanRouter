@@ -459,6 +459,74 @@ cmd_copy_commands() {
     esac
 }
 
+# --- 使用面：节点/登录状态/ping/子网路由/exit node（装卸在软件包页）---
+ts_cli() {
+    bin="$(find_tailscale_bin)" || { echo "没找到 tailscale 命令（先在软件包里装）" >&2; return 1; }
+    sock="$(find_tailscale_socket || true)"
+    if [ -n "$sock" ]; then "$bin" --socket="$sock" "$@"; else "$bin" "$@"; fi
+}
+status_json_raw() {
+    if [ -n "$STATUS_JSON_FILE" ] && [ -f "$STATUS_JSON_FILE" ]; then cat "$STATUS_JSON_FILE";
+    else ts_cli status --json 2>/dev/null; fi
+}
+cmd_usage() {
+    raw="$(status_json_raw || true)"
+    if [ -z "$raw" ]; then
+        echo '{"backend_state":null,"self_name":null,"self_ip":null,"advertised_routes":null,"exit_node":null,"peers":[]}'
+        return 0
+    fi
+    printf '%s' "$raw" | sed 's/,/,\n/g' | awk '
+        function val(line, field,   pat) { pat="\"" field "\": *\""; sub(".*" pat, "", line); sub(/".*$/, "", line); return line }
+        function esc(x) { gsub(/\\/,"\\\\",x); gsub(/"/,"\\\"",x); return x }
+        function flush() {
+            if (name != "") {
+                if (!first) printf ","
+                first=0
+                printf "{\"name\":\"%s\",\"ip\":\"%s\",\"online\":%s,\"exit_option\":%s}", esc(name), esc(ip), (online=="false"?"false":"true"), (exitopt=="true"?"true":"false")
+            }
+            name=""; ip=""; online=""; exitopt=""
+        }
+        BEGIN { first=1; inslf=0; inpeer=0; state=""; self=""; selfip=""; routes=""; exitnode="" }
+        /"BackendState":/ { state=val($0,"BackendState") }
+        /"Self":/ { inslf=1 }
+        /"Peer":/ { inslf=0; inpeer=1; printf "{\"backend_state\":\"%s\",\"self_name\":\"%s\",\"self_ip\":\"%s\",\"advertised_routes\":\"%s\",\"exit_node\":\"%s\",\"peers\":[", esc(state), esc(self), esc(selfip), esc(routes), esc(exitnode) }
+        inslf && /"HostName":/ { self=val($0,"HostName") }
+        inslf && selfip=="" && match($0, /100\.[0-9]+\.[0-9]+\.[0-9]+/) { selfip=substr($0,RSTART,RLENGTH) }
+        inslf && /"PrimaryRoutes":/ { if (match($0, /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\/[0-9]+/)) routes=substr($0,RSTART,RLENGTH) }
+        /"ExitNodeStatus":/ { if (match($0, /100\.[0-9]+\.[0-9]+\.[0-9]+/)) exitnode=substr($0,RSTART,RLENGTH) }
+        inpeer && /"HostName":/ { flush(); name=val($0,"HostName") }
+        inpeer && /"Online": *false/ { online="false" }
+        inpeer && /"Online": *true/ { online="true" }
+        inpeer && /"ExitNodeOption": *true/ { exitopt="true" }
+        inpeer && ip=="" && match($0, /100\.[0-9]+\.[0-9]+\.[0-9]+/) { ip=substr($0,RSTART,RLENGTH) }
+        END {
+            if (!inpeer) printf "{\"backend_state\":\"%s\",\"self_name\":\"%s\",\"self_ip\":\"%s\",\"advertised_routes\":\"%s\",\"exit_node\":\"%s\",\"peers\":[", esc(state), esc(self), esc(selfip), esc(routes), esc(exitnode)
+            flush(); printf "]}\n"
+        }'
+}
+cmd_ping() {
+    peer="${1:-}"
+    case "$peer" in ''|*[!A-Za-z0-9._-]*) echo "ping 目标不对" >&2; return 2 ;; esac
+    ts_cli ping --c 3 "$peer"
+}
+cmd_set_routes() {
+    v="${1:-}"
+    case "$v" in
+        off|"") ts_cli set --advertise-routes= && echo "子网路由已关（控制台里已批准的也要在官网控制台撤）" ;;
+        *[!0-9.,/]*) echo "子网路由要 CIDR，如 192.168.31.0/24，多个逗号分隔，off 关" >&2; return 2 ;;
+        */*) ts_cli set --advertise-routes="$v" && echo "子网路由已广播 $v（还要在官网控制台批准）" ;;
+        *) echo "子网路由要 CIDR，如 192.168.31.0/24" >&2; return 2 ;;
+    esac
+}
+cmd_set_exit_node() {
+    v="${1:-}"
+    case "$v" in
+        off|"") ts_cli set --exit-node= && echo "exit node 已关" ;;
+        *[!0-9.]*) echo "exit node 要节点 IP，off 关" >&2; return 2 ;;
+        *) ts_cli set --exit-node="$v" && echo "exit node 已设 $v" ;;
+    esac
+}
+
 usage() {
     cat <<'EOF'
 用法: tailscale-card.sh <命令> [参数]
@@ -472,6 +540,10 @@ usage() {
   annotate <节点> docker|direct|official|ignore   手动标注外部节点形态
   dismiss <节点>             疑似提示「知道了，不用管」（按节点记住）
   copy-commands [docker|direct|official]          异机一键复制命令
+  usage --json               节点/登录状态/子网路由/exit node（使用面）
+  ping <节点IP或名>          ping 节点
+  set-routes <CIDR|off>      广播子网路由（控制台批准后生效）
+  set-exit-node <IP|off>     设 exit node
   versions|check-update|rename|persist|stop|restart|self-update ...  原样转发 tailscale-start.sh
 EOF
 }
@@ -491,6 +563,10 @@ case "${1:-help}" in
         set_annotation "$2" ignore && echo "已记住：$2 不用管（节点消失或换新才再提示）"
         ;;
     copy-commands) shift; cmd_copy_commands "$@" ;;
+    usage) cmd_usage ;;
+    ping) shift; cmd_ping "$@" ;;
+    set-routes) shift; cmd_set_routes "$@" ;;
+    set-exit-node) shift; cmd_set_exit_node "$@" ;;
     versions|check-update|rename|persist|stop|restart|self-update)
         native_present || { echo "脚本不在，先 install 首次引导。" >&2; exit 1; }
         sh "$SCRIPT" "$@"

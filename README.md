@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已⁠实⁠装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已⁠实⁠装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
-| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/Extras/下载文件/工具/配置）单层导航+搜索筛选，代理/Extras 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
+| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/软件包/下载文件/工具/配置）单层导航+搜索筛选，代理/软件包 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
 | 网络唤醒 | 已⁠实⁠装 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
@@ -58,8 +58,8 @@
 | USB/Samba/FTP | 已⁠实⁠装<br>默⁠认⁠关 | `tools/usb-share/`，外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
 | VPN 客户端 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/vpn-client/`，已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
 | 固件版本检查 | 已⁠实⁠装 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
-| 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：Extras 按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
-| Extras 组件 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
+| 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
+| 软件包 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 
 ## 快速开始
 

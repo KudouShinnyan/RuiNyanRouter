@@ -641,6 +641,8 @@ case "$action" in
                 ;;
             tools)
                 card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
+                usage_json="$(sh "$CARD" usage --json 2>/dev/null || echo '{}')"
+                card_json="$(printf '%s' "$card_json" | sed "s/}$/,\"usage\":$usage_json}/")"
                 ssh_state="not-installed"
                 [ -d "${ROUTER_SSH_DIR:-/data/router-ssh}" ] && ssh_state="installed"
                 header_json
@@ -679,7 +681,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
-                    extras:enable|extras:install|extras:uninstall|\
+                    extras:enable|extras:install|extras:uninstall|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
@@ -845,6 +847,7 @@ case "$action" in
                     extras:enable|extras:disable|extras:list) set -- "$top" ;;
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
+                    extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;
@@ -1248,7 +1251,7 @@ $cron_note"
             tailscale)
                 cmd="$(param cmd)"
                 case "$cmd" in
-                    install|check-update|update|uninstall|restart|stop) ;;
+                    install|check-update|update|uninstall|restart|stop|ping|routes|exit-node) ;;
                     *) fail 400 "不支持的动作" ;;
                 esac
                 needs_confirm=0; extra=""
@@ -1314,6 +1317,14 @@ $cron_note"
                     else
                         out="$(sh "$CARD" uninstall --keep-config 2>&1)"; rc=$?
                     fi
+                elif [ "$cmd" = "ping" ]; then
+                    out="$(sh "$CARD" ping "$(param arg)" 2>&1)"; rc=$?
+                elif [ "$cmd" = "routes" ]; then
+                    [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
+                    out="$(sh "$CARD" set-routes "$(param arg)" 2>&1)"; rc=$?
+                elif [ "$cmd" = "exit-node" ]; then
+                    [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
+                    out="$(sh "$CARD" set-exit-node "$(param arg)" 2>&1)"; rc=$?
                 elif [ "$cmd" = "restart" ] || [ "$cmd" = "stop" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
                     out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?
