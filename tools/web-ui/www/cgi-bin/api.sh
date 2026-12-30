@@ -821,7 +821,7 @@ case "$action" in
                     network-settings:upnp) set -- upnp "$a1" --confirm ;;
                     network-settings:set-mode) set -- set-mode "$a1" --confirm ;;
                     network-settings:apply) set -- apply --confirm ;;
-                    network-settings:set-wan) set -- set-wan "$a1" "$a2" "$(param arg3)" "$(param arg4)" --confirm ;;
+                    network-settings:set-wan) set -- set-wan "$a1" "$a2" "$(param arg3)" "$(param arg4)" "$(param arg5)" --confirm ;;
                     network-settings:firewall) set -- firewall ;;
                     network-settings:set-wan-ping) set -- set-wan-ping "$a1" --confirm ;;
                     network-settings:factory-reset) set -- factory-reset ;;

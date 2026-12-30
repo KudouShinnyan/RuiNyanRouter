@@ -1858,7 +1858,7 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端入口未开启走确认+四语" || bad "web 终端入口未开启走确认+四语"
-[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "1" ] \
+[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "2" ] \
     && grep -q 'data-save-all' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
@@ -2031,5 +2031,16 @@ grep -q 'TOP_PAGES=\["home","devices","network","wifi","proxy","extras","files",
   && grep -q 'groupWan' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'field-row' "$ROOT/tools/web-ui/www/index.html" \
   && ok "无网页界面重复卡+配置表单预填现有值" || bad "无网页界面重复卡+配置表单预填现有值"
+grep -q '"wanmode","fieldWanMode","select"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-show-field' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'syncFieldShow' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"@act"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-save-form' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q '"onoff","fieldOnOff","text"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"optExecute"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && ok "枚举下拉+字段显隐+动作下拉收敛" || bad "枚举下拉+字段显隐+动作下拉收敛"
+! grep -q 'EXTRAS_COMPONENTS=\["clash-mihomo"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'proxyOnlyNote' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "mihomo/sing-box 移代理页 Extras 不重复" || bad "mihomo/sing-box 移代理页 Extras 不重复"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
