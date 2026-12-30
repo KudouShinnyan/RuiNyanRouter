@@ -54,6 +54,27 @@ EOF
 sha256_of(){ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
   elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}';
   else echo ""; fi; }
+# 闪存够不够按这个包实际大小判断：包大小 + 1MB 余量，不一刀切预留。
+# 下载先落 /tmp（RAM），校验后才写闪存，所以能拿到真实大小再判。
+asset_kb() { # <文件> -> 占用 KB（tar 按解包后内容算）
+    case "$1" in
+        *.tar) b="$(tar -tvf "$1" 2>/dev/null | awk '{s+=$3} END{print s+0}')" ;;
+        *) b="$(wc -c < "$1" 2>/dev/null)" ;;
+    esac
+    case "$b" in ''|*[!0-9]*) b=0 ;; esac
+    [ "$b" -gt 0 ] || b="$(wc -c < "$1" 2>/dev/null || echo 0)"
+    echo $(( (b + 1023) / 1024 ))
+}
+flash_fits() { # <目录> <包KB>；够返回0，不够打印原因返回1
+    avail_kb="$(df -kP "$1" 2>/dev/null | awk 'NR==2{print $4}')"
+    case "$avail_kb" in ''|*[!0-9]*) return 0 ;; esac
+    need_kb=$(( $2 + 1024 ))
+    if [ "$avail_kb" -lt "$need_kb" ]; then
+        echo "闪存只剩 ${avail_kb}KB，这个包约 ${2}KB，加 1MB 余量要 ${need_kb}KB，不够装，没硬塞。可选 --mode ram 或 --to external:<已挂载目录>。" >&2
+        return 1
+    fi
+    return 0
+}
 fetch_one() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --connect-timeout 6 --max-time 180 --speed-limit 10240 --speed-time 20 -o "$2" "$1" 2>/dev/null
@@ -100,11 +121,6 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
         external:*) base="${to#external:}"; [ -d "$base" ] || { echo "外存目录不存在：$base" >&2; return 1; } ;;
     esac
     mkdir -p "$base" 2>/dev/null || { echo "建不了目录 $base" >&2; return 1; }
-    avail_kb="$(df -kP "$base" 2>/dev/null | awk 'NR==2{print $4}')"
-    case "$avail_kb" in ''|*[!0-9]*) avail_kb=999999 ;; esac
-    if [ "$to" = "flash" ] && [ "$avail_kb" -lt 10240 ]; then
-        echo "闪存只剩 ${avail_kb}KB，不够装（预留 10MB），没硬塞。可选 --mode ram 或 --to external:<已挂载目录>。" >&2
-        return 1; fi
     asset="$comp-slim-$a"
     urlbase="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$comp-slim-$ver"
     tmpd="$(mktemp -d 2>/dev/null || echo /tmp/extras.$$ )"; mkdir -p "$tmpd"
@@ -120,6 +136,8 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     got="$(sha256_of "$tmpd/$asset")"
     if [ -z "$want" ] || [ "$want" != "$got" ]; then
         rm -rf "$tmpd"; echo "sha256 校验不过，没安装。" >&2; return 1; fi
+    if [ "$to" = "flash" ] && ! flash_fits "$base" "$(asset_kb "$tmpd/$asset")"; then
+        rm -rf "$tmpd"; return 1; fi
     dest="$base/$comp"; mkdir -p "$dest"
     case "$asset" in
         *.tar) tar -xf "$tmpd/$asset" -C "$dest" 2>/dev/null || { rm -rf "$tmpd"; echo "解包失败，没安装。" >&2; return 1; } ;;

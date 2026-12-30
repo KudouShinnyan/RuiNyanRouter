@@ -431,6 +431,19 @@ fetch_mirrored(){ # fetch_mirrored <github url> <输出>；镜像优先直连兜
     fi
   done
   rm -f "$2"; return 1; }
+# 闪存够不够按内核实际大小判断：包大小 + 1MB 余量，不一刀切预留。
+flash_fits_core() { # <目录> <包文件>
+  avail_kb="$(df -kP "$1" 2>/dev/null | awk 'NR==2{print $4}')"
+  case "$avail_kb" in ''|*[!0-9]*) return 0 ;; esac
+  pkg_kb=$(( ( $(wc -c < "$2" 2>/dev/null || echo 0) + 1023 ) / 1024 ))
+  need_kb=$(( pkg_kb + 1024 ))
+  if [ "$avail_kb" -lt "$need_kb" ]; then
+    echo "闪存只剩 ${avail_kb}KB，这个内核约 ${pkg_kb}KB，加 1MB 余量要 ${need_kb}KB，不够装，没硬塞。" >&2
+    echo "可选：install-core --confirm --to memory（装内存，重启没）或 --to external:<已挂载目录>。" >&2
+    return 1
+  fi
+  return 0
+}
 do_install_core(){ confirm=0; to="flash"
   for a in "$@"; do case "$a" in
     --confirm) confirm=1 ;;
@@ -454,12 +467,6 @@ do_install_core(){ confirm=0; to="flash"
     external:*) dir="${to#external:}"; [ -d "$dir" ] || { echo "外存目录不存在：$dir（先挂载好再装）" >&2; return 1; } ;;
   esac
   mkdir -p "$dir" 2>/dev/null || { echo "建不了目录 $dir" >&2; return 1; }
-  avail_kb="$(df -kP "$dir" 2>/dev/null | awk 'NR==2{print $4}')"
-  case "$avail_kb" in ''|*[!0-9]*) avail_kb=999999 ;; esac
-  if [ "$to" = "flash" ] && [ "$avail_kb" -lt 10240 ]; then
-    echo "闪存只剩 ${avail_kb}KB，不够装精简内核（预留 10MB），没硬塞。" >&2
-    echo "可选：install-core --confirm --to memory（装内存，重启没）或 --to external:<已挂载目录>。" >&2
-    return 1; fi
   asset="$slug-slim-$arch"
   base="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$slug-slim-$ver"
   tmpd="$(mktemp -d 2>/dev/null || echo /tmp/clash-core.$$)"
@@ -472,6 +479,8 @@ do_install_core(){ confirm=0; to="flash"
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     rm -rf "$tmpd"; echo "sha256 校验不过，没安装（期望 $want 实际 $got）。" >&2; return 1; fi
   echo "sha256 校验通过。"
+  if [ "$to" = "flash" ] && ! flash_fits_core "$dir" "$tmpd/$asset"; then
+    rm -rf "$tmpd"; return 1; fi
   if ! cp "$tmpd/$asset" "$tmpd/$binname" || [ ! -s "$tmpd/$binname" ]; then
     rm -rf "$tmpd"; echo "安装失败。" >&2; return 1; fi
   chmod +x "$tmpd/$binname"

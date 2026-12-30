@@ -2110,6 +2110,10 @@ extras_run install gost >/dev/null 2>&1; [ $? -ne 0 ] \
   && ok "extras 按需拉取+校验+确认" || bad "extras 按需拉取+校验+确认"
 extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
   && ok "extras 删除组件" || bad "extras 删除组件"
+! grep -q '预留 10MB' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \
+  && grep -q 'flash_fits "$base" "$(asset_kb' "$ROOT/tools/extras/extras.sh" \
+  && grep -q 'flash_fits_core "$dir"' "$ROOT/tools/clash-card/clash-card.sh" \
+  && ok "闪存按包大小+1MB余量判断（不一刀切预留10MB）" || bad "闪存预留判断"
 ! grep -q 'asset="[^"]*slim-[^"]*\$ver' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \
   && ok "Extras 资产名无版本号（版本号只在 Release Tag）" || bad "Extras 资产名带版本号"
 grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
