@@ -2226,3 +2226,6 @@ check "service-watchdog 可选服务保存" env RUINYAN_ROUTER_CONFIG="$RP_TMP/c
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
+
+# firmware-plus 固件交互地基
+[ -f tools/firmware-plus/firmware-plus.sh ] && grep -q "confirm window" tools/firmware-plus/firmware-plus.sh && grep -q firmware-plus tools/web-ui/www/cgi-bin/api.sh && ok "firmware-plus 回滚/注册表/钩子" || bad "firmware-plus"

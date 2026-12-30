@@ -192,7 +192,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -222,7 +222,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch) echo '*/10 * * * *' ;;
         config-backup|git-sync|cloud-sync|dns-record) echo '17 * * * *' ;;
         cert-manager|update-sentinel|notify-center) echo '27 5 * * *' ;;
-        config-rollback) echo '37 3 * * *' ;;
+        config-rollback|firmware-plus) echo '37 3 * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
         firmware-ssh-check) echo '37 4 * * *' ;;
@@ -300,7 +300,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -899,10 +899,14 @@ case "$action" in
                     presence:enable|presence:disable|presence:check|\
                     family-home:enable|family-home:disable|family-home:summary|family-home:clip-get|\
                     traffic-insight:enable|traffic-insight:disable|traffic-insight:sample|traffic-insight:report|\
-                    migrate:enable|migrate:disable|migrate:export) set -- "$top" ;;
-                    cert-manager:add|cert-manager:remove|lan-sentinel:ignore|service-watchdog:restart) set -- "$top" "$a1" ;;
+                    migrate:enable|migrate:disable|migrate:export|\
+                    firmware-plus:enable|firmware-plus:disable|firmware-plus:status|firmware-plus:diff|firmware-plus:apply|firmware-plus:confirm|firmware-plus:revert|firmware-plus:registry|firmware-plus:hook-list|firmware-plus:slot-list|firmware-plus:profile-list|firmware-plus:health|firmware-plus:policy|firmware-plus:backup-preview|firmware-plus:intercept-stats|firmware-plus:catalog|firmware-plus:logs) set -- "$top" ;;
+                    cert-manager:add|cert-manager:remove|lan-sentinel:ignore|service-watchdog:restart|firmware-plus:hook-run|firmware-plus:frag-preview|firmware-plus:slot-remove) set -- "$top" "$a1" ;;
                     config-rollback:restore-dry|config-rollback:restore-confirm|migrate:import-dry|migrate:import-confirm) set -- "$top" "$a1" ;;
                     family-home:clip-set) set -- clip-set "$a1" ;;
+                    firmware-plus:stage|firmware-plus:slot-set|firmware-plus:profile-pause|firmware-plus:profile-bonus) set -- "$top" "$a1" "$a2" ;;
+                    firmware-plus:guest-check) set -- guest-check "$a1" "$a2" "$a3" ;;
+                    firmware-plus:profile-add) set -- profile-add "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" ;;
                     family-home:link-add) set -- link-add "$a1" "$a2" ;;
                     git-sync:set-provider) set -- set provider "$a1" ;;
                     git-sync:set-repo) set -- set repo "$a1" ;;
