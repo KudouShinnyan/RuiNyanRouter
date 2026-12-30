@@ -9,7 +9,7 @@ CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
 CONF="$CONFIG_DIR/$TOOL.conf"
 EXTRAS_DIR="${EXTRAS_DIR:-/data/extras}"
-COMPONENTS="clash-mihomo sing-box adguardhome xray hysteria mosdns smartdns frp cloudflared easytier zerotier aria2 qbittorrent-nox transmission openlist filebrowser syncthing webdav shadowsocks-rust iperf3 tcpdump ttyd socat gost udpxy minidlna wireguard-tools mihoyo-helper wos-redeem"
+COMPONENTS="clash-mihomo sing-box adguardhome xray hysteria mosdns smartdns frp cloudflared easytier zerotier aria2 qbittorrent-nox transmission openlist filebrowser syncthing webdav shadowsocks-rust iperf3 tcpdump ttyd socat gost udpxy minidlna wireguard-tools mihoyo-helper wos-redeem subscribe-watch stock-watch"
 
 kv_get() {
     if [ -f "$1" ]; then
