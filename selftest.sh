@@ -2184,5 +2184,45 @@ echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
   && grep -q 'signinNow' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'signin-enable' "$ROOT/tools/mihoyo-helper/mihoyo-helper.sh" \
   && ok "米哈游助手四卡排前+默认关+签到+清单+网页四语+爱发电" || bad "米哈游助手四卡"
+# subscribe-watch/stock-watch 两卡：默认关、二进制没装明说、清单、网页四语
+SW_T="$TMP/subscribe-watch-test"; mkdir -p "$SW_T/cfg"
+out="$(RUINYAN_ROUTER_CONFIG="$SW_T/cfg" SUBSCRIBE_WATCH_BIN= EXTRAS_DIR="$SW_T/none" sh "$ROOT/tools/subscribe-watch/subscribe-watch.sh" status)"
+echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
+  && out2="$(RUINYAN_ROUTER_CONFIG="$SW_T/cfg" STOCK_WATCH_BIN= EXTRAS_DIR="$SW_T/none" sh "$ROOT/tools/stock-watch/stock-watch.sh" status)" \
+  && echo "$out2" | grep -q 'enabled=0' && echo "$out2" | grep -q 'bin=missing' \
+  && grep -q 'subscribe-watch stock-watch' "$ROOT/tools/extras/extras.sh" \
+  && grep -q 'stock-watch:add' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"tool-subscribe-watch"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-stock-watch"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"tool-stock-watch"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q '"subscribe-watch","stock-watch"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "订阅巡检/股票盯盘两卡默认关+清单+网页四语" || bad "订阅巡检/股票盯盘两卡"
+
+# --- router-plus：Git同步+12点子，默认关/预览/快照/迁移不带敏感 ---
+RP_TMP="$TMP/router-plus"; mkdir -p "$RP_TMP/config"
+echo "enabled=1" > "$RP_TMP/config/net-monitor.conf"
+echo "dummy=placeholder" > "$RP_TMP/config/notify.conf"
+printf 'IP HW Flags HWaddr Mask Dev\n1.1.1.2 0x1 0x2 aa:bb:cc:dd:ee:ff * br-lan\n' > "$RP_TMP/arp"
+rp() { env RUINYAN_ROUTER_CONFIG="$RP_TMP/config" RUINYAN_ROUTER_STATE="$RP_TMP/state" \
+  RUINYAN_ROUTER_LOG="$RP_TMP/log" RUINYAN_BACKUP_DIR="$RP_TMP/backup" PROC_NET_ARP="$RP_TMP/arp" \
+  sh "$ROOT/tools/$1/$1.sh" "$2" ${3:+"$3"}; }
+for m in git-sync cloud-sync cert-manager dns-record update-sentinel notify-center \
+  config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate; do
+  check "router-plus $m status" rp "$m" status
+  out="$(rp "$m" tick)"; case "$out" in *默认关*) ok "router-plus $m tick默认关" ;; *) bad "router-plus $m tick默认关" ;; esac
+done
+out="$(rp git-sync preview)"; case "$out" in *manifest.txt*敏感*) ok "git-sync 预览" ;; *) bad "git-sync 预览" ;; esac
+rp family-home clip-set hello >/dev/null
+out="$(rp family-home summary)"; case "$out" in *hello*) ok "family-home 剪贴板" ;; *) bad "family-home 剪贴板" ;; esac
+rp presence set "people=me=aa:bb:cc:dd:ee:ff" >/dev/null 2>&1 || \
+  env RUINYAN_ROUTER_CONFIG="$RP_TMP/config" sh "$ROOT/tools/presence/presence.sh" set people "me=aa:bb:cc:dd:ee:ff" >/dev/null
+out="$(rp presence check)"; case "$out" in *home*) ok "presence 在家" ;; *) bad "presence 在家" ;; esac
+check "config-rollback 快照" rp config-rollback snapshot
+check "migrate 导出" rp migrate export
+if tar -xzOf "$RP_TMP"/backup/ruinyan-migrate-*.tar.gz ./config/notify.conf >/dev/null 2>&1; then
+  bad "迁移包不带敏感配置"; else ok "迁移包不带敏感配置"; fi
+check "service-watchdog 可选服务保存" env RUINYAN_ROUTER_CONFIG="$RP_TMP/config" \
+  sh "$ROOT/tools/service-watchdog/service-watchdog.sh" set services "web-ui dnsmasq"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

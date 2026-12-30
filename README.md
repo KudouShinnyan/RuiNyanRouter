@@ -58,6 +58,7 @@
 | USB/Samba/FTP | 已⁠实⁠装<br>默⁠认⁠关 | `tools/usb-share/`，外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
 | VPN 客户端 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/vpn-client/`，已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
 | 固件版本检查 | 已⁠实⁠装 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
+| Git 同步+12 点子 | 已实装<br>默认关 | `tools/router-plus/` 一份 shell 共用：Git 同步/云同步/证书/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
 | 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
 | 软件包 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 | 米哈游助手（自动兑换+签到） | 已实装<br>默认关 | `tools/genshin-helper/` 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」）、手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |

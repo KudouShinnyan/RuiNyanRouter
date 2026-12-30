@@ -192,7 +192,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -215,12 +215,14 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control) echo '* * * * *' ;;
-        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos) echo '*/5 * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch) echo '* * * * *' ;;
+        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos|service-watchdog|lan-sentinel|presence|traffic-insight) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
-        ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem) echo '*/10 * * * *' ;;
-        config-backup) echo '17 * * * *' ;;
+        ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch) echo '*/10 * * * *' ;;
+        config-backup|git-sync|cloud-sync|dns-record) echo '17 * * * *' ;;
+        cert-manager|update-sentinel|notify-center) echo '27 5 * * *' ;;
+        config-rollback) echo '37 3 * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
         firmware-ssh-check) echo '37 4 * * *' ;;
@@ -298,7 +300,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -720,7 +722,7 @@ case "$action" in
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
                     extras:enable|extras:install|extras:uninstall|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
-                    router-ssh:install)
+                    router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 开关类工具未启用只许 enable，其余操作先启用；
@@ -885,6 +887,37 @@ case "$action" in
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
+                    git-sync:enable|git-sync:disable|git-sync:preview|git-sync:push|git-sync:pull-preview|\
+                    cloud-sync:enable|cloud-sync:disable|cloud-sync:upload|cloud-sync:download-preview|\
+                    cert-manager:enable|cert-manager:disable|cert-manager:check|cert-manager:renew|\
+                    dns-record:enable|dns-record:disable|dns-record:check|dns-record:update|\
+                    update-sentinel:enable|update-sentinel:disable|update-sentinel:check|\
+                    notify-center:enable|notify-center:disable|notify-center:summary|notify-center:test|\
+                    config-rollback:enable|config-rollback:disable|config-rollback:snapshot|config-rollback:list|\
+                    service-watchdog:enable|service-watchdog:disable|service-watchdog:check|\
+                    lan-sentinel:enable|lan-sentinel:disable|lan-sentinel:check|lan-sentinel:known|\
+                    presence:enable|presence:disable|presence:check|\
+                    family-home:enable|family-home:disable|family-home:summary|family-home:clip-get|\
+                    traffic-insight:enable|traffic-insight:disable|traffic-insight:sample|traffic-insight:report|\
+                    migrate:enable|migrate:disable|migrate:export) set -- "$top" ;;
+                    cert-manager:add|cert-manager:remove|lan-sentinel:ignore|service-watchdog:restart) set -- "$top" "$a1" ;;
+                    config-rollback:restore-dry|config-rollback:restore-confirm|migrate:import-dry|migrate:import-confirm) set -- "$top" "$a1" ;;
+                    family-home:clip-set) set -- clip-set "$a1" ;;
+                    family-home:link-add) set -- link-add "$a1" "$a2" ;;
+                    git-sync:set-provider) set -- set provider "$a1" ;;
+                    git-sync:set-repo) set -- set repo "$a1" ;;
+                    git-sync:set-token) set -- set token "$a1" ;;
+                    cloud-sync:set-url) set -- set url "$a1" ;;
+                    cloud-sync:set-user) set -- set user "$a1" ;;
+                    cloud-sync:set-pass) set -- set pass "$a1" ;;
+                    dns-record:set-name) set -- set name "$a1" ;;
+                    dns-record:set-token) set -- set token "$a1" ;;
+                    dns-record:set-zone) set -- set zone_id "$a1" ;;
+                    dns-record:set-record) set -- set record_id "$a1" ;;
+                    dns-record:set-url) set -- set url "$a1" ;;
+                    service-watchdog:set-services) set -- set services "$a1" ;;
+                    presence:set-people) set -- set people "$a1" ;;
+                    traffic-insight:set-limit) set -- set limit_mb "$a1" ;;
                     genshin-helper:enable|genshin-helper:disable|genshin-helper:poll|genshin-helper:signin|genshin-helper:signin-enable|genshin-helper:signin-disable|genshin-helper:results|genshin-helper:mail-enable|genshin-helper:mail-disable|\
                     starrail-helper:enable|starrail-helper:disable|starrail-helper:poll|starrail-helper:signin|starrail-helper:signin-enable|starrail-helper:signin-disable|starrail-helper:results|starrail-helper:mail-enable|starrail-helper:mail-disable|\
                     zzz-helper:enable|zzz-helper:disable|zzz-helper:poll|zzz-helper:signin|zzz-helper:signin-enable|zzz-helper:signin-disable|zzz-helper:results|zzz-helper:mail-enable|zzz-helper:mail-disable|\
@@ -912,8 +945,15 @@ case "$action" in
                     wos-redeem:mail-set-interval|wjdr-redeem:mail-set-interval) set -- mail-set-interval "$a1" ;;
                     wos-redeem:mail-set|wjdr-redeem:mail-set) set -- mail-set "$a1" "" "$a2" "$a3" "" "" ;;
                     wos-redeem:mail-set-pass|wjdr-redeem:mail-set-pass) set -- mail-set-pass-stdin "$a1" ;;
+                    subscribe-watch:enable|subscribe-watch:disable|subscribe-watch:poll|subscribe-watch:results|\
+                    stock-watch:enable|stock-watch:disable|stock-watch:poll|stock-watch:results) set -- "$top" ;;
+                    subscribe-watch:add) set -- add "$a1" "$a2" ;;
+                    subscribe-watch:remove) set -- remove "$a1" ;;
+                    subscribe-watch:set-interval) set -- set-interval "$a1" ;;
+                    stock-watch:add) set -- add "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" ;;
+                    stock-watch:remove) set -- remove "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
-                    router-ssh:install) set -- ;;
+                    router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
                     web-ui:status) set -- status ;;
                     *) fail 400 "不支持的操作" ;;
                 esac

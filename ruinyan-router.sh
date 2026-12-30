@@ -111,7 +111,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -207,6 +207,21 @@ case "${1:-help}" in
         echo "bh3-helper        已实装（默认关，崩坏三自动兑换+签到，二进制在 Extras）"
         echo "wos-redeem        已实装（默认关，寒霜自动兑换，二进制在 Extras）"
         echo "wjdr-redeem       已实装（默认关，无尽自动兑换，二进制在 Extras）"
+        echo "subscribe-watch   已实装（默认关，订阅巡检，二进制在 Extras）"
+        echo "stock-watch       已实装（默认关，股票盯盘只提醒不下单，二进制在 Extras）"
+                echo "git-sync           已实装（默认关，Git 仓库同步）"
+        echo "cloud-sync         已实装（默认关，云同步）"
+        echo "cert-manager       已实装（默认关，证书管家）"
+        echo "dns-record         已实装（默认关，DNS 记录管家）"
+        echo "update-sentinel    已实装（默认关，更新哨兵）"
+        echo "notify-center      已实装（默认关，通知中心）"
+        echo "config-rollback    已实装（默认关，配置确认/回滚）"
+        echo "service-watchdog   已实装（默认关，服务看门狗（按需勾选））"
+        echo "lan-sentinel       已实装（默认关，局域网哨兵）"
+        echo "presence           已实装（默认关，在家/离家）"
+        echo "family-home        已实装（默认关，家庭首页）"
+        echo "traffic-insight    已实装（默认关，流量洞察）"
+        echo "migrate            已实装（默认关，一键迁移）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -260,6 +275,21 @@ case "${1:-help}" in
     bh3-helper) shift; forward bh3-helper "$@" ;;
     wos-redeem) shift; forward wos-redeem "$@" ;;
     wjdr-redeem) shift; forward wjdr-redeem "$@" ;;
+    subscribe-watch) shift; forward subscribe-watch "$@" ;;
+    stock-watch) shift; forward stock-watch "$@" ;;
+    git-sync) shift; forward git-sync "$@" ;;
+    cloud-sync) shift; forward cloud-sync "$@" ;;
+    cert-manager) shift; forward cert-manager "$@" ;;
+    dns-record) shift; forward dns-record "$@" ;;
+    update-sentinel) shift; forward update-sentinel "$@" ;;
+    notify-center) shift; forward notify-center "$@" ;;
+    config-rollback) shift; forward config-rollback "$@" ;;
+    service-watchdog) shift; forward service-watchdog "$@" ;;
+    lan-sentinel) shift; forward lan-sentinel "$@" ;;
+    presence) shift; forward presence "$@" ;;
+    family-home) shift; forward family-home "$@" ;;
+    traffic-insight) shift; forward traffic-insight "$@" ;;
+    migrate) shift; forward migrate "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
