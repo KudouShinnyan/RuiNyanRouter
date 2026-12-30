@@ -104,11 +104,11 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     if [ "$to" = "flash" ] && [ "$avail_kb" -lt 10240 ]; then
         echo "闪存只剩 ${avail_kb}KB，不够装（预留 10MB），没硬塞。可选 --mode ram 或 --to external:<已挂载目录>。" >&2
         return 1; fi
-    asset="$comp-slim-$a-$ver.gz"
+    asset="$comp-slim-$a-$ver"
     urlbase="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$comp-slim-$ver"
     tmpd="$(mktemp -d 2>/dev/null || echo /tmp/extras.$$ )"; mkdir -p "$tmpd"
     if ! fetch_mirrored "$urlbase/$asset.sha256" "$tmpd/$asset.sha256"; then
-        asset="$comp-slim-$a-$ver.tar.gz"
+        asset="$comp-slim-$a-$ver.tar"
         if ! fetch_mirrored "$urlbase/$asset.sha256" "$tmpd/$asset.sha256"; then
             rm -rf "$tmpd"; echo "$comp $ver 资产还没发布或拉不到（镜像+直连都试过），没装。" >&2; return 1
         fi
@@ -121,9 +121,9 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
         rm -rf "$tmpd"; echo "sha256 校验不过，没安装。" >&2; return 1; fi
     dest="$base/$comp"; mkdir -p "$dest"
     case "$asset" in
-        *.tar.gz) tar -xzf "$tmpd/$asset" -C "$dest" 2>/dev/null || { rm -rf "$tmpd"; echo "解压失败，没安装。" >&2; return 1; } ;;
-        *) gzip -dc "$tmpd/$asset" > "$dest/$comp" 2>/dev/null && chmod +x "$dest/$comp" \
-             || { rm -rf "$tmpd"; echo "解压失败，没安装。" >&2; return 1; } ;;
+        *.tar) tar -xf "$tmpd/$asset" -C "$dest" 2>/dev/null || { rm -rf "$tmpd"; echo "解包失败，没安装。" >&2; return 1; } ;;
+        *) cp "$tmpd/$asset" "$dest/$comp" && chmod +x "$dest/$comp" \
+             || { rm -rf "$tmpd"; echo "安装失败。" >&2; return 1; } ;;
     esac
     rm -rf "$tmpd"
     # 切换模式清理旧位置

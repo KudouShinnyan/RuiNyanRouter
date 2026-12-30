@@ -460,7 +460,7 @@ do_install_core(){ confirm=0; to="flash"
     echo "闪存只剩 ${avail_kb}KB，不够装精简内核（预留 10MB），没硬塞。" >&2
     echo "可选：install-core --confirm --to memory（装内存，重启没）或 --to external:<已挂载目录>。" >&2
     return 1; fi
-  asset="$slug-slim-$arch-$ver.gz"
+  asset="$slug-slim-$arch-$ver"
   base="https://github.com/KudouShinnyan/RuiNyanRouter-Extras/releases/download/$slug-slim-$ver"
   tmpd="$(mktemp -d 2>/dev/null || echo /tmp/clash-core.$$)"
   mkdir -p "$tmpd"
@@ -472,8 +472,8 @@ do_install_core(){ confirm=0; to="flash"
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     rm -rf "$tmpd"; echo "sha256 校验不过，没安装（期望 $want 实际 $got）。" >&2; return 1; fi
   echo "sha256 校验通过。"
-  if ! gzip -dc "$tmpd/$asset" > "$tmpd/$binname" 2>/dev/null || [ ! -s "$tmpd/$binname" ]; then
-    rm -rf "$tmpd"; echo "解压失败，没安装。" >&2; return 1; fi
+  if ! cp "$tmpd/$asset" "$tmpd/$binname" || [ ! -s "$tmpd/$binname" ]; then
+    rm -rf "$tmpd"; echo "安装失败。" >&2; return 1; fi
   chmod +x "$tmpd/$binname"
   if ! { "$tmpd/$binname" -v || "$tmpd/$binname" version; } >/dev/null 2>&1; then
     rm -rf "$tmpd"; echo "内核跑不起来（架构不匹配或资产损坏），没安装。" >&2; return 1; fi
