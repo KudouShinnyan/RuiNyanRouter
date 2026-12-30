@@ -298,6 +298,9 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <p><button class="act" id="rr-uninstall" data-i18n="rrUninstallTitle">卸载 RuiNyanRouter</button></p>
 <p id="rr-uninstall-msg"></p>
 </div>
+<div class="card"><h3 data-i18n="aboutTitle">关于</h3>
+<p class="muted">RuiNyanRouter · <a href="https://afdian.com/a/RuiNyan" target="_blank" rel="noopener" data-i18n="aboutSupport">爱发电支持</a></p>
+</div>
 <div id="cards-config"></div>
 </section>
 </div></div>
@@ -397,7 +400,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
 "tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
 "tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转，恢复默认先预览。",
-"tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
+"tool-genshin-redeem":"原神自动兑换","desc-genshin-redeem":"巡查官方兑换码源，新码自动兑；渠道/cookie登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-redeem。","tool-starrail-redeem":"星铁自动兑换","desc-starrail-redeem":"巡查官方兑换码源，新码自动兑；渠道/cookie登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-redeem。","tool-zzz-redeem":"绝区零自动兑换","desc-zzz-redeem":"巡查官方兑换码源，新码自动兑；渠道/cookie登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-redeem。","tool-bh3-redeem":"崩坏三自动兑换","desc-bh3-redeem":"巡查官方兑换码源，新码自动兑；渠道/cookie登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-redeem。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
 "tool-temp-alert":"温度告警","desc-temp-alert":"温度过阈提醒，没传感器明说未知。",
 "tool-exposure-audit":"暴露审计","desc-exposure-audit":"只查 UPnP/敏感端口暴露，不自动改。",
 "tool-firmware-ssh-check":"固件/SSH 固化检测","desc-firmware-ssh-check":"固件变了提醒复查 SSH 固化。",
@@ -1025,6 +1028,18 @@ const TOOL_META={
 "extras":{fields:[["component","fieldExtrasComponent","text",""]],
  ops:[["list","extrasList"],["install","extrasInstall",1,["component"]],
  ["uninstall","extrasUninstall",1,["component"]]]},
+"genshin-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],
+ ["@act","optOtherOps",0,[["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"starrail-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],
+ ["@act","optOtherOps",0,[["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"zzz-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],
+ ["@act","optOtherOps",0,[["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"bh3-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],
+ ["@act","optOtherOps",0,[["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
 "wos-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWos","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
  ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],
  ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
@@ -1065,7 +1080,7 @@ const PAGE_TOOLS={
  proxy:["clash-card"],
  extras:["extras"],
  files:["file-share","usb-share","config-backup","pxe"],
- tools:["speedtest","log-viewer","custom-scripts","led-control","scheduled-reboot","mqtt","temp-alert","power-notify","firmware-ssh-check","wos-redeem","wjdr-redeem"],
+ tools:["speedtest","log-viewer","custom-scripts","led-control","scheduled-reboot","mqtt","temp-alert","power-notify","firmware-ssh-check","genshin-redeem","starrail-redeem","zzz-redeem","bh3-redeem","wos-redeem","wjdr-redeem"],
  config:["firmware-api","router-ssh","firmware-update"]};
 const FORM_PAGES=new Set(["proxy","extras"]);
 const PKG_GROUPS=[
@@ -1073,13 +1088,13 @@ const PKG_GROUPS=[
  ["pkgGroupProxy",["clash-mihomo","sing-box","xray","hysteria","shadowsocks-rust","gost"]],
  ["pkgGroupDns",["adguardhome","mosdns","smartdns"]],
  ["pkgGroupFiles",["aria2","qbittorrent-nox","transmission","openlist","filebrowser","syncthing","webdav","minidlna"]],
- ["pkgGroupTools",["iperf3","tcpdump","ttyd","socat","udpxy","wos-redeem"]]];
+ ["pkgGroupTools",["iperf3","tcpdump","ttyd","socat","udpxy","mihoyo-redeem","wos-redeem"]]];
 const PKG_PIN=["tailscale","clash-mihomo","sing-box"];
 const PKG_USE_PAGE={"adguardhome":"network","mosdns":"network","smartdns":"network",
  "frp":"network","cloudflared":"network","easytier":"network","zerotier":"network","wireguard-tools":"network",
  "xray":"proxy","hysteria":"proxy","shadowsocks-rust":"proxy","gost":"proxy",
  "aria2":"files","transmission":"files","openlist":"files","filebrowser":"files","syncthing":"files","webdav":"files","minidlna":"files",
- "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools"};
+ "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-redeem":"tools","wos-redeem":"tools"};
 const PKG_UI_PORT={"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
 function pkgInstalledMap(it){
   const installed={},modes={},sizes={};

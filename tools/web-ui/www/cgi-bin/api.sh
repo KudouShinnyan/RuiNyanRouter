@@ -192,7 +192,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh wos-redeem wjdr-redeem"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-redeem starrail-redeem zzz-redeem bh3-redeem wos-redeem wjdr-redeem"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -219,7 +219,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
-        ddns|wos-redeem|wjdr-redeem) echo '*/10 * * * *' ;;
+        ddns|genshin-redeem|starrail-redeem|zzz-redeem|bh3-redeem|wos-redeem|wjdr-redeem) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
@@ -298,7 +298,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|wos-redeem|wjdr-redeem) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-redeem|starrail-redeem|zzz-redeem|bh3-redeem|wos-redeem|wjdr-redeem) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -885,6 +885,20 @@ case "$action" in
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
+                    genshin-redeem:enable|genshin-redeem:disable|genshin-redeem:poll|genshin-redeem:results|genshin-redeem:mail-enable|genshin-redeem:mail-disable|\
+                    starrail-redeem:enable|starrail-redeem:disable|starrail-redeem:poll|starrail-redeem:results|starrail-redeem:mail-enable|starrail-redeem:mail-disable|\
+                    zzz-redeem:enable|zzz-redeem:disable|zzz-redeem:poll|zzz-redeem:results|zzz-redeem:mail-enable|zzz-redeem:mail-disable|\
+                    bh3-redeem:enable|bh3-redeem:disable|bh3-redeem:poll|bh3-redeem:results|bh3-redeem:mail-enable|bh3-redeem:mail-disable) set -- "$top" ;;
+                    genshin-redeem:redeem|starrail-redeem:redeem|zzz-redeem:redeem|bh3-redeem:redeem) set -- redeem "$a1" ;;
+                    genshin-redeem:cookie-add|starrail-redeem:cookie-add|zzz-redeem:cookie-add|bh3-redeem:cookie-add) set -- cookie-add-stdin "$a1" "$a2" ;;
+                    genshin-redeem:player-remove|starrail-redeem:player-remove|zzz-redeem:player-remove|bh3-redeem:player-remove) set -- player-remove "$a1" ;;
+                    genshin-redeem:source-add|starrail-redeem:source-add|zzz-redeem:source-add|bh3-redeem:source-add) set -- source-add "$a1" "$a2" ;;
+                    genshin-redeem:source-remove|starrail-redeem:source-remove|zzz-redeem:source-remove|bh3-redeem:source-remove) set -- source-remove "$a1" ;;
+                    genshin-redeem:source-check|starrail-redeem:source-check|zzz-redeem:source-check|bh3-redeem:source-check) set -- source-check "$a1" ;;
+                    genshin-redeem:mail-scan|starrail-redeem:mail-scan|zzz-redeem:mail-scan|bh3-redeem:mail-scan) set -- mail-scan --force ;;
+                    genshin-redeem:mail-set-interval|starrail-redeem:mail-set-interval|zzz-redeem:mail-set-interval|bh3-redeem:mail-set-interval) set -- mail-set-interval "$a1" ;;
+                    genshin-redeem:mail-set|starrail-redeem:mail-set|zzz-redeem:mail-set|bh3-redeem:mail-set) set -- mail-set "$a1" "" "$a2" "$a3" "" "" ;;
+                    genshin-redeem:mail-set-pass|starrail-redeem:mail-set-pass|zzz-redeem:mail-set-pass|bh3-redeem:mail-set-pass) set -- mail-set-pass-stdin "$a1" ;;
                     wos-redeem:enable|wos-redeem:disable|wos-redeem:poll|wos-redeem:results|wos-redeem:mail-enable|wos-redeem:mail-disable|\
                     wjdr-redeem:enable|wjdr-redeem:disable|wjdr-redeem:poll|wjdr-redeem:results|wjdr-redeem:mail-enable|wjdr-redeem:mail-disable) set -- "$top" ;;
                     wos-redeem:redeem|wjdr-redeem:redeem) set -- redeem "$a1" ;;

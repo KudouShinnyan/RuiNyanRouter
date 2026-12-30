@@ -2163,5 +2163,19 @@ echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
   && grep -q '"tool-wjdr-redeem"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"mailEnable"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && ok "寒霜/无尽自动兑换两卡默认关+清单+网页四语" || bad "寒霜/无尽自动兑换两卡"
+# mihoyo-redeem 四卡：排寒霜无尽前、默认关、二进制没装明说、清单、网页四语、爱发电关于
+MR_T="$TMP/mihoyo-redeem-test"; mkdir -p "$MR_T/cfg"
+out="$(RUINYAN_ROUTER_CONFIG="$MR_T/cfg" MIHOYO_REDEEM_BIN= EXTRAS_DIR="$MR_T/none" sh "$ROOT/tools/genshin-redeem/genshin-redeem.sh" status)"
+echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
+  && out2="$(RUINYAN_ROUTER_CONFIG="$MR_T/cfg" sh "$ROOT/tools/bh3-redeem/bh3-redeem.sh" status)" \
+  && echo "$out2" | grep -q 'game=bh3' \
+  && grep -q 'mihoyo-redeem wos-redeem' "$ROOT/tools/extras/extras.sh" \
+  && grep -q 'genshin-redeem:mail-scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"tool-genshin-redeem"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-bh3-redeem"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"tool-zzz-redeem"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q '"genshin-redeem","starrail-redeem","zzz-redeem","bh3-redeem","wos-redeem","wjdr-redeem"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'afdian.com/a/RuiNyan' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "米哈游自动兑换四卡排前+默认关+清单+网页四语+爱发电" || bad "米哈游自动兑换四卡"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
