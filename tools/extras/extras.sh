@@ -36,7 +36,8 @@ usage() { cat <<EOF
 用法: extras.sh <命令>
   status                 状态（默认关、已装组件与体积）
   enable|disable         开关本卡（默认关）
-  list                   组件清单（已装/未装，状态以 Extras 仓为准）
+  list                   组件清单（已装/未装/最新版/有无更新，读缓存）
+  check-updates          查 Extras Releases 最新版并缓存（列表显示更新）
   install <组件> --confirm [--mode flash|ram] [--to external:<目录>]
                          按需拉取（镜像优先+sha256）；flash 装 /data 重启还在，
                          ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件），
@@ -103,6 +104,33 @@ latest_version() { # <组件> -> 版本（查 Extras Releases 最新匹配 tag�
         rm -f "$tmp"; [ -n "$v" ] && { echo "$v"; return 0; }
     fi
     rm -f "$tmp"; return 1
+}
+
+RELEASE_CACHE="$STATE_DIR/extras-releases.tsv"
+# 一次查 Releases 全部 tag 并缓存，列表只读缓存不联网；没出包明说。
+do_check_updates(){
+  api="https://api.github.com/repos/KudouShinnyan/RuiNyanRouter-Extras/releases?per_page=100"
+  tmp="$(mktemp 2>/dev/null || echo /tmp/extras-api.$$)"; out="$(mktemp 2>/dev/null || echo /tmp/extras-rel.$$)"; : > "$out"
+  if [ -n "${EXTRAS_RELEASES_FILE:-}" ]; then cp "$EXTRAS_RELEASES_FILE" "$tmp" 2>/dev/null || { echo "查更新失败：读不到样本" >&2; return 1; }
+  elif ! fetch_one "$api" "$tmp"; then rm -f "$tmp" "$out"; echo "查更新失败：连不上 GitHub，列表保留旧缓存。" >&2; return 1; fi
+  for c in $COMPONENTS; do
+    v="$(grep -o "\"tag_name\": *\"$c-slim-[^\"]*\"" "$tmp" | head -n 1 | sed "s/.*$c-slim-//; s/\"$//")"
+    printf '%s\t%s\n' "$c" "$v" >> "$out"
+  done
+  mkdir -p "$STATE_DIR"; mv "$out" "$RELEASE_CACHE"; rm -f "$tmp"
+  echo "已查 Extras Releases（缓存 $RELEASE_CACHE）："
+  print_updates
+}
+latest_cached(){ [ -f "$RELEASE_CACHE" ] && awk -F'\t' -v c="$1" '$1==c{print $2; exit}' "$RELEASE_CACHE"; }
+print_updates(){
+  for c in $COMPONENTS; do
+    lat="$(latest_cached "$c")"; cur="$(cfg_get "installed_$c" '')"
+    if [ -z "$lat" ]; then echo "latest_$c="; echo "published_$c=0"; echo "update_$c=0"; echo "$c 未出包"
+    else echo "latest_$c=$lat"; echo "published_$c=1"
+      if [ -n "$cur" ] && [ "$cur" != "$lat" ]; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
+      else echo "update_$c=0"; echo "$c 最新 $lat${cur:+（已装 $cur）}"; fi
+    fi
+  done
 }
 do_install() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp（list 看清单）" >&2; return 2; }
@@ -234,7 +262,7 @@ case "${1:-status}" in
                 d="$(cfg_get "dir_$c" '')"
                 [ -n "$d" ] && [ -d "$d" ] && echo "size_kb_$c=$(du -sk "$d" 2>/dev/null | awk '{print $1}')"
             fi
-        done ;;
+        done; print_updates ;;
     enable) cfg_set enabled 1; echo "extras 已启用（可按需拉取组件，组件不会自动启动）。" ;;
     disable) cfg_set enabled 0; echo "extras 已关闭。" ;;
     list) for c in $COMPONENTS; do
@@ -243,9 +271,11 @@ case "${1:-status}" in
                 d="$(cfg_get "dir_$c" '')"; kb=0
                 [ -n "$d" ] && [ -d "$d" ] && kb="$(du -sk "$d" 2>/dev/null | awk '{print $1}')"
                 echo "$c 已装 $v 模式=$(cfg_get "mode_$c" flash) ${kb}KB"
-            else echo "$c 未装"; fi
+            else lat="$(latest_cached "$c")"; if [ -f "$RELEASE_CACHE" ] && [ -z "$lat" ]; then echo "$c 未出包"; elif [ -n "$lat" ]; then echo "$c 未装 最新 $lat"; else echo "$c 未装"; fi; fi
         done
-        echo "状态/体积/砍留见 RuiNyanRouter-Extras 仓状态表；没出包的 install 会明说。" ;;
+        print_updates
+        echo "最新版读 check-updates 缓存；没出包不给安装。" ;;
+    check-updates) do_check_updates ;;
     install) shift; do_install "$@" ;;
     use-start|use-stop|use-status) do_use "$1" "${2:-}" ;;
     uninstall) shift; do_uninstall "$@" ;;

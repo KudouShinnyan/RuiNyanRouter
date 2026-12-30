@@ -2108,6 +2108,14 @@ extras_run install gost >/dev/null 2>&1; [ $? -ne 0 ] \
   && extras_run install gost --confirm >/dev/null && [ -x "$EX_T/extrasdir/gost/gost" ] \
   && extras_run list | grep -q 'gost 已装' \
   && ok "extras 按需拉取+校验+确认" || bad "extras 按需拉取+校验+确认"
+printf '[{"tag_name":"gost-slim-v9.9.9"}]' > "$EX_T/rel.json"
+EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'latest_gost=v9.9.9' \
+  && extras_run list | grep -q 'published_qbittorrent-nox=0' \
+  && grep -q 'pkgCheckUpdates' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'extras:check-updates' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && sh "$ROOT/tools/tailscale-card/tailscale-card.sh" exit-guide | grep -q 'Edit route settings' \
+  && grep -q 'data-ts-ann' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "软件包Releases更新+exit批准引导+异机标注" || bad "软件包Releases更新+exit批准引导+异机标注"
 extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
   && ok "extras 删除组件" || bad "extras 删除组件"
 ! grep -q '预留 10MB' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \

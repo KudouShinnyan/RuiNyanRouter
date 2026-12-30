@@ -522,9 +522,18 @@ cmd_set_exit_node() {
     v="${1:-}"
     case "$v" in
         off|"") ts_cli set --exit-node= && echo "exit node 已关" ;;
-        *[!0-9.]*) echo "exit node 要节点 IP，off 关" >&2; return 2 ;;
-        *) ts_cli set --exit-node="$v" && echo "exit node 已设 $v" ;;
+        advertise) ts_cli set --advertise-exit-node && echo "本机已广播为 exit node。还要批准：打开官网控制台 https://login.tailscale.com/admin/machines ，点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；批准前其他设备选不到它。" ;;
+        advertise-off) ts_cli set --advertise-exit-node=false && echo "本机 exit node 广播已关（控制台里已批准的也要在官网控制台撤）" ;;
+        *[!0-9.]*) echo "exit node 要节点 IP，off 关，advertise 广播本机" >&2; return 2 ;;
+        *) ts_cli set --exit-node="$v" && echo "exit node 已设 $v（对方须已在官网控制台批准 Use as exit node，没批准选了也不通）" ;;
     esac
+}
+cmd_exit_guide() {
+  echo "exit node 批准引导："
+  echo "1) 广播端：set-exit-node advertise（或网页点广播本机）"
+  echo "2) 批准：https://login.tailscale.com/admin/machines 点该机 ⋯ → Edit route settings → 勾 Use as exit node → Save"
+  echo "3) 使用端：网页 Exit node 下拉选它；没批准的节点不会出现在可选列表"
+  echo "子网路由同理：set-routes 广播后，控制台 Edit route settings 里逐条批准。"
 }
 
 usage() {
@@ -543,7 +552,8 @@ usage() {
   usage --json               节点/登录状态/子网路由/exit node（使用面）
   ping <节点IP或名>          ping 节点
   set-routes <CIDR|off>      广播子网路由（控制台批准后生效）
-  set-exit-node <IP|off>     设 exit node
+  set-exit-node <IP|off|advertise|advertise-off> 设/关/广播 exit node
+  exit-guide                 exit node 与子网路由控制台批准引导
   versions|check-update|rename|persist|stop|restart|self-update ...  原样转发 tailscale-start.sh
 EOF
 }
@@ -567,6 +577,7 @@ case "${1:-help}" in
     ping) shift; cmd_ping "$@" ;;
     set-routes) shift; cmd_set_routes "$@" ;;
     set-exit-node) shift; cmd_set_exit_node "$@" ;;
+    exit-guide) cmd_exit_guide ;;
     versions|check-update|rename|persist|stop|restart|self-update)
         native_present || { echo "脚本不在，先 install 首次引导。" >&2; exit 1; }
         sh "$SCRIPT" "$@"

@@ -720,7 +720,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
-                    extras:enable|extras:install|extras:uninstall|extras:use-start|extras:use-stop|\
+                    extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
@@ -883,7 +883,7 @@ case "$action" in
                     clash-card:set-core) set -- set core "$a1" ;;
                     clash-card:install-core) set -- install-core --confirm ;;
                     clash-card:uninstall-core) set -- uninstall-core --confirm ;;
-                    extras:enable|extras:disable|extras:list) set -- "$top" ;;
+                    extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
@@ -1403,7 +1403,7 @@ $cron_note"
             tailscale)
                 cmd="$(param cmd)"
                 case "$cmd" in
-                    install|check-update|update|uninstall|restart|stop|ping|routes|exit-node) ;;
+                    install|check-update|update|uninstall|restart|stop|ping|routes|exit-node|exit-advertise|annotate|dismiss) ;;
                     *) fail 400 "不支持的动作" ;;
                 esac
                 needs_confirm=0; extra=""
@@ -1474,9 +1474,14 @@ $cron_note"
                 elif [ "$cmd" = "routes" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
                     out="$(sh "$CARD" set-routes "$(param arg)" 2>&1)"; rc=$?
-                elif [ "$cmd" = "exit-node" ]; then
+                elif [ "$cmd" = "exit-node" ] || [ "$cmd" = "exit-advertise" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
-                    out="$(sh "$CARD" set-exit-node "$(param arg)" 2>&1)"; rc=$?
+                    if [ "$cmd" = "exit-advertise" ]; then out="$(sh "$CARD" set-exit-node advertise 2>&1)"; else out="$(sh "$CARD" set-exit-node "$(param arg)" 2>&1)"; fi; rc=$?
+                elif [ "$cmd" = "annotate" ]; then
+                    case "$(param arg2)" in docker|direct|official|ignore) ;; *) fail 400 "形态不对" ;; esac
+                    out="$(sh "$CARD" annotate "$(param arg)" "$(param arg2)" 2>&1)"; rc=$?
+                elif [ "$cmd" = "dismiss" ]; then
+                    out="$(sh "$CARD" dismiss "$(param arg)" 2>&1)"; rc=$?
                 elif [ "$cmd" = "restart" ] || [ "$cmd" = "stop" ]; then
                     [ "$(param confirm)" = "1" ] || fail 400 "这个动作要确认"
                     out="$(sh "$CARD" "$cmd" 2>&1)"; rc=$?

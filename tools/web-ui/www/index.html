@@ -335,7 +335,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
-const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
+const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
@@ -770,7 +770,10 @@ function render(){
         <div class="field-row"><label>${esc(dict.tsRoutes)}</label><span><input id="ts-routes" value="${esc(u.advertised_routes||"")}" placeholder="192.168.31.0/24">
         <button class="act ghost" data-ts-use="routes">${esc(dict.tsApply)}</button></span></div>
         <div class="field-row"><label>${esc(dict.tsExitNode)}</label><span><select id="ts-exit"><option value="off">${esc(dict.tsOff)}</option>${peers.filter(x=>x.exit_option).map(x=>`<option value="${esc(x.ip)}"${u.exit_node===x.ip?" selected":""}>${esc(x.name)}</option>`).join("")}</select>
-        <button class="act ghost" data-ts-use="exit-node">${esc(dict.tsApply)}</button></span></div></div>`
+        <button class="act ghost" data-ts-use="exit-node">${esc(dict.tsApply)}</button></span></div>
+        <div class="field-row"><label>${esc(dict.tsExitAdvertise||"广播本机为 exit node")}</label><span><button class="act ghost" data-ts-use="exit-advertise">${esc(dict.tsApply)}</button></span></div>
+        <p class="muted">${esc(dict.tsExitGuide||"")}</p>
+        ${(ts.external_peers||[]).map(x=>`<div class="kv"><span>${esc(x.node)} · ${esc(x.annotation||"")}</span><span><select id="ann-${esc(x.node)}"><option>docker</option><option>direct</option><option>official</option><option>ignore</option></select> <button class="act ghost" data-ts-ann="${esc(x.node)}">${esc(dict.tsAnnotate||"标注")}</button> <button class="act ghost" data-ts-dismiss="${esc(x.node)}">${esc(dict.tsDismiss||"不用管")}</button></span></div>`).join("")}</div>`
        :`<p><button class="linklike" data-goto-pkg="tailscale">${esc(dict.navExtras)}</button></p>`}
        <p><a class="act" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener">${esc(dict.tsConsole)}</a></p></div>`;
     parseFwRoutes(t.items||[]);
@@ -1146,14 +1149,17 @@ const PKG_USE_PAGE={"adguardhome":"network","mosdns":"network","smartdns":"netwo
  "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools"};
 const PKG_UI_PORT={"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
 function pkgInstalledMap(it){
-  const installed={},modes={},sizes={};
+  const installed={},modes={},sizes={},latest={},update={},published={};
   ((it&&it.detail)||"").split("\n").forEach(l=>{let m=l.match(/^installed_([\w-]+)=(.+)$/);if(m)installed[m[1]]=m[2];
     m=l.match(/^mode_([\w-]+)=(.+)$/);if(m)modes[m[1]]=m[2];
-    m=l.match(/^size_kb_([\w-]+)=(.+)$/);if(m)sizes[m[1]]=m[2];});
-  return {installed,modes,sizes};
+    m=l.match(/^size_kb_([\w-]+)=(.+)$/);if(m)sizes[m[1]]=m[2];
+    m=l.match(/^latest_([\w-]+)=(.*)$/);if(m)latest[m[1]]=m[2];
+    m=l.match(/^update_([\w-]+)=(.+)$/);if(m)update[m[1]]=m[2]==="1";
+    m=l.match(/^published_([\w-]+)=(.+)$/);if(m)published[m[1]]=m[2];});
+  return {installed,modes,sizes,latest,update,published};
 }
 function extrasListHtml(it){
-  const {installed,modes,sizes}=pkgInstalledMap(it);
+  const {installed,modes,sizes,latest,update,published}=pkgInstalledMap(it);
   const ts=(lastTools&&lastTools.tailscale)||{};
   const tsInstalled=ts.installed===true||ts.form==="native"||ts.form==="docker";
   const row=c=>{
@@ -1161,9 +1167,10 @@ function extrasListHtml(it){
      <td>${tsInstalled?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(formText(ts.form))}</span>`:`<span class="badge off">${esc(dict.extrasNotInstalled||"未装")}</span>`}</td>
      <td>${tsInstalled?`<button class="act ghost" data-cmd="check-update">${esc(dict.checkUpdate)}</button> <button class="act ghost" data-cmd="update">${esc(dict.update)}</button> <button class="act ghost" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
        :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</td></tr>`;
-    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(sizes[c])+"KB":""}</span>`:`<span class="badge off">${esc(dict.extrasNotInstalled||"未装")}</span>`}</td>
-     <td>${installed[c]
-       ?`<button class="act ghost" data-tool="extras" data-op="uninstall" data-arg1="${esc(c)}">${esc(dict.extrasUninstall||"删除")}</button>`
+    const notPub=published[c]==="0";
+    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(sizes[c])+"KB":""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(latest[c])}</span>`:""}</td>
+     <td>${notPub?"":installed[c]
+       ?`${update[c]?`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="${esc(modes[c]==="ram"?"ram":"flash")}">${esc(dict.pkgUpdate||"更新")}</button> `:""}<button class="act ghost" data-tool="extras" data-op="uninstall" data-arg1="${esc(c)}">${esc(dict.extrasUninstall||"删除")}</button>`
        :`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="flash">${esc(dict.extrasFlash||"装闪存")}</button> <button class="act ghost" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="ram">${esc(dict.extrasRam||"装RAM")}</button>`}</td></tr>`;
   };
   const isInst=c=>c==="tailscale"?tsInstalled:!!installed[c];
@@ -1175,7 +1182,7 @@ function extrasListHtml(it){
   }).join("");
   return `<div class="card" data-tool-card="extras-list"><h3>${esc(dict["tool-extras"]||"软件包")}</h3>
    <p class="muted tool-desc">${esc(dict["desc-extras"]||"")}</p>
-   <p>${it.enabled?`<button class="act ghost" data-tool="extras" data-op="disable">${esc(dict.disableTool)}</button>`:`<button class="act" data-tool="extras" data-op="enable">${esc(dict.enableTool)}</button>`}</p>
+   <p>${it.enabled?`<button class="act ghost" data-tool="extras" data-op="disable">${esc(dict.disableTool)}</button>`:`<button class="act" data-tool="extras" data-op="enable">${esc(dict.enableTool)}</button>`} <button class="act ghost" data-tool="extras" data-op="check-updates">${esc(dict.pkgCheckUpdates||"检查更新")}</button> <button class="act ghost" data-cmd="check-update">${esc(dict.checkUpdate)} (tailscale)</button></p>
    ${groups}</div>`;
 }
 function pkgUseCardsHtml(page){
@@ -1521,6 +1528,17 @@ function bindCmds(){
       :(document.getElementById("ts-exit")||{}).value;
     showToolOut("tailscale",dict.runningCmd,b.closest("[data-tool-card]"));
     try{const r=await post("tailscale",{cmd:kind,arg:arg||"",confirm:"1"});
+      setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
+    catch(e){setToolOutText(dict.cmdFailed);}
+    finally{cmdBusy=false;refresh();}
+  });
+  document.querySelectorAll("[data-ts-ann],[data-ts-dismiss]").forEach(b=>b.onclick=async()=>{
+    if(cmdBusy)return;cmdBusy=true;
+    const node=b.dataset.tsAnn||b.dataset.tsDismiss;
+    const isAnn=!!b.dataset.tsAnn;
+    const sel=document.getElementById("ann-"+node);
+    showToolOut("tailscale",dict.runningCmd,b.closest("[data-tool-card]"));
+    try{const r=await post("tailscale",{cmd:isAnn?"annotate":"dismiss",arg:node,arg2:sel?sel.value:"",confirm:"1"});
       setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
     catch(e){setToolOutText(dict.cmdFailed);}
     finally{cmdBusy=false;refresh();}
