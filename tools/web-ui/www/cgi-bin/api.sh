@@ -192,7 +192,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh wos-redeem wjdr-redeem"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -219,7 +219,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
-        ddns) echo '*/10 * * * *' ;;
+        ddns|wos-redeem|wjdr-redeem) echo '*/10 * * * *' ;;
         config-backup) echo '17 * * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
@@ -298,7 +298,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|wos-redeem|wjdr-redeem) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -885,6 +885,19 @@ case "$action" in
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
+                    wos-redeem:enable|wos-redeem:disable|wos-redeem:poll|wos-redeem:results|wos-redeem:mail-enable|wos-redeem:mail-disable|\
+                    wjdr-redeem:enable|wjdr-redeem:disable|wjdr-redeem:poll|wjdr-redeem:results|wjdr-redeem:mail-enable|wjdr-redeem:mail-disable) set -- "$top" ;;
+                    wos-redeem:redeem|wjdr-redeem:redeem) set -- redeem "$a1" ;;
+                    wos-redeem:player-add|wjdr-redeem:player-add) set -- player-add "$a1" "$a2" "$a3" ;;
+                    wos-redeem:player-remove|wjdr-redeem:player-remove) set -- player-remove "$a1" ;;
+                    wos-redeem:source-add|wjdr-redeem:source-add) set -- source-add "$a1" "$a2" ;;
+                    wos-redeem:source-remove|wjdr-redeem:source-remove) set -- source-remove "$a1" ;;
+                    wos-redeem:source-check|wjdr-redeem:source-check) set -- source-check "$a1" ;;
+                    wos-redeem:set-sign-key|wjdr-redeem:set-sign-key) set -- set-sign-key-stdin "$a1" ;;
+                    wos-redeem:mail-scan|wjdr-redeem:mail-scan) set -- mail-scan --force ;;
+                    wos-redeem:mail-set-interval|wjdr-redeem:mail-set-interval) set -- mail-set-interval "$a1" ;;
+                    wos-redeem:mail-set|wjdr-redeem:mail-set) set -- mail-set "$a1" "" "$a2" "$a3" "" "" ;;
+                    wos-redeem:mail-set-pass|wjdr-redeem:mail-set-pass) set -- mail-set-pass-stdin "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install) set -- ;;
                     web-ui:status) set -- status ;;

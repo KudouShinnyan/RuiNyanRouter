@@ -2151,5 +2151,17 @@ grep -q 'pkgGroupProxy' "$ROOT/tools/web-ui/www/index.html" \
 printf '%s' '{"BackendState":"Running","Self":{"HostName":"r1","TailscaleIPs":["100.64.0.1"]},"Peer":{"k":{"HostName":"phone","TailscaleIPs":["100.64.0.2"],"Online":true,"ExitNodeOption":true}}}' > "$TMP/ts-usage.json"
 out="$(TAILSCALE_STATUS_JSON_FILE="$TMP/ts-usage.json" sh "$ROOT/tools/tailscale-card/tailscale-card.sh" usage --json 2>/dev/null)"
 case "$out" in *'"backend_state":"Running"'*'"name":"phone"'*) ok "tailscale usage 节点/登录状态" ;; *) bad "tailscale usage 节点/登录状态" ;; esac
+# wos-redeem/wjdr-redeem 两卡：默认关、二进制没装明说、extras 清单、网页四语
+WR_T="$TMP/wos-redeem-test"; mkdir -p "$WR_T/cfg"
+out="$(RUINYAN_ROUTER_CONFIG="$WR_T/cfg" WOS_REDEEM_BIN= EXTRAS_DIR="$WR_T/none" sh "$ROOT/tools/wos-redeem/wos-redeem.sh" status)"
+echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
+  && out2="$(RUINYAN_ROUTER_CONFIG="$WR_T/cfg" sh "$ROOT/tools/wjdr-redeem/wjdr-redeem.sh" status)" \
+  && echo "$out2" | grep -q 'game=wjdr' \
+  && grep -q 'wos-redeem' "$ROOT/tools/extras/extras.sh" \
+  && grep -q 'wos-redeem:mail-scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"tool-wos-redeem"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-wjdr-redeem"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"mailEnable"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "寒霜/无尽自动兑换两卡默认关+清单+网页四语" || bad "寒霜/无尽自动兑换两卡"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
