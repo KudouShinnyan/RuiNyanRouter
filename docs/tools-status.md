@@ -41,8 +41,8 @@
 | 新设备提醒/离线历史 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/` 注册表（首次/最近在线，600），新 MAC 单独通知（可关），首次建表不报 |
 | WiFi 定时开关 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-schedule/`，主 WiFi 时段/星期/跨午夜/手动覆盖，只在变化时重载，真机未真关验 |
 | 指示灯 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/led-control/`，sysfs 列/开关/夜间关灯，无 LED 明说，真机未真关验 |
-| WiFi 设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-settings/`，SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI+apply，真机未真改验 |
-| 网络设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/network-settings/`，DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，真机未真改验 |
+| WiFi 设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-settings/`，命令行工具：SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI+apply，真机未真改验；网页不复刻，跳官方管理界面 |
+| 网络设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/network-settings/`，命令行工具：WAN/DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，真机未真改验；网页不复刻，跳官方管理界面 |
 | 家长控制 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/parental-control/`，时段断网（自有链）/限速转交 device-control，真机待验 |
 | MAC 过滤 | 实⁠验<br>默⁠认⁠关 | `tools/mac-filter/`，黑/白名单只拦无线转发，白名单须主人 MAC，真机待验 |
 | QoS 总限速 | 实⁠验<br>默⁠认⁠关 | `tools/qos/`，tc HTB 总封顶非智能 QoS，与每设备限速二选一，真机待验 |

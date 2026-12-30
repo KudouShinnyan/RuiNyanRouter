@@ -155,7 +155,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -261,7 +261,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|network-settings|wifi-settings|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -675,8 +675,6 @@ case "$action" in
                     config-backup:restore-confirm|file-share:stop|\
                     wifi-schedule:enable|wifi-schedule:disable|wifi-schedule:apply|wifi-schedule:on|wifi-schedule:off|\
                     led-control:enable|led-control:off|\
-                    wifi-settings:enable|wifi-settings:set-ssid|wifi-settings:set-key|wifi-settings:set-channel|wifi-settings:set-htmode|wifi-settings:set-txpower|wifi-settings:set-hidden|wifi-settings:set-roaming|wifi-settings:set-same-ssid|wifi-settings:apply|\
-                    network-settings:enable|network-settings:set-dhcp|network-settings:set-lan-ip|network-settings:set-ipv6|network-settings:dmz|network-settings:upnp|network-settings:set-mode|network-settings:apply|network-settings:set-wan|network-settings:set-wan-ping|\
                     parental-control:enable|parental-control:disable|mac-filter:enable|mac-filter:disable|\
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
@@ -803,28 +801,6 @@ case "$action" in
                     led-control:set-days) set -- set days "$a1" ;;
                     led-control:apply-dry) set -- apply --dry-run ;;
                     led-control:apply) set -- apply ;;
-                    wifi-settings:enable|wifi-settings:disable) set -- "$top" ;;
-                    wifi-settings:set-ssid) set -- set-ssid "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-key) set -- set-key "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-channel) set -- set-channel "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-htmode) set -- set-htmode "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-txpower) set -- set-txpower "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-hidden) set -- set-hidden "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-roaming) set -- set-roaming "$a1" "$a2" --confirm ;;
-                    wifi-settings:set-same-ssid) set -- set-same-ssid "$a1" --confirm ;;
-                    wifi-settings:apply) set -- apply --confirm ;;
-                    network-settings:enable|network-settings:disable|network-settings:remote|network-settings:firewall|network-settings:factory-reset) set -- "$top" ;;
-                    network-settings:set-dhcp) set -- set-dhcp "$a1" "$a2" "$a3" --confirm ;;
-                    network-settings:set-lan-ip) set -- set-lan-ip "$a1" --confirm ;;
-                    network-settings:set-ipv6) set -- set-ipv6 "$a1" --confirm ;;
-                    network-settings:dmz) set -- dmz "$a1" --confirm ;;
-                    network-settings:upnp) set -- upnp "$a1" --confirm ;;
-                    network-settings:set-mode) set -- set-mode "$a1" --confirm ;;
-                    network-settings:apply) set -- apply --confirm ;;
-                    network-settings:set-wan) set -- set-wan "$a1" "$a2" "$(param arg3)" "$(param arg4)" "$(param arg5)" --confirm ;;
-                    network-settings:firewall) set -- firewall ;;
-                    network-settings:set-wan-ping) set -- set-wan-ping "$a1" --confirm ;;
-                    network-settings:factory-reset) set -- factory-reset ;;
                     parental-control:enable|parental-control:disable|parental-control:list) set -- "$top" ;;
                     parental-control:add) set -- add "$a1" "$a2" "$a3" "${a4:-daily}" "${a5:-block}" ;;
                     parental-control:remove) set -- remove "$a1" ;;

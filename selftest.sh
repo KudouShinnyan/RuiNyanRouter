@@ -363,6 +363,19 @@ out="$(printf 'tool=nope&op=enable' | cgi POST 'action=tool' 19 "ruinyan_session
 case "$out" in *'400'*) ok "web 未知工具拒绝" ;; *) bad "web 未知工具拒绝" ;; esac
 out="$(printf 'tool=wol&op=rm%%20-rf' | cgi POST 'action=tool' 20 "ruinyan_session=$token")"
 case "$out" in *'400'*) ok "web 工具操作白名单拒绝自由命令" ;; *) bad "web 工具操作白名单拒绝自由命令" ;; esac
+# 官方设置不复刻：无 WiFi 顶层页、WiFi 工具并入网络、官方跳转按 hostname 去端口、写接口白名单已撤
+grep -q 'id="official-ui-link"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"http://"+location.hostname+"/"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'network:\["wifi-qr","channel-scan","guest-ssid","guest-portal","wifi-schedule"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'page-wifi' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '"wifi-settings"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '"network-settings"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'wifi-settings:' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && ! grep -q 'network-settings:' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && grep -q '"officialUi"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"officialUi"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"officialUi"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 官方设置不复刻 WiFi并入网络 官方跳转四语" || bad "web 官方设置不复刻 WiFi并入网络 官方跳转四语"
 grep -q 'TOOL_META' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'data-op="enable"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"tool-device-control"' "$ROOT/tools/web-ui/www/lang/en.json" \
@@ -1827,11 +1840,11 @@ case "$out" in *'400'*) ok "web 重复解绑拒绝";; *) bad "web 重复解绑�
 out="$(printf '' | cgi POST 'action=diagnose' 0 "ruinyan_session=$token")"
 case "$out" in *'ok 网关'*'ok DNS'*'ok 互联网'*'ok WiFi'*) ok "web 一键诊断逐项";; *) bad "web 一键诊断逐项";; esac
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
-for _tid in wifi-schedule led-control wifi-settings network-settings parental-control \
+for _tid in wifi-schedule led-control parental-control \
     mac-filter qos usb-share vpn-client firmware-update; do
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
-ok "web 工具页含本批十个新工具"
+ok "web 工具页含本批新工具（官方设置两工具网页不露）"
 grep -q '"tool-wifi-schedule"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q '"netInfo"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"offlineDevices"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
@@ -2018,12 +2031,12 @@ grep -q '"tool-extras"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'install-core' "$ROOT/tools/web-ui/www/index.html" \
   && ok "extras/clash 内核网页卡+四语+API 白名单" || bad "extras/clash 内核网页卡+四语+API 白名单"
 
-grep -q 'TOP_PAGES=\["home","devices","network","wifi","proxy","extras","files","tools","config"\]' "$ROOT/tools/web-ui/www/index.html" \
+grep -q 'TOP_PAGES=\["home","devices","network","proxy","extras","files","tools","config"\]' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'id="page-proxy"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'id="page-extras"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"navDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"navProxy"' "$ROOT/tools/web-ui/www/lang/ja.json" \
-  && ok "网页顶层九分类单层导航+四语" || bad "网页顶层九分类单层导航+四语"
+  && ok "网页顶层八分类单层导航+四语" || bad "网页顶层八分类单层导航+四语"
 ! grep -q '"tool-web-ui"' "$ROOT/tools/web-ui/www/index.html" \
   && ! grep -q 'config:\["firmware-api","router-ssh","web-ui"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'prefillValue' "$ROOT/tools/web-ui/www/index.html" \
@@ -2031,7 +2044,7 @@ grep -q 'TOP_PAGES=\["home","devices","network","wifi","proxy","extras","files",
   && grep -q 'groupWan' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'field-row' "$ROOT/tools/web-ui/www/index.html" \
   && ok "无网页界面重复卡+配置表单预填现有值" || bad "无网页界面重复卡+配置表单预填现有值"
-grep -q '"wanmode","fieldWanMode","select"' "$ROOT/tools/web-ui/www/index.html" \
+grep -q '"mode","fieldClashMode","select"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'data-show-field' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'syncFieldShow' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"@act"' "$ROOT/tools/web-ui/www/index.html" \

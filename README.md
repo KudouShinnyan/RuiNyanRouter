@@ -20,7 +20,7 @@
 | Tailscale 卡片 | 已⁠实⁠装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已⁠实⁠装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
-| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层九分类（首页/设备/网络/WiFi/代理/Extras/下载文件/工具/配置）单层导航+搜索筛选，代理/Extras/官方网络配置整宽表单，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
+| 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/Extras/下载文件/工具/配置）单层导航+搜索筛选，代理/Extras 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
 | 网络唤醒 | 已⁠实⁠装 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
@@ -50,8 +50,8 @@
 | 固件API/兼容模式 | 已⁠实⁠装 | `tools/firmware-api/`，六项功能逐项探固件 API 路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto 默认跟固件自动选、api/compat 可强制切换，管理器 `fw-api` |
 | WiFi 定时开关 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-schedule/`，主 WiFi 按时段/星期开关，手动覆盖，关后有线/tailnet 仍可进，管理器 `wifi-sched` |
 | 指示灯 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/led-control/`，夜间关灯通用 sysfs，没 LED 明说，管理器 `led` |
-| WiFi 设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-settings/`，SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI、apply 生效，管理器 `wifi-set` |
-| 网络设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/network-settings/`，DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，管理器 `net-set` |
+| WiFi 设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/wifi-settings/`，命令行工具：SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI、apply 生效，管理器 `wifi-set`；网页不复刻，改这些跳官方管理界面 |
+| 网络设置 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/network-settings/`，命令行工具：WAN/DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，管理器 `net-set`；网页不复刻，改这些跳官方管理界面 |
 | 家长控制 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/parental-control/`，按设备时段断网/限速，管理器 `parental` |
 | MAC 过滤 | 实⁠验<br>默⁠认⁠关 | `tools/mac-filter/`，黑/白名单防蹭网，白名单先设主人 MAC，管理器 `mac-filter` |
 | QoS 总限速 | 实⁠验<br>默⁠认⁠关 | `tools/qos/`，总带宽封顶不是智能 QoS，管理器 `qos` |
