@@ -13,6 +13,7 @@ nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px}
 .grid .card{margin:0}
 .tool-cat{margin:18px 12px 0}.tool-cat>h2{margin:0 0 4px;font-size:18px}
+.notify-group{margin:18px 12px 0}.notify-group>h3{margin:0 0 4px;font-size:18px}.notify-group .grid{margin:8px 0}.notify-card h4{margin:0 0 6px;font-size:16px}.notify-card h4 label{margin:0}.notify-card select{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;background:transparent;color:inherit}
 .tool-cat .grid{margin:8px 0}
 .tool-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tool-filter input{flex:1;min-width:160px}
@@ -202,22 +203,92 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div>
 </div>
 
-<div class="card"><h3 data-i18n="notify">提醒通道</h3>
-<p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。</p>
-<h4><label><input type="checkbox" id="wh-enabled"> Webhook</label></h4>
-<label data-i18n="webhookUrl">Webhook 地址</label>
-<input id="wh-url" type="url" placeholder="https://example.com/hook">
-<p><button class="act" data-test="webhook" data-i18n="testSend">测试发送</button></p>
-<h4><label><input type="checkbox" id="tg-enabled"> Telegram</label></h4>
+<div class="notify-group"><h3 data-i18n="notify">提醒通道</h3>
+<p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。先保存，再点测试发送，通了打开开关再保存一次。</p>
+<div class="grid">
+<div class="card notify-card"><h4><label><input type="checkbox" id="tg-enabled"> Telegram</label></h4>
 <label>Bot Token</label>
 <input id="tg-token" type="password" autocomplete="off">
 <label>Chat ID</label>
 <input id="tg-chat" type="text" placeholder="-1001234567890">
-<p><button class="act" data-test="telegram" data-i18n="testSend">测试发送</button></p>
-<h4><label><input type="checkbox" id="pp-enabled"> PushPlus</label></h4>
+<p><button class="act" data-test="telegram" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="qq-enabled"> <span data-i18n="notifyQq">QQ 官方 Bot</span></label></h4>
+<label>AppID</label>
+<input id="qq-appid" type="text" autocomplete="off">
+<label>AppSecret</label>
+<input id="qq-secret" type="password" autocomplete="off">
+<label data-i18n="qqTargetType">目标类型</label>
+<select id="qq-type"><option value="group" data-i18n="qqTargetGroup">群 openid</option><option value="user" data-i18n="qqTargetUser">用户 openid</option></select>
+<label data-i18n="qqTarget">目标 openid</label>
+<input id="qq-target" type="text" autocomplete="off">
+<p class="muted" data-i18n="notifyQqNote">机器人须已在群里（或用户已加机器人）；主动消息受平台频次限制。</p>
+<p><button class="act" data-test="qq" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="dc-enabled"> Discord</label></h4>
+<label data-i18n="discordWebhook">Webhook 地址（和 Bot Token 二选一）</label>
+<input id="dc-webhook" type="password" autocomplete="off">
+<label>Bot Token</label>
+<input id="dc-token" type="password" autocomplete="off">
+<label>Channel ID</label>
+<input id="dc-channel" type="text" autocomplete="off">
+<p><button class="act" data-test="discord" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="cb-enabled"> <span data-i18n="notifyClawbot">微信龙虾 ClawBot</span></label></h4>
+<label>Token</label>
+<input id="cb-token" type="password" autocomplete="off">
+<label data-i18n="clawbotTarget">目标用户 ID</label>
+<input id="cb-target" type="text" autocomplete="off">
+<label>context_token<span data-i18n="optionalSuffix">（可选）</span></label>
+<input id="cb-context" type="password" autocomplete="off">
+<p class="muted" data-i18n="notifyClawbotNote">只能发给绑定账号本人；主动发常需要对方最近一条消息的 context_token。</p>
+<p><button class="act" data-test="clawbot" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="wc-enabled"> <span data-i18n="notifyWecom">企业微信</span></label></h4>
+<label data-i18n="webhookUrl">Webhook 地址</label>
+<input id="wc-webhook" type="password" autocomplete="off">
+<p><button class="act" data-test="wecom" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="dt-enabled"> <span data-i18n="notifyDingtalk">钉钉</span></label></h4>
+<label data-i18n="webhookUrl">Webhook 地址</label>
+<input id="dt-webhook" type="password" autocomplete="off">
+<label><span data-i18n="dingtalkKeyword">关键词</span><span data-i18n="optionalSuffix">（可选）</span></label>
+<input id="dt-keyword" type="text" autocomplete="off">
+<label><span data-i18n="dingtalkSecret">加签密钥</span><span data-i18n="optionalSuffix">（可选）</span></label>
+<input id="dt-secret" type="password" autocomplete="off">
+<p><button class="act" data-test="dingtalk" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="fs-enabled"> <span data-i18n="notifyFeishu">飞书</span></label></h4>
+<label data-i18n="webhookUrl">Webhook 地址</label>
+<input id="fs-webhook" type="password" autocomplete="off">
+<label><span data-i18n="feishuSecret">签名密钥</span><span data-i18n="optionalSuffix">（可选）</span></label>
+<input id="fs-secret" type="password" autocomplete="off">
+<p><button class="act" data-test="feishu" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="bk-enabled"> Bark</label></h4>
+<label>Key</label>
+<input id="bk-key" type="password" autocomplete="off">
+<label><span data-i18n="barkServer">服务器</span><span data-i18n="optionalSuffix">（可选）</span></label>
+<input id="bk-server" type="url" placeholder="https://api.day.app">
+<p><button class="act" data-test="bark" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="em-enabled"> <span data-i18n="notifyEmail">邮件</span></label></h4>
+<label data-i18n="smtpHost">SMTP 服务器</label>
+<input id="em-host" type="text" placeholder="smtp.example.com">
+<label data-i18n="smtpPort">端口</label>
+<input id="em-port" type="number" min="1" max="65535" placeholder="587">
+<label data-i18n="smtpSecurity">加密</label>
+<select id="em-security"><option value="auto" data-i18n="smtpAuto">自动（按端口）</option><option value="ssl">SSL/TLS</option><option value="starttls">STARTTLS</option><option value="none" data-i18n="smtpNone">不加密</option></select>
+<label data-i18n="smtpUser">用户名</label>
+<input id="em-user" type="text" autocomplete="off">
+<label data-i18n="smtpPass">密码/授权码</label>
+<input id="em-pass" type="password" autocomplete="off">
+<label data-i18n="emailFrom">发件邮箱</label>
+<input id="em-from" type="text" autocomplete="off">
+<label data-i18n="emailTo">收件邮箱（多个逗号分隔）</label>
+<input id="em-to" type="text" autocomplete="off">
+<p><button class="act" data-test="email" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="pp-enabled"> PushPlus</label></h4>
 <label>Token</label>
 <input id="pp-token" type="password" autocomplete="off">
-<p><button class="act" data-test="pushplus" data-i18n="testSend">测试发送</button></p>
+<p><button class="act" data-test="pushplus" data-i18n="testSend">测试发送</button></p></div>
+<div class="card notify-card"><h4><label><input type="checkbox" id="wh-enabled"> Webhook</label></h4>
+<label data-i18n="webhookUrl">Webhook 地址</label>
+<input id="wh-url" type="url" placeholder="https://example.com/hook">
+<p><button class="act" data-test="webhook" data-i18n="testSend">测试发送</button></p></div>
+</div>
 <p><button class="act" id="notify-save" data-i18n="saveNotify">保存提醒通道</button></p>
 <p id="notify-msg"></p>
 </div>
@@ -282,7 +353,7 @@ hostsConflictKeep:"保留我们的条目",hostsConflictDrop:"去掉冲突条目�
 hostsConflictPick:"先选冲突怎么处理",
 noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
 notify:"提醒通道",
-notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。配好先点测试发送，通了再打开开关保存。",
+notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。先保存，再点测试发送，通了打开开关再保存一次。",notifyQq:"QQ 官方 Bot",notifyQqNote:"机器人须已在群里（或用户已加机器人）；主动消息受平台频次限制。",qqTargetType:"目标类型",qqTargetGroup:"群 openid",qqTargetUser:"用户 openid",qqTarget:"目标 openid",discordWebhook:"Webhook 地址（和 Bot Token 二选一）",notifyClawbot:"微信龙虾 ClawBot",clawbotTarget:"目标用户 ID",notifyClawbotNote:"只能发给绑定账号本人；主动发常需要对方最近一条消息的 context_token。",notifyWecom:"企业微信",notifyDingtalk:"钉钉",dingtalkKeyword:"关键词",dingtalkSecret:"加签密钥",notifyFeishu:"飞书",feishuSecret:"签名密钥",barkServer:"服务器",optionalSuffix:"（可选）",notifyEmail:"邮件",smtpHost:"SMTP 服务器",smtpPort:"端口",smtpSecurity:"加密",smtpAuto:"自动（按端口）",smtpNone:"不加密",smtpUser:"用户名",smtpPass:"密码/授权码",emailFrom:"发件邮箱",emailTo:"收件邮箱（多个逗号分隔）",
 webhookUrl:"Webhook 地址",testSend:"测试发送",saveNotify:"保存提醒通道",
 savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…",
 dragLogHint:"拖动标题栏移动，双击回到工具旁",terminal:"终端",terminalConfirm:"开启终端？开启后可在日志框输入任意命令，以 root 在路由器上执行，等同 SSH 权限。默认关，用完请关掉。",terminalPlaceholder:"输入命令，回车执行（30 秒超时）",terminalRun:"执行",terminalExit:"退出码",terminalOffHint:"终端默认关，点「终端」开启（需确认）后可在这里输入命令。",checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
@@ -763,15 +834,31 @@ async function loadConfigPage(){
   }
   const n=await api("notify");
   if(n.ok){
-    document.getElementById("wh-enabled").checked=!!n.webhook.enabled;
-    document.getElementById("wh-url").value=n.webhook.url||"";
-    document.getElementById("tg-enabled").checked=!!n.telegram.enabled;
-    document.getElementById("tg-token").value="";
-    document.getElementById("tg-token").placeholder=n.telegram.bot_token_masked||"";
-    document.getElementById("tg-chat").value=n.telegram.chat_id||"";
-    document.getElementById("pp-enabled").checked=!!n.pushplus.enabled;
-    document.getElementById("pp-token").value="";
-    document.getElementById("pp-token").placeholder=n.pushplus.token_masked||"";
+    const ck=(id,v)=>document.getElementById(id).checked=!!v;
+    const val=(id,v)=>document.getElementById(id).value=v||"";
+    const sec=(id,masked)=>{const e=document.getElementById(id);e.value="";e.placeholder=masked||"";};
+    ck("wh-enabled",n.webhook.enabled); val("wh-url",n.webhook.url);
+    ck("tg-enabled",n.telegram.enabled); sec("tg-token",n.telegram.bot_token_masked);
+    val("tg-chat",n.telegram.chat_id);
+    ck("pp-enabled",n.pushplus.enabled); sec("pp-token",n.pushplus.token_masked);
+    ck("qq-enabled",n.qq.enabled); val("qq-appid",n.qq.appid);
+    sec("qq-secret",n.qq.secret_masked); val("qq-type",n.qq.target_type||"group");
+    val("qq-target",n.qq.target);
+    ck("dc-enabled",n.discord.enabled); sec("dc-webhook",n.discord.webhook_url_masked);
+    sec("dc-token",n.discord.bot_token_masked); val("dc-channel",n.discord.channel_id);
+    ck("cb-enabled",n.clawbot.enabled); sec("cb-token",n.clawbot.token_masked);
+    val("cb-target",n.clawbot.target); sec("cb-context",n.clawbot.context_token_masked);
+    ck("wc-enabled",n.wecom.enabled); sec("wc-webhook",n.wecom.webhook_url_masked);
+    ck("dt-enabled",n.dingtalk.enabled); sec("dt-webhook",n.dingtalk.webhook_url_masked);
+    val("dt-keyword",n.dingtalk.keyword); sec("dt-secret",n.dingtalk.secret_masked);
+    ck("fs-enabled",n.feishu.enabled); sec("fs-webhook",n.feishu.webhook_url_masked);
+    sec("fs-secret",n.feishu.secret_masked);
+    ck("bk-enabled",n.bark.enabled); sec("bk-key",n.bark.key_masked);
+    val("bk-server",n.bark.server);
+    ck("em-enabled",n.email.enabled); val("em-host",n.email.smtp_host);
+    val("em-port",n.email.smtp_port); val("em-security",n.email.smtp_security||"auto");
+    val("em-user",n.email.smtp_user); sec("em-pass",n.email.smtp_pass_masked);
+    val("em-from",n.email.from); val("em-to",n.email.to);
   }
 }
 async function refresh(){
@@ -1559,14 +1646,29 @@ document.getElementById("hosts-rollback").onclick=async()=>{
   if(r.ok)loadConfigPage();
 };
 document.getElementById("notify-save").onclick=async()=>{
+  const ck=id=>document.getElementById(id).checked?"1":"0";
+  const val=id=>document.getElementById(id).value.trim();
   const r=await post("notify-save",{
-    webhook_enabled:document.getElementById("wh-enabled").checked?"1":"0",
-    webhook_url:document.getElementById("wh-url").value.trim(),
-    telegram_enabled:document.getElementById("tg-enabled").checked?"1":"0",
-    telegram_bot_token:document.getElementById("tg-token").value.trim(),
-    telegram_chat_id:document.getElementById("tg-chat").value.trim(),
-    pushplus_enabled:document.getElementById("pp-enabled").checked?"1":"0",
-    pushplus_token:document.getElementById("pp-token").value.trim()});
+    webhook_enabled:ck("wh-enabled"),webhook_url:val("wh-url"),
+    telegram_enabled:ck("tg-enabled"),telegram_bot_token:val("tg-token"),
+    telegram_chat_id:val("tg-chat"),
+    pushplus_enabled:ck("pp-enabled"),pushplus_token:val("pp-token"),
+    qq_enabled:ck("qq-enabled"),qq_appid:val("qq-appid"),qq_secret:val("qq-secret"),
+    qq_target_type:val("qq-type"),qq_target:val("qq-target"),
+    discord_enabled:ck("dc-enabled"),discord_webhook_url:val("dc-webhook"),
+    discord_bot_token:val("dc-token"),discord_channel_id:val("dc-channel"),
+    clawbot_enabled:ck("cb-enabled"),clawbot_token:val("cb-token"),
+    clawbot_target:val("cb-target"),clawbot_context_token:val("cb-context"),
+    wecom_enabled:ck("wc-enabled"),wecom_webhook_url:val("wc-webhook"),
+    dingtalk_enabled:ck("dt-enabled"),dingtalk_webhook_url:val("dt-webhook"),
+    dingtalk_keyword:val("dt-keyword"),dingtalk_secret:val("dt-secret"),
+    feishu_enabled:ck("fs-enabled"),feishu_webhook_url:val("fs-webhook"),
+    feishu_secret:val("fs-secret"),
+    bark_enabled:ck("bk-enabled"),bark_key:val("bk-key"),bark_server:val("bk-server"),
+    email_enabled:ck("em-enabled"),email_smtp_host:val("em-host"),
+    email_smtp_port:val("em-port"),email_smtp_security:val("em-security"),
+    email_smtp_user:val("em-user"),email_smtp_pass:val("em-pass"),
+    email_from:val("em-from"),email_to:val("em-to")});
   document.getElementById("notify-msg").textContent=
     r.ok?(r.message||dict.savedHint):(r.error||dict.requestFailed);
   if(r.ok)loadConfigPage();

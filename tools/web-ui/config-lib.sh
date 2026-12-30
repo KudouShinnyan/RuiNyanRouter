@@ -571,30 +571,107 @@ home_host_tailnet_info() {
 }
 
 # ---------- 提醒通道 ----------
-# 配置 notify.conf（600），三通道默认关。密钥只存本地、接口只回掩码。
+# 配置 notify.conf（600），全部通道默认关。密钥只存本地、接口只回掩码。
+# 通道：webhook telegram pushplus qq discord clawbot wecom dingtalk
+#       feishu bark email。发送走 curl，密钥不进进程参数（JSON 走
+# stdin，含密钥的 URL/请求头走 600 临时 curl 配置文件，用完即删）。
+NOTIFY_CHANNELS="webhook telegram pushplus qq discord clawbot wecom dingtalk feishu bark email"
 notify_get() { cfg_get_from "$NOTIFY_CONF" "$1" "$2"; }
+# nv <环境变量名> <配置键> <默认>：环境变量已设置（可空）用它，
+# 未设置读旧配置——旧页面/旧调用方只传部分通道时不把其余通道清掉。
+nv() { eval "if [ \"\${$1+x}\" = x ]; then printf '%s' \"\$$1\"; else notify_get \"$2\" \"$3\"; fi"; }
+# ns <环境变量名> <配置键> <清除标记变量名>：密钥空=保留旧值，清除标记=1 清除
+ns() {
+    eval "_v=\"\${$1:-}\"; _c=\"\${$3:-0}\""
+    if [ "$_c" = "1" ]; then printf ''
+    elif [ -n "$_v" ]; then printf '%s' "$_v"
+    else notify_get "$2" ''; fi
+}
+notify_bad() { echo "$1"; return 1; }
+# 通用校验：值里不许换行（配置文件一行一条，换行会串键）
+nv_no_newline() { # nv_no_newline <值> <名称>
+    _cr="$(printf '\r')"
+    case "$1" in *"
+"*|*"$_cr"*) notify_bad "$2 含非法字符" ;; *) return 0 ;; esac
+}
+nv_url() { # nv_url <值> <名称>：可空，填了须 http(s) 且无空白/引号/尖括号
+    [ -n "$1" ] || return 0
+    case "$1" in http://*|https://*) ;; *) notify_bad "$2 要以 http:// 或 https:// 开头"; return 1 ;; esac
+    case "$1" in *[[:space:]\'\"\<\>]*) notify_bad "$2 含非法字符"; return 1 ;; esac
+    return 0
+}
+nv_id() { # nv_id <值> <名称>：可空，字母数字下划线连字符（openid/channel id 等）
+    [ -n "$1" ] || return 0
+    case "$1" in *[!A-Za-z0-9_-]*) notify_bad "$2 格式不对"; return 1 ;; esac
+    return 0
+}
+nv_email() { # nv_email <值> <名称>：可空，粗校验
+    [ -n "$1" ] || return 0
+    case "$1" in *[[:space:]\'\"\<\>]*|*@*@*) notify_bad "$2 格式不对"; return 1 ;; esac
+    case "$1" in *@*.*) return 0 ;; *) notify_bad "$2 格式不对"; return 1 ;; esac
+}
+nv_need() { # nv_need <开关> <值> <提示>：开了开关就必须有值
+    if [ "$1" = "1" ] && [ -z "$2" ]; then notify_bad "$3"; return 1; fi
+    return 0
+}
 # notify_save：读环境变量 N_*（api.sh 解析参数后传入），校验后整表落盘。
-# 密钥字段空=保留旧值，N_*_CLEAR=1 清除。失败打印原因 rc=1。
+# 密钥字段空=保留旧值，N_*_CLEAR=1 清除；未传的通道保留旧配置。
+# 失败打印原因 rc=1。
 notify_save() {
-    wh_en="${N_WEBHOOK_ENABLED:-0}"; wh_url="${N_WEBHOOK_URL:-}"
-    tg_en="${N_TELEGRAM_ENABLED:-0}"; tg_cred="${N_TELEGRAM_BOT_TOKEN:-}"
-    tg_chat="${N_TELEGRAM_CHAT_ID:-}"
-    pp_en="${N_PUSHPLUS_ENABLED:-0}"; pp_cred="${N_PUSHPLUS_TOKEN:-}"
-    [ -n "$tg_cred" ] || tg_cred="$(notify_get telegram_bot_token '')"
-    [ "${N_TELEGRAM_BOT_TOKEN_CLEAR:-0}" = "1" ] && tg_cred=""
-    [ -n "$pp_cred" ] || pp_cred="$(notify_get pushplus_token '')"
-    [ "${N_PUSHPLUS_TOKEN_CLEAR:-0}" = "1" ] && pp_cred=""
-    for v in "$wh_en" "$tg_en" "$pp_en"; do
+    wh_en="$(nv N_WEBHOOK_ENABLED webhook_enabled 0)"
+    wh_url="$(nv N_WEBHOOK_URL webhook_url '')"
+    tg_en="$(nv N_TELEGRAM_ENABLED telegram_enabled 0)"
+    tg_cred="$(ns N_TELEGRAM_BOT_TOKEN telegram_bot_token N_TELEGRAM_BOT_TOKEN_CLEAR)"
+    tg_chat="$(nv N_TELEGRAM_CHAT_ID telegram_chat_id '')"
+    pp_en="$(nv N_PUSHPLUS_ENABLED pushplus_enabled 0)"
+    pp_cred="$(ns N_PUSHPLUS_TOKEN pushplus_token N_PUSHPLUS_TOKEN_CLEAR)"
+    qq_en="$(nv N_QQ_ENABLED qq_enabled 0)"
+    qq_appid="$(nv N_QQ_APPID qq_appid '')"
+    qq_cred="$(ns N_QQ_SECRET qq_secret N_QQ_SECRET_CLEAR)"
+    qq_type="$(nv N_QQ_TARGET_TYPE qq_target_type group)"
+    qq_target="$(nv N_QQ_TARGET qq_target '')"
+    dc_en="$(nv N_DISCORD_ENABLED discord_enabled 0)"
+    dc_hook="$(ns N_DISCORD_WEBHOOK_URL discord_webhook_url N_DISCORD_WEBHOOK_URL_CLEAR)"
+    dc_cred="$(ns N_DISCORD_BOT_TOKEN discord_bot_token N_DISCORD_BOT_TOKEN_CLEAR)"
+    dc_chan="$(nv N_DISCORD_CHANNEL_ID discord_channel_id '')"
+    cb_en="$(nv N_CLAWBOT_ENABLED clawbot_enabled 0)"
+    cb_cred="$(ns N_CLAWBOT_TOKEN clawbot_token N_CLAWBOT_TOKEN_CLEAR)"
+    cb_target="$(nv N_CLAWBOT_TARGET clawbot_target '')"
+    cb_ctx="$(ns N_CLAWBOT_CONTEXT_TOKEN clawbot_context_token N_CLAWBOT_CONTEXT_TOKEN_CLEAR)"
+    wc_en="$(nv N_WECOM_ENABLED wecom_enabled 0)"
+    wc_hook="$(ns N_WECOM_WEBHOOK_URL wecom_webhook_url N_WECOM_WEBHOOK_URL_CLEAR)"
+    dt_en="$(nv N_DINGTALK_ENABLED dingtalk_enabled 0)"
+    dt_hook="$(ns N_DINGTALK_WEBHOOK_URL dingtalk_webhook_url N_DINGTALK_WEBHOOK_URL_CLEAR)"
+    dt_kw="$(nv N_DINGTALK_KEYWORD dingtalk_keyword '')"
+    dt_cred="$(ns N_DINGTALK_SECRET dingtalk_secret N_DINGTALK_SECRET_CLEAR)"
+    fs_en="$(nv N_FEISHU_ENABLED feishu_enabled 0)"
+    fs_hook="$(ns N_FEISHU_WEBHOOK_URL feishu_webhook_url N_FEISHU_WEBHOOK_URL_CLEAR)"
+    fs_cred="$(ns N_FEISHU_SECRET feishu_secret N_FEISHU_SECRET_CLEAR)"
+    bk_en="$(nv N_BARK_ENABLED bark_enabled 0)"
+    bk_cred="$(ns N_BARK_KEY bark_key N_BARK_KEY_CLEAR)"
+    bk_server="$(nv N_BARK_SERVER bark_server '')"
+    em_en="$(nv N_EMAIL_ENABLED email_enabled 0)"
+    em_host="$(nv N_EMAIL_SMTP_HOST email_smtp_host '')"
+    em_port="$(nv N_EMAIL_SMTP_PORT email_smtp_port '')"
+    em_user="$(nv N_EMAIL_SMTP_USER email_smtp_user '')"
+    em_cred="$(ns N_EMAIL_SMTP_PASS email_smtp_pass N_EMAIL_SMTP_PASS_CLEAR)"
+    em_from="$(nv N_EMAIL_FROM email_from '')"
+    em_to="$(nv N_EMAIL_TO email_to '')"
+    em_sec="$(nv N_EMAIL_SMTP_SECURITY email_smtp_security auto)"
+    for v in "$wh_en" "$tg_en" "$pp_en" "$qq_en" "$dc_en" "$cb_en" "$wc_en" \
+             "$dt_en" "$fs_en" "$bk_en" "$em_en"; do
         case "$v" in 0|1) ;; *) echo "开关只能是 0/1"; return 1 ;; esac
     done
-    if [ -n "$wh_url" ]; then
-        case "$wh_url" in
-            http://*|https://*) ;;
-            *) echo "Webhook 地址要以 http:// 或 https:// 开头"; return 1 ;;
-        esac
-        case "$wh_url" in *[[:space:]\'\"\<\>]*) echo "Webhook 地址含非法字符"; return 1 ;; esac
-    fi
-    [ "$wh_en" = "0" ] || [ -n "$wh_url" ] || { echo "开 Webhook 前先填地址"; return 1; }
+    # 每个值都不许换行（密钥也一样）
+    for v in "$wh_url" "$tg_cred" "$tg_chat" "$pp_cred" "$qq_appid" "$qq_cred" \
+             "$qq_target" "$dc_hook" "$dc_cred" "$dc_chan" "$cb_cred" \
+             "$cb_target" "$cb_ctx" "$wc_hook" "$dt_hook" "$dt_kw" "$dt_cred" \
+             "$fs_hook" "$fs_cred" "$bk_cred" "$bk_server" "$em_host" \
+             "$em_user" "$em_cred" "$em_from" "$em_to"; do
+        nv_no_newline "$v" "配置值" || return 1
+    done
+    nv_url "$wh_url" "Webhook 地址" || return 1
+    nv_need "$wh_en" "$wh_url" "开 Webhook 前先填地址" || return 1
     if [ -n "$tg_cred" ]; then
         case "$tg_cred" in
             *[!A-Za-z0-9:_-]*) echo "Telegram Bot Token 格式不对"; return 1 ;;
@@ -609,14 +686,72 @@ notify_save() {
             *[!0-9]*) echo "Telegram Chat ID 格式不对"; return 1 ;;
         esac
     fi
-    if [ "$tg_en" = "1" ]; then
-        [ -n "$tg_cred" ] || { echo "开 Telegram 前先填 Bot Token"; return 1; }
-        [ -n "$tg_chat" ] || { echo "开 Telegram 前先填 Chat ID"; return 1; }
-    fi
+    nv_need "$tg_en" "$tg_cred" "开 Telegram 前先填 Bot Token" || return 1
+    nv_need "$tg_en" "$tg_chat" "开 Telegram 前先填 Chat ID" || return 1
     if [ -n "$pp_cred" ]; then
         case "$pp_cred" in *[!A-Za-z0-9_-]*) echo "PushPlus Token 格式不对"; return 1 ;; esac
     fi
-    [ "$pp_en" = "0" ] || [ -n "$pp_cred" ] || { echo "开 PushPlus 前先填 Token"; return 1; }
+    nv_need "$pp_en" "$pp_cred" "开 PushPlus 前先填 Token" || return 1
+    # QQ 官方 Bot
+    nv_id "$qq_appid" "QQ AppID" || return 1
+    case "$qq_type" in group|user) ;; *) echo "QQ 目标类型只能选群或用户"; return 1 ;; esac
+    nv_id "$qq_target" "QQ 目标 openid" || return 1
+    nv_need "$qq_en" "$qq_appid" "开 QQ 前先填 AppID" || return 1
+    nv_need "$qq_en" "$qq_cred" "开 QQ 前先填 AppSecret" || return 1
+    nv_need "$qq_en" "$qq_target" "开 QQ 前先填目标 openid" || return 1
+    # Discord：webhook 或 bot token+channel，二选一配齐
+    nv_url "$dc_hook" "Discord Webhook 地址" || return 1
+    nv_id "$dc_chan" "Discord Channel ID" || return 1
+    if [ "$dc_en" = "1" ] && [ -z "$dc_hook" ]; then
+        [ -n "$dc_cred" ] || { echo "开 Discord 前先填 Webhook 地址，或 Bot Token + Channel ID"; return 1; }
+        [ -n "$dc_chan" ] || { echo "Discord 用 Bot Token 时还要填 Channel ID"; return 1; }
+    fi
+    # 微信龙虾 ClawBot
+    case "$cb_target" in *[[:space:]\'\"\<\>]*) echo "ClawBot 目标格式不对"; return 1 ;; esac
+    nv_need "$cb_en" "$cb_cred" "开微信 ClawBot 前先填 Token" || return 1
+    nv_need "$cb_en" "$cb_target" "开微信 ClawBot 前先填目标用户 ID" || return 1
+    # 企业微信 / 钉钉 / 飞书 webhook
+    nv_url "$wc_hook" "企业微信 Webhook 地址" || return 1
+    nv_need "$wc_en" "$wc_hook" "开企业微信前先填 Webhook 地址" || return 1
+    nv_url "$dt_hook" "钉钉 Webhook 地址" || return 1
+    nv_need "$dt_en" "$dt_hook" "开钉钉前先填 Webhook 地址" || return 1
+    nv_url "$fs_hook" "飞书 Webhook 地址" || return 1
+    nv_need "$fs_en" "$fs_hook" "开飞书前先填 Webhook 地址" || return 1
+    # Bark
+    case "$bk_cred" in *[[:space:]\'\"\<\>/]*) echo "Bark Key 格式不对"; return 1 ;; esac
+    nv_url "$bk_server" "Bark 服务器地址" || return 1
+    nv_need "$bk_en" "$bk_cred" "开 Bark 前先填 Key" || return 1
+    # 邮件 SMTP
+    if [ -n "$em_host" ]; then
+        case "$em_host" in *[!A-Za-z0-9.-]*|.*|*..*) echo "SMTP 服务器格式不对"; return 1 ;; esac
+    fi
+    if [ -n "$em_port" ]; then
+        case "$em_port" in *[!0-9]*) echo "SMTP 端口要是数字"; return 1 ;; esac
+        if [ "$em_port" -lt 1 ] || [ "$em_port" -gt 65535 ]; then
+            echo "SMTP 端口要在 1-65535"; return 1
+        fi
+    fi
+    case "$em_sec" in auto|ssl|starttls|none) ;; *) echo "SMTP 加密方式不对"; return 1 ;; esac
+    case "$em_user" in *[[:space:]\'\"\<\>]*) echo "SMTP 用户名格式不对"; return 1 ;; esac
+    nv_email "$em_from" "发件邮箱" || return 1
+    if [ -n "$em_to" ]; then
+        _rest="$em_to"
+        while [ -n "$_rest" ]; do
+            case "$_rest" in
+                *,*) _one="${_rest%%,*}"; _rest="${_rest#*,}" ;;
+                *) _one="$_rest"; _rest="" ;;
+            esac
+            _one="$(printf '%s' "$_one" | sed 's/^ *//; s/ *$//')"
+            [ -n "$_one" ] || { echo "收件邮箱格式不对"; return 1; }
+            nv_email "$_one" "收件邮箱" || return 1
+        done
+    fi
+    nv_need "$em_en" "$em_host" "开邮件前先填 SMTP 服务器" || return 1
+    nv_need "$em_en" "$em_from" "开邮件前先填发件邮箱" || return 1
+    nv_need "$em_en" "$em_to" "开邮件前先填收件邮箱" || return 1
+    if [ "$em_en" = "1" ] && [ -n "$em_user" ] && [ -z "$em_cred" ]; then
+        echo "填了 SMTP 用户名还要填密码（或授权码）"; return 1
+    fi
     mkdir -p "$CONFIG_DIR" || { echo "配置目录建不了"; return 1; }
     tmp="$NOTIFY_CONF.tmp.$$"
     {
@@ -627,67 +762,361 @@ notify_save() {
         printf 'telegram_chat_id=%s\n' "$tg_chat"
         printf 'pushplus_enabled=%s\n' "$pp_en"
         printf 'pushplus_token=%s\n' "$pp_cred"
+        printf 'qq_enabled=%s\n' "$qq_en"
+        printf 'qq_appid=%s\n' "$qq_appid"
+        printf 'qq_secret=%s\n' "$qq_cred"
+        printf 'qq_target_type=%s\n' "$qq_type"
+        printf 'qq_target=%s\n' "$qq_target"
+        printf 'discord_enabled=%s\n' "$dc_en"
+        printf 'discord_webhook_url=%s\n' "$dc_hook"
+        printf 'discord_bot_token=%s\n' "$dc_cred"
+        printf 'discord_channel_id=%s\n' "$dc_chan"
+        printf 'clawbot_enabled=%s\n' "$cb_en"
+        printf 'clawbot_token=%s\n' "$cb_cred"
+        printf 'clawbot_target=%s\n' "$cb_target"
+        printf 'clawbot_context_token=%s\n' "$cb_ctx"
+        printf 'wecom_enabled=%s\n' "$wc_en"
+        printf 'wecom_webhook_url=%s\n' "$wc_hook"
+        printf 'dingtalk_enabled=%s\n' "$dt_en"
+        printf 'dingtalk_webhook_url=%s\n' "$dt_hook"
+        printf 'dingtalk_keyword=%s\n' "$dt_kw"
+        printf 'dingtalk_secret=%s\n' "$dt_cred"
+        printf 'feishu_enabled=%s\n' "$fs_en"
+        printf 'feishu_webhook_url=%s\n' "$fs_hook"
+        printf 'feishu_secret=%s\n' "$fs_cred"
+        printf 'bark_enabled=%s\n' "$bk_en"
+        printf 'bark_key=%s\n' "$bk_cred"
+        printf 'bark_server=%s\n' "$bk_server"
+        printf 'email_enabled=%s\n' "$em_en"
+        printf 'email_smtp_host=%s\n' "$em_host"
+        printf 'email_smtp_port=%s\n' "$em_port"
+        printf 'email_smtp_user=%s\n' "$em_user"
+        printf 'email_smtp_pass=%s\n' "$em_cred"
+        printf 'email_from=%s\n' "$em_from"
+        printf 'email_to=%s\n' "$em_to"
+        printf 'email_smtp_security=%s\n' "$em_sec"
     } > "$tmp" || { rm -f "$tmp"; echo "写入失败"; return 1; }
     chmod 600 "$tmp" && mv "$tmp" "$NOTIFY_CONF" && chmod 600 "$NOTIFY_CONF" \
         || { echo "写入失败（权限？）"; return 1; }
     echo "提醒通道已保存"
 }
-notify_configured() { # notify_configured <webhook|telegram|pushplus>
+notify_configured() { # notify_configured <通道>
     case "$1" in
         webhook) [ -n "$(notify_get webhook_url '')" ] ;;
         telegram) [ -n "$(notify_get telegram_bot_token '')" ] \
             && [ -n "$(notify_get telegram_chat_id '')" ] ;;
         pushplus) [ -n "$(notify_get pushplus_token '')" ] ;;
+        qq) [ -n "$(notify_get qq_appid '')" ] \
+            && [ -n "$(notify_get qq_secret '')" ] \
+            && [ -n "$(notify_get qq_target '')" ] ;;
+        discord) [ -n "$(notify_get discord_webhook_url '')" ] \
+            || { [ -n "$(notify_get discord_bot_token '')" ] \
+                 && [ -n "$(notify_get discord_channel_id '')" ]; } ;;
+        clawbot) [ -n "$(notify_get clawbot_token '')" ] \
+            && [ -n "$(notify_get clawbot_target '')" ] ;;
+        wecom) [ -n "$(notify_get wecom_webhook_url '')" ] ;;
+        dingtalk) [ -n "$(notify_get dingtalk_webhook_url '')" ] ;;
+        feishu) [ -n "$(notify_get feishu_webhook_url '')" ] ;;
+        bark) [ -n "$(notify_get bark_key '')" ] ;;
+        email) [ -n "$(notify_get email_smtp_host '')" ] \
+            && [ -n "$(notify_get email_from '')" ] \
+            && [ -n "$(notify_get email_to '')" ] ;;
         *) return 1 ;;
     esac
 }
-# notify_send <通道> <标题> <内容>：curl 发送，密钥不进进程参数
-#（JSON 走 stdin、Telegram 地址走 curl -K stdin）。打印结果，rc=0 成功。
+# curl 配置文件里双引号字符串的转义
+k_escape() { # 转义反斜杠/引号，换行变 \n（Telegram 文本进配置行靠它）
+    printf '%s' "$1" | awk 'BEGIN{ORS=""}
+        { if (NR>1) printf "\\n";
+          gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\t/,"\\t"); gsub(/\r/,"");
+          printf "%s", $0 }'
+}
+# nfy_curl <curl配置文本> <请求体或空>：结果放全局 out/rc。
+# 配置（含密钥）写 600 临时文件用完删，请求体走 stdin，密钥不进参数。
+nfy_curl() {
+    _cfg="$(mktemp "${TMPDIR:-/tmp}/rr-notify.XXXXXX" 2>/dev/null)" \
+        || _cfg="${TMPDIR:-/tmp}/rr-notify.$$"
+    printf '%s\n' "$1" > "$_cfg" && chmod 600 "$_cfg"
+    if [ -n "$2" ]; then
+        out="$(printf '%s' "$2" | "$CURL_BIN" -sS -m 15 -K "$_cfg" \
+            --data-binary @- -w '\n%{http_code}' 2>&1)"; rc=$?
+    else
+        out="$(printf '' | "$CURL_BIN" -sS -m 15 -K "$_cfg" \
+            -w '\n%{http_code}' 2>&1)"; rc=$?
+    fi
+    rm -f "$_cfg"
+}
+# base64（Bark/邮件主题/签名/微信 UIN 用）：优先 base64，其次 openssl
+b64_encode() {
+    if command -v base64 >/dev/null 2>&1; then
+        printf '%s' "$1" | base64 2>/dev/null | tr -d '\n'
+    elif command -v openssl >/dev/null 2>&1; then
+        printf '%s' "$1" | openssl base64 -A 2>/dev/null
+    else
+        printf ''
+    fi
+}
+# hmac_sha256_b64 <密钥> <消息>：钉钉/飞书加签用，缺 openssl 回空
+hmac_sha256_b64() {
+    command -v openssl >/dev/null 2>&1 || { printf ''; return; }
+    printf '%s' "$2" | openssl dgst -sha256 -hmac "$1" -binary 2>/dev/null \
+        | { if command -v base64 >/dev/null 2>&1; then base64 | tr -d '\n';
+            else openssl base64 -A; fi; }
+}
+url_encode() { # 只编码签名里会出现的 +/= 和空白
+    printf '%s' "$1" | sed 's/+/%2B/g; s/\//%2F/g; s/=/%3D/g; s/ /%20/g'
+}
+rand_hex() { # 随机十六进制（微信 client_id 用），busybox 无 od 走 uuid/md5
+    t="$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '-')"
+    [ -n "$t" ] || t="$(head -c 32 /dev/urandom 2>/dev/null | md5sum 2>/dev/null | awk '{print $1}')"
+    [ -n "$t" ] || t="$(sha256_of "$(date +%s 2>/dev/null)-$$")"
+    printf '%s' "$t"
+}
+# notify_send <通道> <标题> <内容>：打印结果，rc=0 成功。
 # 测试发送不看开关（配好先测、测通再开），正式提醒由调用方查开关。
 notify_send() {
     ch="$1"; title="$2"; content="$3"
     command -v "$CURL_BIN" >/dev/null 2>&1 || { echo "缺 curl，没法发送"; return 1; }
     notify_configured "$ch" || { echo "这个通道还没配好"; return 1; }
-    secret=""
+    text="$title
+$content"
+    secrets=""
+    out=""; rc=0
     case "$ch" in
         webhook)
             url="$(notify_get webhook_url '')"
             payload="{\"title\":\"$(json_escape "$title")\",\"content\":\"$(json_escape "$content")\",\"source\":\"RuiNyanRouter\"}"
-            out="$(printf '%s' "$payload" | "$CURL_BIN" -sS -m 10 \
-                -H 'Content-Type: application/json' --data-binary @- \
-                -w '\n%{http_code}' "$url" 2>&1)"; rc=$?
+            nfy_curl "url = \"$(k_escape "$url")\"
+header = \"Content-Type: application/json\"" "$payload"
             ;;
         telegram)
-            secret="$(notify_get telegram_bot_token '')"
-            out="$(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$secret" \
-                | "$CURL_BIN" -sS -m 10 -K - \
-                --data-urlencode "chat_id=$(notify_get telegram_chat_id '')" \
-                --data-urlencode "text=$title
-$content" -w '\n%{http_code}' 2>&1)"; rc=$?
+            secret="$(notify_get telegram_bot_token '')"; secrets="$secret"
+            # 表单走 stdin 的 data-urlencode 配置行，密钥只在配置 URL 里
+            nfy_curl "url = \"https://api.telegram.org/bot$(k_escape "$secret")/sendMessage\"
+data-urlencode = \"chat_id=$(k_escape "$(notify_get telegram_chat_id '')")\"
+data-urlencode = \"text=$(k_escape "$text")\"" ""
             ;;
         pushplus)
-            secret="$(notify_get pushplus_token '')"
+            secret="$(notify_get pushplus_token '')"; secrets="$secret"
             payload="{\"token\":\"$(json_escape "$secret")\",\"title\":\"$(json_escape "$title")\",\"content\":\"$(json_escape "$content")\"}"
-            out="$(printf '%s' "$payload" | "$CURL_BIN" -sS -m 10 \
-                -H 'Content-Type: application/json' --data-binary @- \
-                -w '\n%{http_code}' "https://www.pushplus.plus/send" 2>&1)"; rc=$?
+            nfy_curl "url = \"https://www.pushplus.plus/send\"
+header = \"Content-Type: application/json\"" "$payload"
+            ;;
+        qq)
+            # QQ 官方 Bot：先用 AppID/AppSecret 换 access_token，再发
+            # 群（v2/groups）或用户（v2/users）主动消息。主动消息受
+            # 平台频次/窗口限制，机器人须已在群里或用户已加机器人。
+            secret="$(notify_get qq_secret '')"; secrets="$secret"
+            payload="{\"appId\":\"$(json_escape "$(notify_get qq_appid '')")\",\"clientSecret\":\"$(json_escape "$secret")\"}"
+            nfy_curl "url = \"https://bots.qq.com/app/getAppAccessToken\"
+header = \"Content-Type: application/json\"" "$payload"
+            token="$(printf '%s' "$out" | sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+            if [ "$rc" != "0" ] || [ -z "$token" ]; then
+                echo "QQ 换 access_token 失败（检查 AppID/AppSecret）"
+                return 1
+            fi
+            secrets="$secrets
+$token"
+            if [ "$(notify_get qq_target_type group)" = "user" ]; then
+                url="https://api.sgroup.qq.com/v2/users/$(notify_get qq_target '')/messages"
+            else
+                url="https://api.sgroup.qq.com/v2/groups/$(notify_get qq_target '')/messages"
+            fi
+            payload="{\"content\":\"$(json_escape "$text")\",\"msg_type\":0}"
+            nfy_curl "url = \"$(k_escape "$url")\"
+header = \"Content-Type: application/json\"
+header = \"Authorization: QQBot $(k_escape "$token")\"" "$payload"
+            ;;
+        discord)
+            hook="$(notify_get discord_webhook_url '')"
+            payload="{\"content\":\"$(json_escape "**$title**
+$content")\"}"
+            if [ -n "$hook" ]; then
+                secrets="$hook"
+                nfy_curl "url = \"$(k_escape "$hook")\"
+header = \"Content-Type: application/json\"" "$payload"
+            else
+                secret="$(notify_get discord_bot_token '')"; secrets="$secret"
+                url="https://discord.com/api/v10/channels/$(notify_get discord_channel_id '')/messages"
+                nfy_curl "url = \"$(k_escape "$url")\"
+header = \"Content-Type: application/json\"
+header = \"Authorization: Bot $(k_escape "$secret")\"" "$payload"
+            fi
+            ;;
+        clawbot)
+            # 微信龙虾 ClawBot（iLink）：bot_token + 目标用户 ID。
+            # context_token 可选（对方最近一条消息带的，主动发常要它）。
+            secret="$(notify_get clawbot_token '')"; secrets="$secret"
+            ctx="$(notify_get clawbot_context_token '')"
+            [ -n "$ctx" ] && secrets="$secrets
+$ctx"
+            uin="$(b64_encode "$(date +%s)$$")"
+            payload="{\"msg\":{\"from_user_id\":\"\",\"to_user_id\":\"$(json_escape "$(notify_get clawbot_target '')")\",\"client_id\":\"$(rand_hex)\",\"message_type\":2,\"message_state\":2,\"item_list\":[{\"type\":1,\"text_item\":{\"text\":\"$(json_escape "$text")\"}}]"
+            [ -n "$ctx" ] && payload="$payload,\"context_token\":\"$(json_escape "$ctx")\""
+            payload="$payload},\"base_info\":{\"channel_version\":\"2.4.10\",\"bot_agent\":\"RuiNyanRouter/1.0\"}}"
+            nfy_curl "url = \"https://ilinkai.weixin.qq.com/ilink/bot/sendmessage\"
+header = \"Content-Type: application/json\"
+header = \"AuthorizationType: ilink_bot_token\"
+header = \"Authorization: Bearer $(k_escape "$secret")\"
+header = \"iLink-App-Id: bot\"
+header = \"iLink-App-ClientVersion: 132106\"
+header = \"X-WECHAT-UIN: $(k_escape "$uin")\"" "$payload"
+            ;;
+        wecom)
+            hook="$(notify_get wecom_webhook_url '')"; secrets="$hook"
+            payload="{\"msgtype\":\"text\",\"text\":{\"content\":\"$(json_escape "$text")\"}}"
+            nfy_curl "url = \"$(k_escape "$hook")\"
+header = \"Content-Type: application/json\"" "$payload"
+            ;;
+        dingtalk)
+            hook="$(notify_get dingtalk_webhook_url '')"; secrets="$hook"
+            kw="$(notify_get dingtalk_keyword '')"
+            dtext="$text"
+            # 关键词安全设置：内容里必须含关键词，缺了自动带上
+            case "$dtext" in *"$kw"*) ;; *) [ -n "$kw" ] && dtext="【$kw】$dtext" ;; esac
+            dsecret="$(notify_get dingtalk_secret '')"
+            if [ -n "$dsecret" ]; then
+                secrets="$secrets
+$dsecret"
+                ts="$(date +%s)000"
+                sign="$(hmac_sha256_b64 "$dsecret" "$ts
+$dsecret")"
+                [ -n "$sign" ] || { echo "钉钉加签需要 openssl，路由器上没有"; return 1; }
+                case "$hook" in *\?*) hook="$hook&timestamp=$ts&sign=$(url_encode "$sign")" ;;
+                    *) hook="$hook?timestamp=$ts&sign=$(url_encode "$sign")" ;; esac
+            fi
+            payload="{\"msgtype\":\"text\",\"text\":{\"content\":\"$(json_escape "$dtext")\"}}"
+            nfy_curl "url = \"$(k_escape "$hook")\"
+header = \"Content-Type: application/json\"" "$payload"
+            ;;
+        feishu)
+            hook="$(notify_get feishu_webhook_url '')"; secrets="$hook"
+            fsecret="$(notify_get feishu_secret '')"
+            payload="{\"msg_type\":\"text\",\"content\":{\"text\":\"$(json_escape "$text")\"}}"
+            if [ -n "$fsecret" ]; then
+                secrets="$secrets
+$fsecret"
+                ts="$(date +%s)"
+                sign="$(hmac_sha256_b64 "$ts
+$fsecret" "")"
+                [ -n "$sign" ] || { echo "飞书加签需要 openssl，路由器上没有"; return 1; }
+                payload="{\"timestamp\":\"$ts\",\"sign\":\"$(json_escape "$sign")\",\"msg_type\":\"text\",\"content\":{\"text\":\"$(json_escape "$text")\"}}"
+            fi
+            nfy_curl "url = \"$(k_escape "$hook")\"
+header = \"Content-Type: application/json\"" "$payload"
+            ;;
+        bark)
+            secret="$(notify_get bark_key '')"; secrets="$secret"
+            server="$(notify_get bark_server '')"
+            [ -n "$server" ] || server="https://api.day.app"
+            server="$(printf '%s' "$server" | sed 's:/*$::')"
+            payload="{\"device_key\":\"$(json_escape "$secret")\",\"title\":\"$(json_escape "$title")\",\"body\":\"$(json_escape "$content")\",\"group\":\"RuiNyanRouter\"}"
+            nfy_curl "url = \"$(k_escape "$server")/push\"
+header = \"Content-Type: application/json\"" "$payload"
+            ;;
+        email)
+            # curl SMTP：465 隐式 TLS、587 STARTTLS（auto 按端口猜），
+            # 加密方式可手动选。密码只进 600 配置文件。
+            host="$(notify_get email_smtp_host '')"
+            port="$(notify_get email_smtp_port '')"
+            sec="$(notify_get email_smtp_security auto)"
+            if [ "$sec" = "auto" ]; then
+                case "$port" in 465) sec="ssl" ;; 587) sec="starttls" ;;
+                    *) if [ -n "$(notify_get email_smtp_user '')" ]; then sec="starttls"; else sec="none"; fi ;;
+                esac
+            fi
+            [ -n "$port" ] || { if [ "$sec" = "ssl" ]; then port=465; else port=587; fi; }
+            if [ "$sec" = "ssl" ]; then scheme="smtps"; else scheme="smtp"; fi
+            cfg="url = \"$scheme://$host:$port\""
+            [ "$sec" = "starttls" ] && cfg="$cfg
+ssl-reqd"
+            euser="$(notify_get email_smtp_user '')"
+            if [ -n "$euser" ]; then
+                secret="$(notify_get email_smtp_pass '')"; secrets="$secret"
+                cfg="$cfg
+user = \"$(k_escape "$euser:$secret")\""
+            fi
+            cfg="$cfg
+mail-from = \"<$(k_escape "$(notify_get email_from '')")>\""
+            _rest="$(notify_get email_to '')"
+            while [ -n "$_rest" ]; do
+                case "$_rest" in
+                    *,*) _one="${_rest%%,*}"; _rest="${_rest#*,}" ;;
+                    *) _one="$_rest"; _rest="" ;;
+                esac
+                _one="$(printf '%s' "$_one" | sed 's/^ *//; s/ *$//')"
+                [ -n "$_one" ] && cfg="$cfg
+mail-rcpt = \"<$(k_escape "$_one")>\""
+            done
+            cfg="$cfg
+upload-file = \"-\""
+            subj_b64="$(b64_encode "$title")"
+            if [ -n "$subj_b64" ]; then subj="=?UTF-8?B?$subj_b64?="; else subj="$title"; fi
+            # 可读邮件：标题作主题（UTF-8 编码头），正文标题/内容/落款分行，
+            # 纯文本不带 JSON；测试邮件走同一排版
+            payload="From: <$(notify_get email_from '')>
+To: $(notify_get email_to '')
+Subject: $subj
+Date: $(date '+%a, %d %b %Y %H:%M:%S %z' 2>/dev/null)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+$title
+
+$content
+
+—— RuiNyanRouter 路由器提醒
+"
+            nfy_curl "$cfg" "$payload"
+            if [ "$rc" != "0" ]; then
+                echo "邮件发送失败（curl 退出码 $rc，检查 SMTP 服务器/端口/加密/授权码）"
+                return 1
+            fi
+            echo "已发送（SMTP）"
+            return 0
             ;;
         *) echo "未知通道：$ch"; return 1 ;;
     esac
     code="$(printf '%s' "$out" | tail -n 1)"
-    body="$(printf '%s' "$out" | sed '$d' | head -c 200)"
-    # 回显里若带密钥（服务端报错可能回带），打码再出
-    if [ -n "$secret" ]; then
-        body="$(printf '%s' "$body" | awk -v s="$secret" '
+    body="$(printf '%s' "$out" | sed '$d' | head -c 300)"
+    # 回显里若带密钥（服务端报错可能回带），逐个打码再出
+    printf '%s\n' "$secrets" | while IFS= read -r s; do
+        [ -n "$s" ] || continue
+        body="$(printf '%s' "$body" | awk -v s="$s" '
             { while ((i=index($0,s))>0) $0=substr($0,1,i-1) "***" substr($0,i+length(s)); print }')"
-    fi
+        printf '%s' "$body" > "${TMPDIR:-/tmp}/rr-notify-body.$$"
+    done
+    [ -f "${TMPDIR:-/tmp}/rr-notify-body.$$" ] && {
+        body="$(cat "${TMPDIR:-/tmp}/rr-notify-body.$$")"
+        rm -f "${TMPDIR:-/tmp}/rr-notify-body.$$"
+    }
     if [ "$rc" != "0" ]; then echo "发送失败（curl 退出码 $rc）：$body"; return 1; fi
     case "$code" in 2*) ;; *) echo "发送失败（HTTP $code）：$body"; return 1 ;; esac
     case "$ch" in
         telegram) case "$body" in *'"ok":true'*|*'"ok": true'*) ;; \
             *) echo "Telegram 返回异常：$body"; return 1 ;; esac ;;
-        pushplus) case "$body" in *'"code":200'*|*'"code": 200'*) ;; \
-            *) echo "PushPlus 返回异常：$body"; return 1 ;; esac ;;
+        pushplus|bark) case "$body" in *'"code":200'*|*'"code": 200'*) ;; \
+            *) echo "返回异常：$body"; return 1 ;; esac ;;
+        qq) case "$body" in *'"id"'*|*'"timestamp"'*) ;; \
+            *) echo "QQ 返回异常（主动消息可能被平台限制）：$body"; return 1 ;; esac ;;
+        clawbot) case "$body" in ''|*'"ret":0'*|*'"ret": 0'*) ;; \
+            *) echo "微信 ClawBot 返回异常：$body"; return 1 ;; esac ;;
+        wecom|dingtalk) case "$body" in *'"errcode":0'*|*'"errcode": 0'*) ;; \
+            *) echo "返回异常：$body"; return 1 ;; esac ;;
+        feishu) case "$body" in *'"code":0'*|*'"code": 0'*|*'"StatusCode":0'*) ;; \
+            *) echo "飞书返回异常：$body"; return 1 ;; esac ;;
     esac
     echo "已发送（HTTP $code）"
+}
+# notify_send_enabled <标题> <内容>：开了开关且配好的通道都发，
+# 一个失败不挡其余；全部成功（或没通道开）rc=0，有失败 rc=1。
+notify_send_enabled() {
+    _fail=0
+    for _ch in $NOTIFY_CHANNELS; do
+        [ "$(notify_get "${_ch}_enabled" 0)" = "1" ] || continue
+        notify_configured "$_ch" || continue
+        notify_send "$_ch" "$1" "$2" >/dev/null 2>&1 || _fail=1
+    done
+    return $_fail
 }

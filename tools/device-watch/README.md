@@ -12,7 +12,7 @@ sh tools/device-watch/device-watch.sh enable
 ```
 
 提醒带主机名/IP（不只 MAC）。通知走网页配置页的统一提醒通道
-（`notify.conf` 里开了的 Webhook/Telegram/PushPlus），也兼容
+（`notify.conf` 里开了的全部通道：Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook，经 web-ui/notify.sh），也兼容
 本工具配置里的 `webhook_url` 与 `RUINYAN_NOTIFY_CMD`。
 
 已知设备注册表（`state/device-watch.registry`，600）记每台设备

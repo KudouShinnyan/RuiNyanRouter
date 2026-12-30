@@ -134,24 +134,33 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
 ## 提醒通道
 
-配置页配 Webhook / Telegram / PushPlus，默认全关，存
-`/data/ruinyan-router/config/notify.conf`（600，不入仓）。
+配置页「提醒通道」分组，每渠道一张卡，默认全关，存
+`/data/ruinyan-router/config/notify.conf`（600，不入仓）：
+Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook。
 
-- Webhook：填地址，POST JSON `{"title","content","source"}`。
 - Telegram：Bot Token + Chat ID，走官方 Bot API。
+- QQ 官方 Bot：AppID + AppSecret + 群/用户 openid，先换
+  access_token 再发主动消息；机器人须已在群里（或用户已加
+  机器人），主动消息受平台频次限制。
+- Discord：Webhook 地址，或 Bot Token + Channel ID，二选一。
+- 微信龙虾 ClawBot：Token + 目标用户 ID（只能发给绑定账号
+  本人），context_token 可选（主动发常需要对方最近一条消息的）。
+- 企业微信/钉钉/飞书：群机器人 Webhook 地址；钉钉可填关键词
+  （自动带进内容）与加签密钥，飞书可填签名密钥（加签需 openssl）。
+- Bark：Key，服务器可选（默认 api.day.app，自建填自己的）。
+- 邮件：SMTP 服务器/端口/加密（自动按端口：465 SSL、587
+  STARTTLS）/用户名/密码或授权码/发件/收件（多个逗号分隔），
+  curl SMTP 发送；标题作主题（UTF-8 编码头）、正文分行纯文本。
 - PushPlus：Token，走 pushplus.plus。
-- 密钥页面只显示掩码（末 4 位），密钥框留空 = 不改旧值。
+- Webhook：填地址，POST JSON `{"title","content","source"}`。
+- 密钥（含带 key 的 Webhook 地址）页面只显示掩码（末 4 位），
+  密钥框留空 = 不改旧值；只保存部分通道不影响其余通道。
 - 每通道有「测试发送」：用已保存配置真发一条（不看开关，
-  配好先测、测通再打开开关保存）。发送走 curl，密钥不进
-  进程参数（JSON/配置走 stdin）。SSH 里也能测：
+  先保存、测通再打开开关保存）。发送走 curl，密钥不进进程
+  参数（JSON 走 stdin，含密钥的地址/请求头走 600 临时配置
+  文件用完即删）。SSH 里也能测：
   `sh tools/web-ui/web-ui.sh notify-test telegram`。
-
-这是配置与发送基础；断网/来电等监测工具的正式提醒接入
-各自工具的开关，不因这里开了通道就自动发。
-
-密码只存 sha256 哈希在 `/data/ruinyan-router/config/web-ui.conf`
-（600，不入仓）；会话 token 在 /tmp，重启失效。接口工具操作只做
-固定动作不拼自由命令，唯一例外是默认关、开启须确认的日志框
-终端；网页与 SSH 共用 `config-lib.sh` 一份逻辑。
-
-离线自测在仓根 `selftest.sh`（假 uci/dnsmasq/curl 全流程）。
+- 工具统一发送入口：`sh tools/web-ui/notify.sh <标题> <内容>`
+  发到全部已开启且配好的通道（没通道开安静成功）；
+  `--channel <通道>` 只发指定通道。device-watch 已优先走它，
+  其余工具仍走自有 webhook/`RUINYAN_NOTIFY_CMD`，逐步接入。

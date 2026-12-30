@@ -611,9 +611,21 @@ exit 0
 EOS
 cat > "$TMP/bin/curl" <<'EOS'
 #!/bin/sh
-# 记录参数与 stdin（密钥应在 stdin/配置里，不在参数里），回固定成功
-{ echo "args: $*"; echo "stdin:"; cat; echo "---"; } >> "${CURL_LOG:?}"
-printf '{"ok":true,"code":200}\n200'
+# 记录参数、curl 配置文件与 stdin（密钥应在配置/stdin 里，不在参数里），
+# 按目标回各通道的成功形状
+cfg=""; prev=""
+for a in "$@"; do [ "$prev" = "-K" ] && cfg="$a"; prev="$a"; done
+{ echo "args: $*"
+  if [ -n "$cfg" ] && [ "$cfg" != "-" ] && [ -f "$cfg" ]; then echo "config:"; cat "$cfg"; fi
+  echo "stdin:"; cat; echo; echo "---"; } >> "${CURL_LOG:?}"
+case "$(cat "$cfg" 2>/dev/null)" in
+  *getAppAccessToken*) printf '{"access_token":"qq-test-access","expires_in":7200}\n200' ;;
+  *api.sgroup.qq.com*) printf '{"id":"m1","timestamp":"2026-01-01"}\n200' ;;
+  *open.feishu.cn*) printf '{"code":0,"msg":"success"}\n200' ;;
+  *qyapi.weixin.qq.com*|*oapi.dingtalk.com*) printf '{"errcode":0,"errmsg":"ok"}\n200' ;;
+  *ilinkai.weixin.qq.com*) printf '{"ret":0}\n200' ;;
+  *) printf '{"ok":true,"code":200}\n200' ;;
+esac
 EOS
 chmod +x "$TMP/bin/uci" "$TMP/bin/dnsmasq-init" "$TMP/bin/curl"
 export UCI_BIN="$TMP/bin/uci" DNSMASQ_INIT="$TMP/bin/dnsmasq-init" \
@@ -886,6 +898,81 @@ if grep '^args:' "$CURL_LOG" | grep -q 'AATESTTOKENVALUE\|pp-test-token'; then
 else
     ok "notify 密钥不进 curl 参数"
 fi
+# 新提醒通道：默认关、校验、保存掩码、测试发送、密钥不进参数
+out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
+case "$out" in *'"qq":{"enabled":false'*'"discord":{"enabled":false'*'"clawbot":{"enabled":false'*'"wecom":{"enabled":false'*'"dingtalk":{"enabled":false'*'"feishu":{"enabled":false'*'"bark":{"enabled":false'*'"email":{"enabled":false'*)
+    ok "notify 新通道默认全关" ;; *) bad "notify 新通道默认全关" ;; esac
+out="$(post_cgi notify-save 'qq_enabled=1&qq_appid=102000000&qq_secret=qq-secret-1111&qq_target_type=group&qq_target=')"
+case "$out" in *"400"*"目标 openid"*) ok "notify QQ 没目标拒绝" ;; *) bad "notify QQ 没目标拒绝" ;; esac
+out="$(post_cgi notify-save 'email_enabled=1&email_smtp_host=smtp.example.com&email_smtp_port=abc&email_from=me%40example.com&email_to=a%40example.com')"
+case "$out" in *"400"*"端口"*) ok "notify 邮件坏端口拒绝" ;; *) bad "notify 邮件坏端口拒绝" ;; esac
+out="$(post_cgi notify-save 'discord_enabled=1&discord_webhook_url=&discord_bot_token=&discord_channel_id=')"
+case "$out" in *"400"*"Discord"*) ok "notify Discord 没凭证拒绝" ;; *) bad "notify Discord 没凭证拒绝" ;; esac
+out="$(post_cgi notify-save 'qq_enabled=1&qq_appid=102000000&qq_secret=qq-secret-1111&qq_target_type=group&qq_target=groupopenid1&discord_enabled=1&discord_webhook_url=https%3A%2F%2Fdiscord.com%2Fapi%2Fwebhooks%2F123%2Fdcwhkey2222&clawbot_enabled=1&clawbot_token=claw-token-3333&clawbot_target=user1%40im.wechat&wecom_enabled=1&wecom_webhook_url=https%3A%2F%2Fqyapi.weixin.qq.com%2Fcgi-bin%2Fwebhook%2Fsend%3Fkey%3Dwecomkey4444&dingtalk_enabled=1&dingtalk_webhook_url=https%3A%2F%2Foapi.dingtalk.com%2Frobot%2Fsend%3Faccess_token%3Ddingtoken5555&dingtalk_keyword=%E8%B7%AF%E7%94%B1%E5%99%A8&dingtalk_secret=SECding6666&feishu_enabled=1&feishu_webhook_url=https%3A%2F%2Fopen.feishu.cn%2Fopen-apis%2Fbot%2Fv2%2Fhook%2Ffeishukey7777&feishu_secret=feishu-secret-8888&bark_enabled=1&bark_key=barkkey9999&email_enabled=1&email_smtp_host=smtp.example.com&email_smtp_port=587&email_smtp_security=auto&email_smtp_user=me%40example.com&email_smtp_pass=mailpass0000&email_from=me%40example.com&email_to=a%40example.com%2C+b%40example.com')"
+case "$out" in *'"ok":true'*) ok "notify 新通道保存（只传新通道不影响旧三通道）" ;; *) bad "notify 新通道保存（只传新通道不影响旧三通道）" ;; esac
+grep -q '^telegram_bot_token=123456:' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
+    && ok "notify 部分保存保留旧通道" || bad "notify 部分保存保留旧通道"
+out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
+case "$out" in *'qq-secret-1111'*|*'dcwhkey2222'*|*'claw-token-3333'*|*'wecomkey4444'*|*'dingtoken5555'*|*'SECding6666'*|*'feishukey7777'*|*'feishu-secret-8888'*|*'barkkey9999'*|*'mailpass0000'*)
+    bad "notify 新通道回显不漏密钥" ;;
+  *'••••1111'*'••••2222'*'••••3333'*'••••4444'*'••••5555'*'••••7777'*'••••9999'*'••••0000'*)
+    ok "notify 新通道回显掩码" ;; *) bad "notify 新通道回显掩码" ;; esac
+for ch in qq discord clawbot wecom dingtalk feishu bark email; do
+    out="$(post_cgi notify-test "channel=$ch")"
+    case "$out" in *'"ok":true'*'已发送'*) ok "notify 测试发送 $ch" ;; *) bad "notify 测试发送 $ch" ;; esac
+done
+grep -q 'bots.qq.com/app/getAppAccessToken' "$CURL_LOG" \
+    && grep -q 'api.sgroup.qq.com/v2/groups/groupopenid1/messages' "$CURL_LOG" \
+    && grep -q 'Authorization: QQBot qq-test-access' "$CURL_LOG" \
+    && ok "notify QQ 换 token 后发群消息" || bad "notify QQ 换 token 后发群消息"
+grep -q 'ilinkai.weixin.qq.com/ilink/bot/sendmessage' "$CURL_LOG" \
+    && grep -q 'AuthorizationType: ilink_bot_token' "$CURL_LOG" \
+    && ok "notify ClawBot 走 iLink" || bad "notify ClawBot 走 iLink"
+grep -q 'oapi.dingtalk.com' "$CURL_LOG" && grep -q 'sign=' "$CURL_LOG" \
+    && grep -q '【路由器】' "$CURL_LOG" \
+    && ok "notify 钉钉加签+关键词" || bad "notify 钉钉加签+关键词"
+grep -q 'open.feishu.cn' "$CURL_LOG" && grep -q '"sign":' "$CURL_LOG" \
+    && ok "notify 飞书加签" || bad "notify 飞书加签"
+grep -q 'api.day.app/push' "$CURL_LOG" && grep -q '"device_key":"barkkey9999"' "$CURL_LOG" \
+    && ok "notify Bark 走 /push" || bad "notify Bark 走 /push"
+grep -q 'url = "smtp://smtp.example.com:587"' "$CURL_LOG" \
+    && grep -q 'ssl-reqd' "$CURL_LOG" \
+    && grep -q 'mail-rcpt = "<a@example.com>"' "$CURL_LOG" \
+    && grep -q 'mail-rcpt = "<b@example.com>"' "$CURL_LOG" \
+    && grep -q 'Subject: =?UTF-8?B?' "$CURL_LOG" \
+    && grep -q 'Content-Type: text/plain; charset=utf-8' "$CURL_LOG" \
+    && grep -q 'RuiNyanRouter 路由器提醒' "$CURL_LOG" \
+    && ok "notify 邮件 SMTP STARTTLS 多收件人可读正文" || bad "notify 邮件 SMTP STARTTLS 多收件人可读正文"
+if grep '^args:' "$CURL_LOG" | grep -q 'qq-secret-1111\|dcwhkey2222\|claw-token-3333\|wecomkey4444\|dingtoken5555\|SECding6666\|feishukey7777\|feishu-secret-8888\|barkkey9999\|mailpass0000\|qq-test-access'; then
+    bad "notify 新通道密钥不进 curl 参数"
+else
+    ok "notify 新通道密钥不进 curl 参数"
+fi
+# Discord 切 Bot Token 路径（清 webhook，只传 discord 部分）
+out="$(post_cgi notify-save 'discord_enabled=1&discord_webhook_url_clear=1&discord_bot_token=dc-bot-token-1212&discord_channel_id=987654321')"
+case "$out" in *'"ok":true'*) ok "notify Discord 切 Bot 保存" ;; *) bad "notify Discord 切 Bot 保存" ;; esac
+out="$(post_cgi notify-test 'channel=discord')"
+case "$out" in *'"ok":true'*) ok "notify Discord Bot 测试发送" ;; *) bad "notify Discord Bot 测试发送" ;; esac
+grep -q 'discord.com/api/v10/channels/987654321/messages' "$CURL_LOG" \
+    && grep -q 'Authorization: Bot dc-bot-token-1212' "$CURL_LOG" \
+    && ok "notify Discord Bot 走频道接口" || bad "notify Discord Bot 走频道接口"
+grep -q '^qq_appid=102000000' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
+    && ok "notify 只传 discord 不清 qq" || bad "notify 只传 discord 不清 qq"
+# 统一发送入口：已开启通道都发（假 curl 计数），单通道模式
+_n1="$(grep -c '^args:' "$CURL_LOG")"
+sh "$ROOT/tools/web-ui/notify.sh" "统一标题" "统一内容" >/dev/null 2>&1 \
+    && ok "notify.sh 已开启通道群发" || bad "notify.sh 已开启通道群发"
+_n2="$(grep -c '^args:' "$CURL_LOG")"
+[ "$_n2" -gt "$_n1" ] && ok "notify.sh 真发了请求" || bad "notify.sh 真发了请求"
+sh "$ROOT/tools/web-ui/notify.sh" --channel bark "单发" "内容" >/dev/null 2>&1 \
+    && ok "notify.sh 单通道" || bad "notify.sh 单通道"
+grep -q 'notify-group' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-test="qq"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-test="email"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"notifyQq"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"notifyClawbot"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"smtpHost"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 提醒通道分组卡片与语言包齐" || bad "web 提醒通道分组卡片与语言包齐"
 check "web reset-password 示例" sh "$ROOT/tools/web-ui/web-ui.sh" reset-password
 out="$(printf 'password=ruinyan' | cgi POST 'action=login' 16)"
 case "$out" in *'"ok":true'*) ok "web 重置后默认密码能登录" ;; *) bad "web 重置后默认密码能登录" ;; esac

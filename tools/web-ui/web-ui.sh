@@ -119,7 +119,7 @@ usage() {
   hosts-show      看当前 hosts 与是否已挂载 dnsmasq
   hosts-apply     校验并挂载 hosts 到 dnsmasq（网页保存没挂上时 SSH 补挂）
   hosts-rollback  回滚 hosts 到最近一份备份
-  notify-test <webhook|telegram|pushplus>  测试发送提醒通道
+  notify-test <通道>                 测试发送提醒通道（webhook/telegram/pushplus/qq/discord/clawbot/wecom/dingtalk/feishu/bark/email）
   set-port <端口> 改端口（1024-65535，配置页也能改；重启后生效）
   start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT，
                   被占用自动顺延找空闲端口并明说实际端口）
@@ -320,8 +320,8 @@ case "${1:-status}" in
         ;;
     notify-test)
         need_lib
-        case "${2:-}" in webhook|telegram|pushplus) ;; *)
-            echo "用法: web-ui.sh notify-test <webhook|telegram|pushplus>" >&2; exit 2 ;; esac
+        case "${2:-}" in webhook|telegram|pushplus|qq|discord|clawbot|wecom|dingtalk|feishu|bark|email) ;; *)
+            echo "用法: web-ui.sh notify-test <webhook|telegram|pushplus|qq|discord|clawbot|wecom|dingtalk|feishu|bark|email>" >&2; exit 2 ;; esac
         notify_send "$2" "RuiNyanRouter 测试提醒" \
             "通道 $2 测试发送，收到说明配置通了。$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" \
             || exit 1

@@ -107,6 +107,43 @@ authed() {
     case "; ${HTTP_COOKIE:-}" in *"; ruinyan_session=$sess"*) return 0 ;; *) return 1 ;; esac
 }
 bool_json() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
+# 提醒通道 JSON：密钥只回 set+掩码，绝不回明文（config-lib 已 source 时可用）
+nj_bool() { bool_json "$(notify_get "$1" 0)"; }
+nj_str() { json_escape "$(notify_get "$1" '')"; }
+nj_set() { [ -n "$(notify_get "$1" '')" ] && printf 'true' || printf 'false'; }
+nj_mask() { json_escape "$(mask_secret "$(notify_get "$1" '')")"; }
+notify_json() {
+    printf '{"ok":true'
+    printf ',"webhook":{"enabled":%s,"url":"%s"}' "$(nj_bool webhook_enabled)" "$(nj_str webhook_url)"
+    printf ',"telegram":{"enabled":%s,"bot_token_set":%s,"bot_token_masked":"%s","chat_id":"%s"}' \
+        "$(nj_bool telegram_enabled)" "$(nj_set telegram_bot_token)" "$(nj_mask telegram_bot_token)" "$(nj_str telegram_chat_id)"
+    printf ',"pushplus":{"enabled":%s,"token_set":%s,"token_masked":"%s"}' \
+        "$(nj_bool pushplus_enabled)" "$(nj_set pushplus_token)" "$(nj_mask pushplus_token)"
+    printf ',"qq":{"enabled":%s,"appid":"%s","secret_set":%s,"secret_masked":"%s","target_type":"%s","target":"%s"}' \
+        "$(nj_bool qq_enabled)" "$(nj_str qq_appid)" "$(nj_set qq_secret)" "$(nj_mask qq_secret)" \
+        "$(json_escape "$(notify_get qq_target_type group)")" "$(nj_str qq_target)"
+    printf ',"discord":{"enabled":%s,"webhook_url_set":%s,"webhook_url_masked":"%s","bot_token_set":%s,"bot_token_masked":"%s","channel_id":"%s"}' \
+        "$(nj_bool discord_enabled)" "$(nj_set discord_webhook_url)" "$(nj_mask discord_webhook_url)" \
+        "$(nj_set discord_bot_token)" "$(nj_mask discord_bot_token)" "$(nj_str discord_channel_id)"
+    printf ',"clawbot":{"enabled":%s,"token_set":%s,"token_masked":"%s","target":"%s","context_token_set":%s,"context_token_masked":"%s"}' \
+        "$(nj_bool clawbot_enabled)" "$(nj_set clawbot_token)" "$(nj_mask clawbot_token)" "$(nj_str clawbot_target)" \
+        "$(nj_set clawbot_context_token)" "$(nj_mask clawbot_context_token)"
+    printf ',"wecom":{"enabled":%s,"webhook_url_set":%s,"webhook_url_masked":"%s"}' \
+        "$(nj_bool wecom_enabled)" "$(nj_set wecom_webhook_url)" "$(nj_mask wecom_webhook_url)"
+    printf ',"dingtalk":{"enabled":%s,"webhook_url_set":%s,"webhook_url_masked":"%s","keyword":"%s","secret_set":%s,"secret_masked":"%s"}' \
+        "$(nj_bool dingtalk_enabled)" "$(nj_set dingtalk_webhook_url)" "$(nj_mask dingtalk_webhook_url)" \
+        "$(nj_str dingtalk_keyword)" "$(nj_set dingtalk_secret)" "$(nj_mask dingtalk_secret)"
+    printf ',"feishu":{"enabled":%s,"webhook_url_set":%s,"webhook_url_masked":"%s","secret_set":%s,"secret_masked":"%s"}' \
+        "$(nj_bool feishu_enabled)" "$(nj_set feishu_webhook_url)" "$(nj_mask feishu_webhook_url)" \
+        "$(nj_set feishu_secret)" "$(nj_mask feishu_secret)"
+    printf ',"bark":{"enabled":%s,"key_set":%s,"key_masked":"%s","server":"%s"}' \
+        "$(nj_bool bark_enabled)" "$(nj_set bark_key)" "$(nj_mask bark_key)" "$(nj_str bark_server)"
+    printf ',"email":{"enabled":%s,"smtp_host":"%s","smtp_port":"%s","smtp_user":"%s","smtp_pass_set":%s,"smtp_pass_masked":"%s","from":"%s","to":"%s","smtp_security":"%s"}' \
+        "$(nj_bool email_enabled)" "$(nj_str email_smtp_host)" "$(nj_str email_smtp_port)" \
+        "$(nj_str email_smtp_user)" "$(nj_set email_smtp_pass)" "$(nj_mask email_smtp_pass)" \
+        "$(nj_str email_from)" "$(nj_str email_to)" "$(json_escape "$(notify_get email_smtp_security auto)")"
+    printf '}\n'
+}
 # 米家 hosts 只读区信息；没有该文件 exists=false，前端隐藏不报错。
 # 带参数 1 时附全文 content（只读框展开直接看列表），预览等动作
 # 不带全文，免得每次回几十 KB。
@@ -1053,7 +1090,11 @@ $cron_note"
                 [ -f "$HOSTS_FILE" ] && hosts_lines="$(grep -cv '^[[:space:]]*\(#\|$\)' "$HOSTS_FILE" 2>/dev/null || echo 0)"
                 header_json
                 actual_port="$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)"
-                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"home":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{"webhook_enabled":%s,"telegram_enabled":%s,"pushplus_enabled":%s}}\n' \
+                _ns=""
+                for _c in $NOTIFY_CHANNELS; do
+                    _ns="$_ns,\"${_c}_enabled\":$(bool_json "$(notify_get "${_c}_enabled" 0)")"
+                done
+                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"home":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{%s}}\n' \
                     "$(cfg_get port 18080)" \
                     "$actual_port" \
                     "$(password_is_default && echo true || echo false)" \
@@ -1062,9 +1103,7 @@ $cron_note"
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
                     "${hosts_lines:-0}" \
                     "$(hosts_applied && echo true || echo false)" \
-                    "$(bool_json "$(notify_get webhook_enabled 0)")" \
-                    "$(bool_json "$(notify_get telegram_enabled 0)")" \
-                    "$(bool_json "$(notify_get pushplus_enabled 0)")"
+                    "${_ns#,}"
                 ;;
             set-port)
                 need_lib; need_post
@@ -1192,29 +1231,70 @@ $cron_note"
             notify)
                 need_lib
                 header_json
-                printf '{"ok":true,"webhook":{"enabled":%s,"url":"%s"},"telegram":{"enabled":%s,"bot_token_set":%s,"bot_token_masked":"%s","chat_id":"%s"},"pushplus":{"enabled":%s,"token_set":%s,"token_masked":"%s"}}\n' \
-                    "$(bool_json "$(notify_get webhook_enabled 0)")" \
-                    "$(json_escape "$(notify_get webhook_url '')")" \
-                    "$(bool_json "$(notify_get telegram_enabled 0)")" \
-                    "$([ -n "$(notify_get telegram_bot_token '')" ] && echo true || echo false)" \
-                    "$(json_escape "$(mask_secret "$(notify_get telegram_bot_token '')")")" \
-                    "$(json_escape "$(notify_get telegram_chat_id '')")" \
-                    "$(bool_json "$(notify_get pushplus_enabled 0)")" \
-                    "$([ -n "$(notify_get pushplus_token '')" ] && echo true || echo false)" \
-                    "$(json_escape "$(mask_secret "$(notify_get pushplus_token '')")")"
+                notify_json
                 ;;
             notify-save)
                 need_lib; need_post
+                # 只导出请求里真带了的参数：没带的通道 notify_save 保留旧配置，
+                # 旧页面保存不会把新通道清掉
                 out="$(
-                    N_WEBHOOK_ENABLED="$(param webhook_enabled)" \
-                    N_WEBHOOK_URL="$(param webhook_url)" \
-                    N_TELEGRAM_ENABLED="$(param telegram_enabled)" \
-                    N_TELEGRAM_BOT_TOKEN="$(param telegram_bot_token)" \
-                    N_TELEGRAM_BOT_TOKEN_CLEAR="$(param telegram_bot_token_clear)" \
-                    N_TELEGRAM_CHAT_ID="$(param telegram_chat_id)" \
-                    N_PUSHPLUS_ENABLED="$(param pushplus_enabled)" \
-                    N_PUSHPLUS_TOKEN="$(param pushplus_token)" \
-                    N_PUSHPLUS_TOKEN_CLEAR="$(param pushplus_token_clear)" \
+                    for _kv in "N_WEBHOOK_ENABLED webhook_enabled" \
+                    "N_WEBHOOK_URL webhook_url" \
+                    "N_TELEGRAM_ENABLED telegram_enabled" \
+                    "N_TELEGRAM_BOT_TOKEN telegram_bot_token" \
+                    "N_TELEGRAM_BOT_TOKEN_CLEAR telegram_bot_token_clear" \
+                    "N_TELEGRAM_CHAT_ID telegram_chat_id" \
+                    "N_PUSHPLUS_ENABLED pushplus_enabled" \
+                    "N_PUSHPLUS_TOKEN pushplus_token" \
+                    "N_PUSHPLUS_TOKEN_CLEAR pushplus_token_clear" \
+                    "N_QQ_ENABLED qq_enabled" \
+                    "N_QQ_APPID qq_appid" \
+                    "N_QQ_SECRET qq_secret" \
+                    "N_QQ_SECRET_CLEAR qq_secret_clear" \
+                    "N_QQ_TARGET_TYPE qq_target_type" \
+                    "N_QQ_TARGET qq_target" \
+                    "N_DISCORD_ENABLED discord_enabled" \
+                    "N_DISCORD_WEBHOOK_URL discord_webhook_url" \
+                    "N_DISCORD_WEBHOOK_URL_CLEAR discord_webhook_url_clear" \
+                    "N_DISCORD_BOT_TOKEN discord_bot_token" \
+                    "N_DISCORD_BOT_TOKEN_CLEAR discord_bot_token_clear" \
+                    "N_DISCORD_CHANNEL_ID discord_channel_id" \
+                    "N_CLAWBOT_ENABLED clawbot_enabled" \
+                    "N_CLAWBOT_TOKEN clawbot_token" \
+                    "N_CLAWBOT_TOKEN_CLEAR clawbot_token_clear" \
+                    "N_CLAWBOT_TARGET clawbot_target" \
+                    "N_CLAWBOT_CONTEXT_TOKEN clawbot_context_token" \
+                    "N_CLAWBOT_CONTEXT_TOKEN_CLEAR clawbot_context_token_clear" \
+                    "N_WECOM_ENABLED wecom_enabled" \
+                    "N_WECOM_WEBHOOK_URL wecom_webhook_url" \
+                    "N_WECOM_WEBHOOK_URL_CLEAR wecom_webhook_url_clear" \
+                    "N_DINGTALK_ENABLED dingtalk_enabled" \
+                    "N_DINGTALK_WEBHOOK_URL dingtalk_webhook_url" \
+                    "N_DINGTALK_WEBHOOK_URL_CLEAR dingtalk_webhook_url_clear" \
+                    "N_DINGTALK_KEYWORD dingtalk_keyword" \
+                    "N_DINGTALK_SECRET dingtalk_secret" \
+                    "N_DINGTALK_SECRET_CLEAR dingtalk_secret_clear" \
+                    "N_FEISHU_ENABLED feishu_enabled" \
+                    "N_FEISHU_WEBHOOK_URL feishu_webhook_url" \
+                    "N_FEISHU_WEBHOOK_URL_CLEAR feishu_webhook_url_clear" \
+                    "N_FEISHU_SECRET feishu_secret" \
+                    "N_FEISHU_SECRET_CLEAR feishu_secret_clear" \
+                    "N_BARK_ENABLED bark_enabled" \
+                    "N_BARK_KEY bark_key" \
+                    "N_BARK_KEY_CLEAR bark_key_clear" \
+                    "N_BARK_SERVER bark_server" \
+                    "N_EMAIL_ENABLED email_enabled" \
+                    "N_EMAIL_SMTP_HOST email_smtp_host" \
+                    "N_EMAIL_SMTP_PORT email_smtp_port" \
+                    "N_EMAIL_SMTP_USER email_smtp_user" \
+                    "N_EMAIL_SMTP_PASS email_smtp_pass" \
+                    "N_EMAIL_SMTP_PASS_CLEAR email_smtp_pass_clear" \
+                    "N_EMAIL_FROM email_from" \
+                    "N_EMAIL_TO email_to" \
+                    "N_EMAIL_SMTP_SECURITY email_smtp_security"; do
+                        _env="${_kv%% *}"; _p="${_kv#* }"
+                        case "&$PARAMS&" in *"&$_p="*) export "$_env=$(param "$_p")" ;; esac
+                    done
                     notify_save)" || fail 400 "$out"
                 header_json
                 printf '{"ok":true,"message":"%s"}\n' "$(json_escape "$out")"
@@ -1241,7 +1321,7 @@ $cron_note"
             notify-test)
                 need_lib; need_post
                 ch="$(param channel)"
-                case "$ch" in webhook|telegram|pushplus) ;; *) fail 400 "未知通道" ;; esac
+                case "$ch" in webhook|telegram|pushplus|qq|discord|clawbot|wecom|dingtalk|feishu|bark|email) ;; *) fail 400 "未知通道" ;; esac
                 out="$(notify_send "$ch" "RuiNyanRouter 测试提醒" \
                     "通道 $ch 测试发送，收到说明配置通了。$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)")"
                 rc=$?

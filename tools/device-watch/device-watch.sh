@@ -46,9 +46,18 @@ notify() { # notify <文本>；只在已 enable 时由调用方触发
         "$RUINYAN_NOTIFY_CMD" "$TOOL" "$1" >/dev/null 2>&1 || true
         return 0
     fi
-    # 统一提醒通道（网页配置页 notify.conf）：开了的通道都发
+    # 统一提醒通道（网页配置页 notify.conf）：优先走 web-ui/notify.sh
+    # （全部通道），找不到才走下面内联的三通道兜底
+    for _ns in "$(dirname "$0")/../web-ui/notify.sh" /data/ruinyan-router/web-ui/notify.sh; do
+        if [ -f "$_ns" ]; then
+            sh "$_ns" "设备上下线" "$1" >/dev/null 2>&1 || true
+            break
+        fi
+    done
+    [ -f "$(dirname "$0")/../web-ui/notify.sh" ] && _have_ns=1 || _have_ns=0
+    [ -f /data/ruinyan-router/web-ui/notify.sh ] && _have_ns=1
     notify_conf="$CONFIG_DIR/notify.conf"
-    if [ -f "$notify_conf" ] && command -v curl >/dev/null 2>&1; then
+    if [ "$_have_ns" = "0" ] && [ -f "$notify_conf" ] && command -v curl >/dev/null 2>&1; then
         esc2="$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')"
         if [ "$(kv_get "$notify_conf" webhook_enabled 0)" = "1" ]; then
             wurl="$(kv_get "$notify_conf" webhook_url '')"

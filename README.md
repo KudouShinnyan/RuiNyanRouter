@@ -22,7 +22,7 @@
 | 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
 | 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/软件包/下载文件/工具/配置）单层导航+搜索筛选，代理/软件包 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
-| 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Webhook/Telegram/PushPlus），管理器 `devices` |
+| 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook），管理器 `devices` |
 | 网络唤醒 | 已⁠实⁠装 | `tools/wol/`，Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
 | 配置备份 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/config-backup/`，备份路由器配置与工具配置，管理器 `backup` |
 | 来电提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/power-notify/`，路由器开机/来电后发提醒，管理器 `power` |
@@ -141,7 +141,7 @@ enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
 登录后在配置页改密码（验旧密码）；端口被占用时启动自动顺延并明说实际端口，配置页可改端口。忘了密码 SSH 里一键重置回默认：
 `sh tools/web-ui/web-ui.sh reset-password`。配置页还能编辑 hosts
 （预览差异确认、备份回滚、关键域名保护，挂 dnsmasq addn-hosts）
-和提醒通道（Webhook/Telegram/PushPlus，默认关、带测试发送）。
+和提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook，默认关、带测试发送）。
 只绑局域网与 tailnet，与官方界面不同端口。四语语言包全内置本地、直接本地加载，不从仓库拉取，断网也能切语言。细节见
 `tools/web-ui/README.md`。
 
