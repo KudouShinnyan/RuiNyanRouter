@@ -111,7 +111,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-redeem starrail-redeem zzz-redeem bh3-redeem wos-redeem wjdr-redeem; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -201,10 +201,10 @@ case "${1:-help}" in
         echo "firmware-update   已实装（默认关，固件版本检查）"
         echo "clash-card        已实装（默认关，Clash 精简内核管理，订阅不入仓）"
         echo "extras            已实装（默认关，Extras 组件按需拉取/删除）"
-        echo "genshin-redeem    已实装（默认关，原神自动兑换，二进制在 Extras）"
-        echo "starrail-redeem   已实装（默认关，星铁自动兑换，二进制在 Extras）"
-        echo "zzz-redeem        已实装（默认关，绝区零自动兑换，二进制在 Extras）"
-        echo "bh3-redeem        已实装（默认关，崩坏三自动兑换，二进制在 Extras）"
+        echo "genshin-helper    已实装（默认关，原神自动兑换+签到，二进制在 Extras）"
+        echo "starrail-helper   已实装（默认关，星铁自动兑换+签到，二进制在 Extras）"
+        echo "zzz-helper        已实装（默认关，绝区零自动兑换+签到，二进制在 Extras）"
+        echo "bh3-helper        已实装（默认关，崩坏三自动兑换+签到，二进制在 Extras）"
         echo "wos-redeem        已实装（默认关，寒霜自动兑换，二进制在 Extras）"
         echo "wjdr-redeem       已实装（默认关，无尽自动兑换，二进制在 Extras）"
         echo "其余规划见 docs/tools-status.md 状态表。"
@@ -254,10 +254,10 @@ case "${1:-help}" in
     fw-update) shift; forward firmware-update "$@" ;;
     clash) shift; forward clash-card "$@" ;;
     extras) shift; forward extras "$@" ;;
-    genshin-redeem) shift; forward genshin-redeem "$@" ;;
-    starrail-redeem) shift; forward starrail-redeem "$@" ;;
-    zzz-redeem) shift; forward zzz-redeem "$@" ;;
-    bh3-redeem) shift; forward bh3-redeem "$@" ;;
+    genshin-helper) shift; forward genshin-helper "$@" ;;
+    starrail-helper) shift; forward starrail-helper "$@" ;;
+    zzz-helper) shift; forward zzz-helper "$@" ;;
+    bh3-helper) shift; forward bh3-helper "$@" ;;
     wos-redeem) shift; forward wos-redeem "$@" ;;
     wjdr-redeem) shift; forward wjdr-redeem "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
