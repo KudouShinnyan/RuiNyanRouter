@@ -2507,6 +2507,14 @@ sh "$ROOT/tools/store-accel/store-accel.sh" status | grep -q 'apps.apple.com' &&
   && ok "极路由三件 一键加速/旧路由迁移/商店加速+重排+四语" || bad "极路由三件"
 unset RUINYAN_ROUTER_CONFIG RUINYAN_ROUTER_STATE TC_BIN; rm -rf "$HI_T"
 
+# 首屏加速：语言包懒加载、API 并行、卡片/详情缓存
+! grep -q 'const LANGS=' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'lang/"+code+".json' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'Promise.all(\[pTools,pConfig\])' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'card_status_json' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'tool_detail_cached' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "首屏加速 懒加载语言包+并行API+缓存" || bad "首屏加速"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
