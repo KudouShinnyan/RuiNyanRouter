@@ -59,6 +59,8 @@
 | Git 仓库同步 | 已实装<br>默认关 | `tools/git-sync/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 云同步 | 已实装<br>默认关 | `tools/cloud-sync/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 证书管家 | 已实装<br>默认关 | `tools/cert-manager/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
+| ACME 证书 | 已实装<br>默认关 | `tools/acme/` 卡共用 `tools/router-plus/` 一份 shell：纯 shell ACME v2 客户端（openssl+curl，不用装 acme.sh），http-01/dns-01（Cloudflare 自动 TXT/手动），私钥只存本机 600，到期自动续 |
+| fail2ban 防爆破 | 已实装<br>默认关 | `tools/fail2ban/` 卡共用 `tools/router-plus/` 一份 shell：扫认证失败日志，公网 IP 超阈值 iptables 临时封禁到期自动解，私网/白名单永不封，无 iptables 只记录明说 |
 | DNS 记录管家 | 已实装<br>默认关 | `tools/dns-record/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 更新哨兵 | 已实装<br>默认关 | `tools/update-sentinel/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 通知中心 | 已实装<br>默认关 | `tools/notify-center/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
@@ -69,6 +71,7 @@
 | 家庭首页 | 已实装<br>默认关 | `tools/family-home/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 流量洞察 | 已实装<br>默认关 | `tools/traffic-insight/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 一键迁移 | 已实装<br>默认关 | `tools/migrate/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
+| SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/` 自带 dbclient 连其他主机，主机列表/密钥/远程终端记当前路径，启用须确认 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；

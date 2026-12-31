@@ -3,3 +3,4 @@ firmware-plus	tools	10	-
 router-diag	tools	11	extras
 parental-control	devices	20	-
 guest-ssid	network	20	-
+ssh-client	tools	12	-

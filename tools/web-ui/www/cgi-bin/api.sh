@@ -234,7 +234,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -257,13 +257,13 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch) echo '* * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch|fail2ban) echo '* * * * *' ;;
         device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos|service-watchdog|lan-sentinel|presence|traffic-insight) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
         ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch) echo '*/10 * * * *' ;;
         config-backup|git-sync|cloud-sync|dns-record) echo '17 * * * *' ;;
-        cert-manager|update-sentinel|notify-center) echo '27 5 * * *' ;;
+        cert-manager|acme|update-sentinel|notify-center) echo '27 5 * * *' ;;
         config-rollback|firmware-plus) echo '37 3 * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
@@ -342,7 +342,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -652,6 +652,13 @@ valid_mac() { case "$1" in [0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0
 # 单条命令非交互：stdin /dev/null、30 秒超时、输出截断 16KB。
 TERMINAL_CONF="$CONFIG_DIR/terminal.conf"
 terminal_enabled() { [ "$(cfg_get_from "$TERMINAL_CONF" enabled 0)" = "1" ]; }
+# 终端当前路径：记住 cd 到哪，提示符显示，下一条接着（state 不入仓）
+TERMINAL_CWD_FILE="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}/terminal.cwd"
+terminal_cwd() {
+    _c=""; [ -f "$TERMINAL_CWD_FILE" ] && _c="$(cat "$TERMINAL_CWD_FILE" 2>/dev/null)"
+    if [ -n "$_c" ] && [ -d "$_c" ]; then printf '%s' "$_c"
+    elif [ -d /data/ruinyan-router ]; then printf '/data/ruinyan-router'; else printf '/'; fi
+}
 terminal_audit() { # terminal_audit <rc> <cmd>
     _dir="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
     mkdir -p "$_dir" 2>/dev/null || return 0
@@ -808,7 +815,9 @@ case "$action" in
                 a4="$(param arg4)"; a5="$(param arg5)"
                 case " $TOOL_IDS " in *" $tid "*) ;; *) fail 400 "未知工具" ;; esac
                 for _a in "$a1" "$a2" "$a3" "$a4" "$a5"; do
-                    [ "${#_a}" -le 512 ] || fail 400 "参数太长"
+                    _max=512
+                    [ "$tid:$top" = "ssh-client:key-import" ] && [ "$_a" = "$a2" ] && _max=8192
+                    [ "${#_a}" -le "$_max" ] || fail 400 "参数太长"
                     case "$_a" in *"
 "*) fail 400 "参数不能带换行" ;; esac
                 done
@@ -835,7 +844,8 @@ case "$action" in
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
                     extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
-                    router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart)
+                    router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
+                    ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:remove|ssh-client:key-import)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 开关类工具未启用只许 enable，其余操作先启用；
@@ -1004,6 +1014,8 @@ case "$action" in
                     git-sync:enable|git-sync:disable|git-sync:preview|git-sync:push|git-sync:pull-preview|\
                     cloud-sync:enable|cloud-sync:disable|cloud-sync:upload|cloud-sync:download-preview|\
                     cert-manager:enable|cert-manager:disable|cert-manager:check|cert-manager:renew|\
+                    acme:enable|acme:disable|acme:issue|acme:renew|acme:list|acme:account|\
+                    fail2ban:enable|fail2ban:disable|fail2ban:scan|fail2ban:list|\
                     dns-record:enable|dns-record:disable|dns-record:check|dns-record:update|\
                     update-sentinel:enable|update-sentinel:disable|update-sentinel:check|\
                     notify-center:enable|notify-center:disable|notify-center:summary|notify-center:test|\
@@ -1015,7 +1027,7 @@ case "$action" in
                     traffic-insight:enable|traffic-insight:disable|traffic-insight:sample|traffic-insight:report|\
                     migrate:enable|migrate:disable|migrate:export|\
                     firmware-plus:enable|firmware-plus:disable|firmware-plus:status|firmware-plus:diff|firmware-plus:apply|firmware-plus:confirm|firmware-plus:revert|firmware-plus:registry|firmware-plus:hook-list|firmware-plus:slot-list|firmware-plus:profile-list|firmware-plus:health|firmware-plus:policy|firmware-plus:backup-preview|firmware-plus:intercept-stats|firmware-plus:catalog|firmware-plus:logs) set -- "$top" ;;
-                    cert-manager:add|cert-manager:remove|lan-sentinel:ignore|service-watchdog:restart|firmware-plus:hook-run|firmware-plus:frag-preview|firmware-plus:slot-remove) set -- "$top" "$a1" ;;
+                    cert-manager:add|cert-manager:remove|acme:add|acme:remove|fail2ban:ban|fail2ban:unban|lan-sentinel:ignore|service-watchdog:restart|firmware-plus:hook-run|firmware-plus:frag-preview|firmware-plus:slot-remove) set -- "$top" "$a1" ;;
                     config-rollback:restore-dry|config-rollback:restore-confirm|migrate:import-dry|migrate:import-confirm) set -- "$top" "$a1" ;;
                     family-home:clip-set) set -- clip-set "$a1" ;;
                     firmware-plus:stage|firmware-plus:slot-set|firmware-plus:profile-pause|firmware-plus:profile-bonus) set -- "$top" "$a1" "$a2" ;;
@@ -1033,6 +1045,14 @@ case "$action" in
                     dns-record:set-zone) set -- set zone_id "$a1" ;;
                     dns-record:set-record) set -- set record_id "$a1" ;;
                     dns-record:set-url) set -- set url "$a1" ;;
+                    acme:set-email) set -- set email "$a1" ;;
+                    acme:set-challenge) set -- set challenge "$a1" ;;
+                    acme:set-webroot) set -- set webroot "$a1" ;;
+                    acme:set-zone) set -- set cf_zone_id "$a1" ;;
+                    acme:set-token) set -- set cf_token "$a1" ;;
+                    fail2ban:set-maxretry) set -- set maxretry "$a1" ;;
+                    fail2ban:set-bantime) set -- set bantime_min "$a1" ;;
+                    fail2ban:set-whitelist) set -- set whitelist "$a1" ;;
                     service-watchdog:set-services) set -- set services "$a1" ;;
                     presence:set-people) set -- set people "$a1" ;;
                     traffic-insight:set-limit) set -- set limit_mb "$a1" ;;
@@ -1070,6 +1090,11 @@ case "$action" in
                     subscribe-watch:set-interval) set -- set-interval "$a1" ;;
                     stock-watch:add) set -- add "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" ;;
                     stock-watch:remove) set -- remove "$a1" ;;
+                    ssh-client:enable|ssh-client:disable|ssh-client:status|ssh-client:list|ssh-client:logs) set -- "$top" ;;
+                    ssh-client:add) set -- add "$a1" "$a2" "${a3:-22}" "${a4:-root}" ;;
+                    ssh-client:remove|ssh-client:keygen|ssh-client:pubkey|ssh-client:test) set -- "$top" "$a1" ;;
+                    ssh-client:key-import) set -- key-import "$a1" "$a2" ;;
+                    ssh-client:run) set -- run "$a1" "$a2" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
                     web-ui:status) set -- status ;;
@@ -1089,7 +1114,7 @@ case "$action" in
                     else rc=1; out="二维码生成失败：没拿到 SSID/密码或载荷太长。"; fi
                 else
                 # 退出码单独带回（管道后 $? 是 head 的，恒 0 会假报成功）
-                _tmo=120; [ "$tid:$top" = "extras:install" ] && _tmo=300
+                _tmo=120; case "$tid:$top" in extras:install|acme:issue|acme:renew) _tmo=300 ;; esac
                 out="$(run_with_timeout "$_tmo" sh "$tscript" "$@" 2>&1; echo "__RR_RC__$?")"
                 rc="$(printf '%s' "$out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
                 out="$(printf '%s' "$out" | sed '/^__RR_RC__/d' | head -c 8000)"
@@ -1237,7 +1262,9 @@ $cron_note"
                 ;;
             terminal-state)
                 header_json
-                printf '{"ok":true,"enabled":%s}\n' "$(terminal_enabled && echo true || echo false)"
+                printf '{"ok":true,"enabled":%s,"cwd":"%s"}\n' \
+                    "$(terminal_enabled && echo true || echo false)" \
+                    "$(json_escape "$(terminal_cwd)")"
                 ;;
             terminal-set)
                 need_post
@@ -1258,17 +1285,23 @@ $cron_note"
                 _cmd="$(param cmd)"
                 [ -n "$_cmd" ] || fail 400 "命令为空"
                 [ "${#_cmd}" -le 2000 ] || fail 400 "命令太长（上限 2000 字符）"
-                _out="$(cd /data/ruinyan-router 2>/dev/null || cd /
+                _cwd="$(terminal_cwd)"
+                _out="$(cd "$_cwd" 2>/dev/null || cd /
                     PATH="/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}" HOME=/root TERM=dumb \
-                    run_with_timeout 30 sh -c "$_cmd" </dev/null 2>&1; echo "__RR_RC__$?")"
+                    run_with_timeout 30 sh -c "$_cmd; __rc=\$?; printf '\\n__RR_PWD__%s\\n' \"\$PWD\"; exit \$__rc" </dev/null 2>&1; echo "__RR_RC__$?")"
                 _rc="$(printf '%s' "$_out" | sed -n 's/^__RR_RC__//p' | tail -n 1)"
-                _out="$(printf '%s' "$_out" | sed '/^__RR_RC__/d' | head -c 16000)"
+                _pwd="$(printf '%s' "$_out" | sed -n 's/^__RR_PWD__//p' | tail -n 1)"
+                _out="$(printf '%s' "$_out" | sed '/^__RR_RC__/d; /^__RR_PWD__/d' | head -c 16000)"
                 case "$_rc" in ''|*[!0-9]*) _rc=1 ;; esac
+                if [ -n "$_pwd" ] && [ -d "$_pwd" ]; then
+                    mkdir -p "$(dirname "$TERMINAL_CWD_FILE")" 2>/dev/null
+                    printf '%s' "$_pwd" > "$TERMINAL_CWD_FILE" 2>/dev/null; _cwd="$_pwd"
+                fi
                 terminal_audit "$_rc" "$_cmd"
                 header_json
-                printf '{"ok":%s,"rc":%s,"output":"%s"}\n' \
+                printf '{"ok":%s,"rc":%s,"cwd":"%s","output":"%s"}\n' \
                     "$([ "$_rc" = "0" ] && echo true || echo false)" "$_rc" \
-                    "$(json_escape_text "$_out")"
+                    "$(json_escape "$_cwd")" "$(json_escape_text "$_out")"
                 ;;
             config)
                 need_lib

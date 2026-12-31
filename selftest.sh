@@ -2215,7 +2215,7 @@ rp() { env RUINYAN_ROUTER_CONFIG="$RP_TMP/config" RUINYAN_ROUTER_STATE="$RP_TMP/
   RUINYAN_ROUTER_LOG="$RP_TMP/log" RUINYAN_BACKUP_DIR="$RP_TMP/backup" PROC_NET_ARP="$RP_TMP/arp" \
   sh "$ROOT/tools/$1/$1.sh" "$2" ${3:+"$3"}; }
 for m in git-sync cloud-sync cert-manager dns-record update-sentinel notify-center \
-  config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate; do
+  config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban; do
   check "router-plus $m status" rp "$m" status
   out="$(rp "$m" tick)"; case "$out" in *默认关*) ok "router-plus $m tick默认关" ;; *) bad "router-plus $m tick默认关" ;; esac
 done
@@ -2270,6 +2270,61 @@ grep -q 'wizard-modal' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"wizardTitle"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"validateBad"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && ok "只读/向导/校验前端与四语" || bad "只读/向导/校验前端与四语"
+
+# ssh-client 主机列表/密钥/远程路径 + 本机终端当前路径
+SC_TMP="$TMP/ssh-client"; mkdir -p "$SC_TMP/config" "$SC_TMP/state" "$SC_TMP/bin" "$SC_TMP/home/sub"
+printf '#!/bin/sh\nfor a in "$@"; do last="$a"; done\nHOME="%s" sh -c "$last"\n' "$SC_TMP/home" > "$SC_TMP/bin/dbclient"
+chmod +x "$SC_TMP/bin/dbclient"
+sc() { env RUINYAN_ROUTER_CONFIG="$SC_TMP/config" RUINYAN_ROUTER_STATE="$SC_TMP/state" DBCLIENT_BIN="$SC_TMP/bin/dbclient" sh "$ROOT/tools/ssh-client/ssh-client.sh" "$@"; }
+out="$(sc run nas pwd 2>&1)"; case "$out" in *默认关*) ok "ssh-client 默认关拦连接" ;; *) bad "ssh-client 默认关拦连接" ;; esac
+sc enable >/dev/null; sc add nas 192.168.31.10 22 root >/dev/null; sc keygen nas >/dev/null
+out="$(sc run nas 'cd sub && pwd')"; case "$out" in *"$SC_TMP/home/sub"*"路径=$SC_TMP/home/sub"*) ok "ssh-client 远程 cd 记路径" ;; *) bad "ssh-client 远程 cd 记路径" ;; esac
+out="$(sc run nas pwd)"; case "$out" in *"$SC_TMP/home/sub"*) ok "ssh-client 下一条还在原路径" ;; *) bad "ssh-client 下一条还在原路径" ;; esac
+grep -q 'ssh-client:run' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" && grep -q '"ssh-client"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'termCwd' "$ROOT/tools/web-ui/www/index.html" && grep -q '__RR_PWD__' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "ssh-client 卡片与终端路径接线" || bad "ssh-client 卡片与终端路径接线"
+
+# acme/fail2ban shell 复现：JWS 原语离线验 + fail2ban 假日志计数/私网不封
+AF_T="$TMP/acme-fail2ban"; mkdir -p "$AF_T/cfg" "$AF_T/state"
+af() { env RUINYAN_ROUTER_CONFIG="$AF_T/cfg" RUINYAN_ROUTER_STATE="$AF_T/state" \
+  RUINYAN_ROUTER_LOG="$AF_T/log" FAIL2BAN_NO_IPTABLES=1 FAIL2BAN_LOG_FILE="$AF_T/auth.log" \
+  sh "$ROOT/tools/$1/$1.sh" "$2" ${3:+"$3"} ${4:+"$4"}; }
+af acme add example.com >/dev/null
+out="$(af acme list)"; case "$out" in *example.com*) ok "acme 域名列表" ;; *) bad "acme 域名列表" ;; esac
+if command -v openssl >/dev/null 2>&1; then
+  # der2raw 长度与 JWK 形状（不联网）
+  out="$(env RUINYAN_ROUTER_CONFIG="$AF_T/cfg" sh -c '
+    sed -n "/^# ---------- acme/,/^# ---------- fail2ban/p" "$1" > "$2/funcs.sh"
+    cfg_get(){ echo "$2"; }; cfg_set(){ :; }; state_set(){ :; }; now_str(){ date; }
+    is_enabled(){ return 1; }; notify(){ :; }; log_msg(){ :; }; tick_gate(){ return 0; }
+    b64(){ base64 | tr -d "\n"; }
+    json_str(){ sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+    curl_auth(){ shift; curl "$@"; }
+    . "$2/funcs.sh"
+    acme_jwk | grep -q "\"crv\":\"P-256\"" || exit 1
+    printf hello | openssl dgst -sha256 -sign "$(acme_account_key)" | acme_der2raw | wc -c
+  ' _ "$ROOT/tools/router-plus/router-plus.sh" "$AF_T")"
+  [ "$(printf '%s' "$out" | tr -d ' ')" = "64" ] && ok "acme JWK+DER转raw 64字节" || bad "acme JWK+DER转raw ($out)"
+fi
+python3 -c "
+lines=['dropbear Bad password attempt from 203.0.113.9:22']*6
+lines+=['dropbear Bad password attempt from 192.168.31.50:22']*6
+lines+=['sshd Failed password for root from 198.51.100.7 port 22']*3
+open('$AF_T/auth.log','w').write(chr(10).join(lines)+chr(10))"
+out="$(af fail2ban scan)"
+case "$out" in *"203.0.113.9"*"私网"*) ok "fail2ban 计数封公网不封私网" ;; *) bad "fail2ban 计数 ($out)" ;; esac
+out="$(af fail2ban scan)"; case "$out" in *不重复封*) ok "fail2ban 不重复封" ;; *) bad "fail2ban 不重复封" ;; esac
+af fail2ban unban 203.0.113.9 >/dev/null
+out="$(af fail2ban list)"; case "$out" in *没封禁*) ok "fail2ban 解封" ;; *) bad "fail2ban 解封" ;; esac
+grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-fail2ban"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'acme:issue' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'fail2ban:scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"acme","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'smartmontools hdparm' "$ROOT/tools/extras/extras.sh" \
+  && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
