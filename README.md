@@ -75,7 +75,8 @@
 | [一键加速](tools/boost/README.md) | 已实装<br>默认关 | 指定设备限时优先带宽超时恢复，tc HTB，确认后落 |
 | [旧路由迁移](tools/wan-import/README.md) | 已实装<br>默认关 | 接法引导/探测/手动填 PPPoE 确认写入，密码不回显不承诺自动找回 |
 | [应用商店加速](tools/store-accel/README.md) | 已实装<br>默认关 | 商店域名 DNS 优选钉 hosts 每日刷新，收益不打包票 |
-| [代理（mihomo / sing-box）](tools/clash-card/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
+| [mihomo/sing-box代理](tools/clash-card/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
+| [其它代理（xray / hysteria / shadowsocks / gost）](tools/single-proxy/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 一个节点、SOCKS 默认只绑回环、兼容矩阵明说，内核软件包按需拉取，管理器 `single-proxy` |
 | [软件包](tools/extras/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 | [米哈游助手（自动兑换+签到）](tools/genshin-helper/README.md) | 已实装<br>默认关 | 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板）、手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |
 | [寒霜/无尽自动兑换](tools/wos-redeem/README.md) | 已实装<br>默认关 | + [`tools/wjdr-redeem/`](tools/wjdr-redeem/) 两张卡共用 Extras 组件 wos-redeem 二进制：渠道增减（自定义源试拉判支持）、登记/手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑、邮件登记扫信（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板），通知走 notify.conf；凭证本机600不入仓 |

@@ -304,12 +304,12 @@ home_host_json_cached() { # 地址展示缓存300秒先回旧值后台刷新（c
     printf '%s' "$_now" > "$_ts" 2>/dev/null
     printf '%s' "$_out"
 }
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card single-proxy extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
 page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70个
     case "$1" in
         devices) echo "extras device-watch topology wol device-control parental-control mac-filter" ;;
         network) echo "extras wifi-qr channel-scan guest-ssid wifi-schedule guest-portal wan-import ddns dns-filter store-accel boost qos net-monitor traffic-stats connections exposure-audit port-forward udp-relay vpn-client" ;;
-        proxy) echo "extras clash-card" ;;
+        proxy) echo "extras clash-card single-proxy" ;;
         extras) echo "extras" ;;
         files) echo "extras file-manager storage-clean backup-manager file-share usb-share pxe config-backup git-sync cloud-sync config-rollback migrate" ;;
         tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch notify-center service-watchdog lan-sentinel presence update-sentinel traffic-insight family-home acme cert-manager fail2ban dns-record speedtest log-viewer log-center firmware-plus ssh-client opkg shell-shortcuts autostart task-manager cron-manager custom-scripts scheduled-reboot led-control mqtt temp-alert power-notify firmware-ssh-check" ;;
@@ -468,7 +468,7 @@ tools_items_json() { # $1=工具 id 列表（空=全部）
         _script="$(tool_script "$_id")"; [ -n "$_script" ] || continue
         _kind="$(tool_kind "$_id")"
         _en=0; [ "$_kind" = "manual" ] && _en=1; tool_enabled "$_id" && _en=1
-        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _en=1;; esac
+        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|single-proxy|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _en=1;; esac
         [ "$_en" = "1" ] && _warm="$_warm $_id"
     done
     _n=0
@@ -496,7 +496,7 @@ tools_items_json() { # $1=工具 id 列表（空=全部）
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|single-proxy|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail_cached "$_id")"
                 fi
@@ -1048,6 +1048,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
+                    single-proxy:enable|single-proxy:start|single-proxy:remove-node|\
                     extras:install|extras:uninstall|extras:use-start|extras:use-stop|extras:use-run|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
@@ -1222,6 +1223,14 @@ case "$action" in
                     clash-card:set-core) set -- set core "$a1" ;;
                     clash-card:install-core) set -- install-core --confirm ;;
                     clash-card:uninstall-core) set -- uninstall-core --confirm ;;
+                    single-proxy:enable|single-proxy:disable|single-proxy:stop|single-proxy:list-nodes|single-proxy:logs) set -- "$top" ;;
+                    single-proxy:set-core) set -- set core "$a1" ;;
+                    single-proxy:set-port) set -- set port "$a1" ;;
+                    single-proxy:set-allow-lan) set -- set allow-lan "$a1" ;;
+                    single-proxy:add-link) set -- add-link "$a1" ;;
+                    single-proxy:add-node) set -- add-node "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" "$(param arg6)" ;;
+                    single-proxy:remove-node) set -- remove-node --confirm ;;
+                    single-proxy:start) set -- start --confirm ;;
                     extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;

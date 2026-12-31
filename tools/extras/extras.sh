@@ -46,7 +46,7 @@ usage() { cat <<EOF
   uninstall <组件> --confirm [--purge-config --confirm-purge-config]
                          删除组件（闪存/RAM 都一样）；默认保留配置，
                          连配置一起删要再单独确认
-  use-start|use-stop|use-status|use-run <组件>  通用启停/状态/一次性运行（专属卡组件不裸跑）
+  use-start|use-stop|use-status|use-run <组件>  通用启停/状态/一次性运行（专属卡组件不裸跑；通用组件带默认参数/配置目录启动，须自备配置的没配置明说）
 组件：$COMPONENTS
 成品在 RuiNyanRouter-Extras Releases；没发布的组件会明说还没出包。
 装到 $EXTRAS_DIR/<组件>/，本卡不自动启动组件。
@@ -225,7 +225,16 @@ do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
 pkg_bin() { # <comp> -> 可执行路径
     d="$(cfg_get "dir_$1" '')"
     [ -n "$d" ] || return 1
-    for cand in "$d/$1" "$d/bin/$1"; do
+    # tar 多文件包认准主二进制，别抓到辅助工具（transmission-remote/frps 等）
+    case "$1" in
+        transmission) pref="transmission-daemon" ;;
+        frp) pref="frpc" ;;
+        shadowsocks-rust) pref="sslocal" ;;
+        smartmontools) pref="smartctl" ;;
+        wireguard-tools) pref="wg" ;;
+        *) pref="$1" ;;
+    esac
+    for cand in "$d/$pref" "$d/bin/$pref" "$d/$1" "$d/bin/$1"; do
         [ -x "$cand" ] && { printf '%s\n' "$cand"; return 0; }
     done
     # tar 包里找第一个可执行文件
@@ -236,7 +245,7 @@ pkg_bin() { # <comp> -> 可执行路径
 }
 do_use() { action="$1"; comp="${2:-}"
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
-    case "$comp" in clash-mihomo|sing-box|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay)
+    case "$comp" in clash-mihomo|sing-box|xray|hysteria|shadowsocks-rust|gost|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay)
         [ "$action" = "use-status" ] || { echo "$comp 有专属卡（代理/工具/网络页），不在这里裸跑二进制，去专属卡操作。" >&2; return 1; } ;; esac
     [ -n "$(cfg_get "installed_$comp" '')" ] || { echo "$comp 还没装，先在软件包里装。" >&2; return 1; }
     mkdir -p "$STATE_DIR/extras" 2>/dev/null || true
@@ -251,13 +260,42 @@ do_use() { action="$1"; comp="${2:-}"
         use-start)
             [ "$running" = 1 ] && { echo "$comp 已在跑 pid=$pid"; return 0; }
             bin="$(pkg_bin "$comp")" || { echo "$comp 找不到可执行文件（目录 $(cfg_get "dir_$comp" '?')），没启动。" >&2; return 1; }
-            nohup "$bin" >>"$logfile" 2>&1 &
+            # 通用启停带默认参数+持久配置目录，不裸跑等它自己退出；
+            # 须自备配置的（frp/cloudflared/mosdns 等）没配置明说放哪，不假装启动
+            ucfg="$CONFIG_DIR/extras/$comp"; mkdir -p "$ucfg" 2>/dev/null || true
+            need_cfg=""
+            case "$comp" in
+                adguardhome) set -- --no-check-update -w "$ucfg" -c "$ucfg/AdGuardHome.yaml" ;;
+                aria2) mkdir -p "$ucfg/download"; set -- --enable-rpc --rpc-listen-all=false --rpc-listen-port=6800 --dir="$ucfg/download" --continue=true ;;
+                transmission) set -- -f -g "$ucfg" --port 9091 --bind-address-ipv4 127.0.0.1 ;;
+                openlist) set -- server --data "$ucfg" ;;
+                filebrowser) mkdir -p "$ucfg/files"; set -- -d "$ucfg/filebrowser.db" -a 127.0.0.1 -p 8080 -r "$ucfg/files" ;;
+                syncthing) set -- serve --home="$ucfg" --gui-address=127.0.0.1:8384 --no-browser --no-upgrade ;;
+                qbittorrent-nox) set -- --webui-port=8080 --profile="$ucfg" ;;
+                ttyd) set -- -i 127.0.0.1 -p 7681 -W sh ;;
+                iperf3) set -- -s ;;
+                udpxy) set -- -p 4022 -a 0.0.0.0 ;;
+                zerotier) set -- "$ucfg" ;;
+                mosdns) need_cfg="$ucfg/config.yaml"; set -- start -c "$need_cfg" ;;
+                smartdns) need_cfg="$ucfg/smartdns.conf"; set -- -f "$need_cfg" -x ;;
+                frp) need_cfg="$ucfg/frpc.toml"; set -- -c "$need_cfg" ;;
+                cloudflared) need_cfg="$ucfg/config.yml"; set -- tunnel --config "$need_cfg" run ;;
+                easytier) need_cfg="$ucfg/config.toml"; set -- -c "$need_cfg" ;;
+                webdav) need_cfg="$ucfg/config.yaml"; set -- -c "$need_cfg" ;;
+                minidlna) need_cfg="$ucfg/minidlna.conf"; set -- -f "$need_cfg" -d ;;
+                socat) echo "socat 没有通用默认转发（要写源/目标地址），不在这里裸跑：SSH 里 socat <源> <目标>，或用自定义脚本卡。" >&2; return 1 ;;
+                *) set -- ;;
+            esac
+            if [ -n "$need_cfg" ] && [ ! -f "$need_cfg" ]; then
+                echo "$comp 还没配置：把配置文件放到 $need_cfg 再启动（配置目录已建好），没裸跑。" >&2; return 1
+            fi
+            ( trap '' HUP; exec "$bin" "$@" ) >>"$logfile" 2>&1 < /dev/null &
             echo $! > "$pidfile"
             sleep 1
             if kill -0 "$(cat "$pidfile")" 2>/dev/null; then
                 echo "$comp 已启动 pid=$(cat "$pidfile") 日志 $logfile"
             else
-                echo "$comp 启动后退出了，看日志尾巴：" >&2; tail -n 10 "$logfile" >&2; return 1
+                echo "$comp 启动后退出了（多半缺配置/参数，配置目录 $CONFIG_DIR/extras/$comp），看日志尾巴：" >&2; tail -n 10 "$logfile" >&2; return 1
             fi ;;
         use-run)
             bin="$(pkg_bin "$comp")" || { echo "$comp 找不到可执行文件，没运行。" >&2; return 1; }

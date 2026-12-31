@@ -2621,6 +2621,31 @@ grep -q "find \"\$dest\" -name '\*.sh' -exec chmod 755" ruinyan-router.sh && gre
 grep -q "do_update" ruinyan-router.sh && grep -q "fetch_overlay" ruinyan-router.sh && grep -q 'id="rr-update"' tools/web-ui/www/index.html && grep -q "update-router" tools/web-ui/www/cgi-bin/api.sh && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/en.json && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/ja.json && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/zh-TW.json && ok "本体更新 ruinyan update/网页按钮确认/四语" || bad "本体更新 ruinyan update/网页按钮确认/四语"
 # 兑换卡渠道弹窗+校验作用域: 渠道框不默认展示改弹窗列表增删改,校验只查本次参数不串分组
 grep -q "sources-modal" tools/web-ui/www/index.html && grep -q "openSources" tools/web-ui/www/index.html && grep -q '"@sources","sourceManage"' tools/web-ui/www/index.html && ! grep -q '"surl","fieldSourceUrl"' tools/web-ui/www/index.html && grep -q '校验只查本次操作用到的参数字段' tools/web-ui/www/index.html && grep -q 'mail-fold' tools/web-ui/www/index.html && grep -q 'renderPlayers' tools/web-ui/www/index.html && grep -q '"sourceManage"' tools/web-ui/www/lang/en.json && grep -q '"sourceManage"' tools/web-ui/www/lang/ja.json && grep -q '"sourceManage"' tools/web-ui/www/lang/zh-TW.json && ok "兑换渠道弹窗/校验不串分组" || bad "兑换渠道弹窗/校验不串分组"
+
+# 单节点代理卡+使用卡审计: 四内核兼容矩阵/配置生成/专属包不重复露卡/通用启停默认参数
+SP_T="$(mktemp -d)"; mkdir -p "$SP_T/cfg" "$SP_T/state" "$SP_T/log"
+printf '#!/bin/sh\nsleep 5\n' > "$SP_T/fakebin"; chmod +x "$SP_T/fakebin"
+sp_run(){ RUINYAN_ROUTER_CONFIG="$SP_T/cfg" RUINYAN_ROUTER_STATE="$SP_T/state" RUINYAN_ROUTER_LOG="$SP_T/log" SINGLE_PROXY_BIN="$SP_T/fakebin" sh "$ROOT/tools/single-proxy/single-proxy.sh" "$@"; }
+sp_run status | grep -q 'enabled=0' && sp_run enable >/dev/null \
+  && sp_run add-link 'vless://11111111-2222-3333-4444-555555555555@cdn.example.com:443?security=tls&type=ws&path=%2Fws&host=cdn.example.com&sni=cdn.example.com#vl' >/dev/null \
+  && sp_run set core hysteria >/dev/null && ! sp_run start --confirm >/dev/null 2>&1 \
+  && sp_run set core xray >/dev/null && sp_run start --confirm >/dev/null \
+  && grep -q '"streamSettings"' "$SP_T/state/single-proxy/xray.json" \
+  && grep -q '"listen":"127.0.0.1"' "$SP_T/state/single-proxy/xray.json" \
+  && [ "$(stat -c %a "$SP_T/cfg/single-proxy.conf" 2>/dev/null || stat -f %Lp "$SP_T/cfg/single-proxy.conf")" = "600" ] \
+  && sp_run stop >/dev/null && sp_run disable >/dev/null \
+  && grep -q 'proxy:\["clash-card","single-proxy"\]' tools/web-ui/www/index.html \
+  && grep -q '"xray":1,"hysteria":1,"shadowsocks-rust":1,"gost":1' tools/web-ui/www/index.html \
+  && grep -q '!PKG_DEDICATED\[c\]' tools/web-ui/www/index.html \
+  && grep -q 'detail-fold' tools/web-ui/www/index.html && grep -q 'moreFields' tools/web-ui/www/index.html \
+  && grep -q 'single-proxy:start' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'transmission-daemon' tools/extras/extras.sh && grep -q 'need_cfg' tools/extras/extras.sh \
+  && grep -q '"tool-single-proxy"' tools/web-ui/www/lang/en.json \
+  && grep -q '"tool-single-proxy"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"tool-single-proxy"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q 'single-proxy' README.md && grep -q 'single-proxy' docs/tools-status.md \
+  && ok "单节点代理卡/兼容矩阵/使用卡去重复/通用默认参数" || bad "单节点代理卡/使用卡审计"
+rm -rf "$SP_T"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
