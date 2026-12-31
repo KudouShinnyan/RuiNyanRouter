@@ -2056,7 +2056,8 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端入口未开启走确认+四语" || bad "web 终端入口未开启走确认+四语"
-[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "2" ] \
+[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "3" ] \
+    && grep -q 'player-form-save").textContent=dict.saveSetting' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'data-save-all' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
@@ -2493,7 +2494,9 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
 grep -q 'data-mail-template' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'mailto:' "$ROOT/tools/web-ui/www/index.html" \
-  && [ "$(grep -o '@mailto' "$ROOT/tools/web-ui/www/index.html" | wc -l)" -ge 6 ] \
+  && [ "$(grep -o '@mailset' "$ROOT/tools/web-ui/www/index.html" | wc -l)" -ge 6 ] \
+  && grep -q 'id="mail-template"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'id="mail-copy"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '邮件登记模板' "$ROOT/tools/wos-redeem/README.md" \
   && grep -q '邮件登记模板' "$ROOT/tools/mihoyo-helper/README.md" \
   && ok "邮件登记一键 mailto 模板+复制模板" || bad "邮件登记模板接线"
@@ -2700,7 +2703,9 @@ grep -q '"max_early_data":2048' "$CL_T/state/clash-card/sing-box.json" \
 clash_run disable >/dev/null 2>&1; clash_run set core mihomo-slim >/dev/null
 # 日志框跟随: 统一 scrollToolOutToBottom(rAF),新开/新结果滚底,刷新只恢复,翻看不强拽
 grep -q 'function scrollToolOutToBottom' tools/web-ui/www/index.html \
-  && grep -q 'requestAnimationFrame(()=>{out.scrollTop=out.scrollHeight' tools/web-ui/www/index.html \
+  && grep -q 'function applyToolOutScroll' tools/web-ui/www/index.html \
+  && grep -q 'progScrollUntil=Date.now()+300' tools/web-ui/www/index.html \
+  && grep -q 'requestAnimationFrame(()=>{set();requestAnimationFrame(set);});' tools/web-ui/www/index.html \
   && grep -q 'stickBottom' tools/web-ui/www/index.html \
   && grep -q 'restoreToolOutScroll();' tools/web-ui/www/index.html \
   && [ "$(grep -c 'scrollToolOutToBottom();' tools/web-ui/www/index.html)" -ge 3 ] \
@@ -2736,12 +2741,50 @@ grep -q "autocomplete','new-password'" tools/web-ui/www/index.html \
   && grep -q 'clearSecretConfirm' tools/web-ui/www/index.html \
   && grep -q 'body\[param+"_clear"\]="1"' tools/web-ui/www/index.html \
   && grep -q 'e.dataset.init=v||""' tools/web-ui/www/index.html \
-  && ! grep -q '留空不改' tools/web-ui/www/index.html \
+  && [ "$(grep -o '留空不改' tools/web-ui/www/index.html | wc -l)" = "2" ] \
+  && grep -q 'mailPassSetHint' tools/web-ui/www/index.html \
   && grep -qF 'echo "token=$(cfg_get token' tools/router-plus/router-plus.sh \
   && grep -qF 'echo "pass=$(cfg_get pass' tools/router-plus/router-plus.sh \
   && grep -qF 'echo "password=$(cfg password' tools/wan-import/wan-import.sh \
   && grep -q 'pass_set=' tools/mqtt/mqtt.sh \
   && ok "密码回填/防自动填充/dirty/删空清空" || bad "密码回填/防自动填充/dirty/删空清空"
+
+# 兑换卡直觉化: 登记管理对话框/添加嵌套弹窗/主卡片无登记字段下拉/签名密钥高级折叠/日志框定位
+grep -q 'id="players-modal"' tools/web-ui/www/index.html \
+  && grep -q 'id="players-list"' tools/web-ui/www/index.html \
+  && grep -q 'data-player-edit' tools/web-ui/www/index.html \
+  && grep -q 'data-player-del' tools/web-ui/www/index.html \
+  && grep -q 'async function openPlayers' tools/web-ui/www/index.html \
+  && grep -q '"playerManage"' tools/web-ui/www/lang/en.json \
+  && grep -q '"playerManage"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"playerManage"' tools/web-ui/www/lang/zh-TW.json \
+  && ok "登记管理对话框列表行内编辑删除+四语" || bad "登记管理对话框"
+grep -q 'id="player-form-modal" class="modal" hidden style="z-index:11"' tools/web-ui/www/index.html \
+  && grep -q 'function openPlayerForm' tools/web-ui/www/index.html \
+  && grep -q 'players-add").onclick=()=>openPlayerForm(null)' tools/web-ui/www/index.html \
+  && grep -q 'id="player-form-fields"' tools/web-ui/www/index.html \
+  && ok "添加登记嵌套弹窗(层级高于列表)" || bad "添加嵌套弹窗"
+grep -q '"wos-redeem":{fields:\[\["code","fieldRedeemCode","text",""\]\],' tools/web-ui/www/index.html \
+  && grep -q '"wjdr-redeem":{fields:\[\["code","fieldRedeemCode","text",""\]\],' tools/web-ui/www/index.html \
+  && [ "$(grep -o '\["@players","playerManage"\]' tools/web-ui/www/index.html | wc -l)" = "6" ] \
+  && [ "$(grep -c '\["pid","fieldPlayerId"' tools/web-ui/www/index.html)" = "1" ] \
+  && ! grep -q '\["signkey","fieldSignKey"' tools/web-ui/www/index.html \
+  && ! grep -q '"player-remove","playerRemove"' tools/web-ui/www/index.html \
+  && ok "兑换主卡片无登记字段/删除下拉,登记管理按钮六卡" || bad "兑换主卡片精简"
+grep -q '<details id="signkey-box" hidden>' tools/web-ui/www/index.html \
+  && grep -q 'signKeyAdvanced' tools/web-ui/www/index.html \
+  && grep -q '"signKeyAdvanced"' tools/web-ui/www/lang/en.json \
+  && grep -q '"signKeyAdvanced"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"signKeyAdvanced"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q 'id="signkey-input" type="password" autocomplete="new-password" readonly' tools/web-ui/www/index.html \
+  && grep -q 'clear-sign-key' tools/web-ui/www/index.html \
+  && ok "签名密钥高级折叠(一般不用填)+四语" || bad "签名密钥高级折叠"
+grep -q 'function positionToolOut' tools/web-ui/www/index.html \
+  && grep -q 'data-tool-section' tools/web-ui/www/index.html \
+  && grep -q 'anchorCard' tools/web-ui/www/index.html \
+  && grep -q 'viewTop=(window.scrollY||0)-pageRect.top+8' tools/web-ui/www/index.html \
+  && grep -q 'placeToolOut();' tools/web-ui/www/index.html \
+  && ok "日志框跟随定位锚卡片/分区+夹回视口" || bad "日志框跟随定位"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
