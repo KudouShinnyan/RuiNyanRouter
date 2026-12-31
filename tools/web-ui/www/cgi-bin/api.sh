@@ -304,15 +304,15 @@ home_host_json_cached() { # 地址展示缓存300秒先回旧值后台刷新（c
     printf '%s' "$_now" > "$_ts" 2>/dev/null
     printf '%s' "$_out"
 }
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card single-proxy extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card single-proxy extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
 page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70个
     case "$1" in
         devices) echo "extras device-watch topology wol device-control parental-control mac-filter" ;;
         network) echo "extras wifi-qr channel-scan guest-ssid wifi-schedule guest-portal wan-import ddns dns-filter store-accel boost qos net-monitor traffic-stats connections exposure-audit port-forward udp-relay vpn-client" ;;
         proxy) echo "extras clash-card single-proxy" ;;
-        extras) echo "extras" ;;
+        extras) echo "extras opkg" ;;
         files) echo "extras file-manager storage-clean backup-manager file-share usb-share pxe config-backup git-sync cloud-sync config-rollback migrate" ;;
-        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch notify-center service-watchdog lan-sentinel presence update-sentinel traffic-insight family-home acme cert-manager fail2ban dns-record speedtest log-viewer log-center firmware-plus ssh-client opkg shell-shortcuts autostart task-manager cron-manager custom-scripts scheduled-reboot led-control mqtt temp-alert power-notify firmware-ssh-check" ;;
+        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch notify-center service-watchdog lan-sentinel presence update-sentinel traffic-insight family-home acme cert-manager fail2ban dns-record speedtest log-viewer log-center firmware-plus ssh-client shell-shortcuts autostart task-manager cron-manager custom-scripts scheduled-reboot led-control mqtt temp-alert power-notify firmware-ssh-check" ;;
         config) echo "extras firmware-api firmware-update router-ssh" ;;
         *) echo "$TOOL_IDS" ;;
     esac

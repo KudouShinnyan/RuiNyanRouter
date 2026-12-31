@@ -316,6 +316,8 @@ grep -q 'hasAll=it.id==="mihoyo-helper-group"' tools/web-ui/www/index.html \
     && grep -q 'data-all-op' tools/web-ui/www/index.html \
     && grep -q 'op+"-all"' tools/web-ui/www/index.html \
     && ok "web 米哈游全部tab共同操作寒霜无全部" || bad "web 米哈游全部tab共同操作寒霜无全部"
+grep -q 'extras:\["extras","opkg"\]' tools/web-ui/www/index.html \
+    && ok "web opkg移软件包页排序审计" || bad "web opkg移软件包页排序审计"
 grep -q 'data-group-tab' tools/web-ui/www/index.html \
     && grep -q '__groupTab' tools/web-ui/www/index.html \
     && ok "web 合并卡选项卡一次只显一分区" || bad "web 合并卡选项卡一次只显一分区"
@@ -381,7 +383,7 @@ case "$out" in *'400'*) ok "web 工具操作白名单拒绝自由命令" ;; *) b
 # 官方设置不复刻：无 WiFi 顶层页、WiFi 工具并入网络、官方跳转按 hostname 去端口、写接口白名单已撤
 grep -q 'id="official-ui-link"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"http://"+location.hostname+"/"' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q 'network:\["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'network:\["wifi-qr","connections","traffic-stats","net-monitor"' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q 'page-wifi' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q '"wifi-settings"' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q '"network-settings"' "$ROOT/tools/web-ui/www/index.html" \
@@ -2514,7 +2516,7 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'acme:issue' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'fail2ban:scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && grep -q '"acme","cert-manager","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"acme","cert-manager","dns-record","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'smartmontools hdparm' "$ROOT/tools/extras/extras.sh" \
   && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
@@ -2543,7 +2545,7 @@ assert '<details class="notify-group card" id="notify-details"><summary>' in s
 assert 'notifyExpand' in s and 'notify-enabled-count' in s
 assert s.index('id="cards-config"') < s.index('id="notify-details"') < s.index('id="rr-uninstall"') < s.index('data-i18n="aboutTitle"')
 assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc-enabled"') < s.index('id="wh-enabled"')
-assert 'tools:["genshin-helper"' in s and 'devices:["topology","device-watch","wol"' in s
+assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","topology","wol"' in s
 assert '"qbittorrent-nox":"files"' in s and 'PKG_DEDICATED' in s and 'PKG_ONESHOT' in s and 'use-run' in s
 assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
 PYEOF
@@ -2593,7 +2595,7 @@ printf '%s' "$out" | grep -q 'aGkK' && printf '%s' "$out2" | grep -q 'password=\
   && grep -q '"tool-file-manager"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-storage-clean"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q 'files:\["file-manager"' "$ROOT/tools/web-ui/www/index.html" \
-  && grep -q '"connections","exposure-audit"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"wifi-qr","connections","traffic-stats"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'TOOL_GROUPS' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'mihoyo-helper-group' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q 'wos-redeem-group' "$ROOT/tools/web-ui/www/lang/ja.json" \
@@ -2649,7 +2651,7 @@ printf '%s' "$out" | grep -q 'ruinyan-backup-myname-' && printf '%s' "$out" | gr
   && ls -d "$BM_T"/rr/backup-pre-restore-* >/dev/null 2>&1 \
   && grep -q '"tool-backup-manager"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q 'backup-manager:create' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && grep -q '"backup-manager","file-share"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"file-share","backup-manager"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "备份管理 手动命名+列表+恢复快照+删除确认+四语" || bad "备份管理"
 unset RUINYAN_ROUTER_CONFIG BACKUP_MANAGER_DATA_ROOT RUINYAN_INSTALL_DIR RUINYAN_BACKUP_SOURCES; rm -rf "$BM_T"
 

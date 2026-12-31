@@ -1627,14 +1627,17 @@ function routeBadge(label){
 
 // 顶层八分类：代理/软件包 整宽表单排版，工具页只留小工具；
 // 官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页跳转官方界面，WiFi 工具并入网络页
+// 排序审计（2026-12-31）：每页按使用频率排，常用手动/合并卡在前，
+// 低频实验/迁移类靠后；opkg 是装包工具，移软件包页与 Extras 并列，
+// 找包一处看完，工具页不再混装包入口。已启用靠前由 on/off 分组保证。
 const PAGE_TOOLS={
- devices:["topology","device-watch","wol","device-control","parental-control","mac-filter"],
- network:["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal","ddns","dns-filter","store-accel","boost","qos","net-monitor","traffic-stats","connections","exposure-audit","port-forward","udp-relay","vpn-client","wan-import"],
+ devices:["device-watch","topology","wol","device-control","parental-control","mac-filter"],
+ network:["wifi-qr","connections","traffic-stats","net-monitor","channel-scan","ddns","port-forward","guest-ssid","wifi-schedule","dns-filter","store-accel","boost","qos","exposure-audit","guest-portal","udp-relay","vpn-client","wan-import"],
  proxy:["clash-card","single-proxy"],
- extras:["extras"],
- files:["file-manager","storage-clean","backup-manager","file-share","usb-share","pxe","config-backup","git-sync","cloud-sync","config-rollback","migrate"],
- tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","notify-center","service-watchdog","lan-sentinel","presence","update-sentinel","traffic-insight","family-home","acme","cert-manager","fail2ban","dns-record","speedtest","log-center","log-viewer","opkg","shell-shortcuts","autostart","task-manager","cron-manager","ssh-client","firmware-plus","custom-scripts","scheduled-reboot","led-control","mqtt","temp-alert","power-notify","firmware-ssh-check"],
- config:["firmware-api","firmware-update","router-ssh"]};
+ extras:["extras","opkg"],
+ files:["file-manager","file-share","backup-manager","storage-clean","usb-share","config-backup","git-sync","cloud-sync","migrate","config-rollback","pxe"],
+ tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","notify-center","log-viewer","log-center","task-manager","cron-manager","autostart","shell-shortcuts","ssh-client","speedtest","service-watchdog","lan-sentinel","presence","traffic-insight","family-home","update-sentinel","firmware-ssh-check","temp-alert","power-notify","led-control","scheduled-reboot","custom-scripts","acme","cert-manager","dns-record","fail2ban","firmware-plus","mqtt"],
+ config:["firmware-api","router-ssh","firmware-update"]};
 const FORM_PAGES=new Set(["proxy","extras"]);
 const TOOL_GROUPS={"mihoyo-helper-group":["genshin-helper","starrail-helper","zzz-helper","bh3-helper"],"wos-redeem-group":["wos-redeem","wjdr-redeem"]};
 const PKG_GROUPS=[
