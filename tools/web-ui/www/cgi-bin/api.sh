@@ -1050,7 +1050,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|clash-card:split-apply|\
-                    single-proxy:enable|single-proxy:start|single-proxy:remove-node|\
+                    single-proxy:enable|single-proxy:start|single-proxy:remove-node|single-proxy:split-apply|\
                     extras:install|extras:uninstall|extras:use-start|extras:use-stop|extras:use-run|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
@@ -1245,6 +1245,11 @@ case "$action" in
                     single-proxy:set-core) set -- set core "$a1" ;;
                     single-proxy:set-port) set -- set port "$a1" ;;
                     single-proxy:set-allow-lan) set -- set allow-lan "$a1" ;;
+                    single-proxy:set-split-mode) set -- set split-mode "$a1" ;;
+                    single-proxy:split-gen) set -- split-gen ;;
+                    single-proxy:split-apply) set -- split-apply --confirm ;;
+                    single-proxy:split-clear) set -- split-clear ;;
+                    single-proxy:split-status) set -- split-status ;;
                     single-proxy:add-link) set -- add-link "$a1" ;;
                     single-proxy:add-node) set -- add-node "$a1" "$a2" "$a3" "$(param arg4)" "$(param arg5)" "$(param arg6)" ;;
                     single-proxy:remove-node) set -- remove-node --confirm ;;

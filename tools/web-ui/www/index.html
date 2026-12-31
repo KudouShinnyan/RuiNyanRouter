@@ -1646,7 +1646,7 @@ const TOOL_META={
  ["msecret","fieldNodeSecret","password",""],["mextra","fieldNodeExtra","text",""],
  ["core","fieldClashCore","select","mihomo-slim",[["mihomo-slim","mihomo"],["sing-box-slim","sing-box"]]]],
  ops:[["@saveform","saveSetting"],["@toggle","runToggle","running","start","stop",1],["update-subscription","clashUpdate",0],["@nodes","clashProxies"],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["@act","optOtherOps",0,[["clear-subscription","clashClearSub",1],["split-gen","splitGen",0],["split-update","splitUpdate",0],["split-apply","splitApply",1],["split-clear","splitClear",0],["logs","clashLogs",0]]]]},
-"single-proxy":{fields:[["core","fieldSingleCore","select","xray",[["xray","xray"],["hysteria","hysteria"],["shadowsocks-rust","shadowsocks-rust"],["gost","gost"]]],
+"single-proxy":{fields:[["core","fieldSingleCore","select","xray",[["xray","xray"],["hysteria","hysteria"],["shadowsocks-rust","shadowsocks-rust"],["gost","gost"]]],["splitmode","fieldSplitMode","select",SPLIT_MODE_DEFAULT,[["global","splitGlobal"],["ipset","splitIpset"]]],
  ["sport","fieldSocksPort","number","10808"],["allowlan","fieldAllowLan","select","off",[["off","optOff"],["on","optOn"]]],
  ["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
  ["mname","fieldNodeName","text",""],["mtype","fieldNodeType","select","ss",[["ss","ss"],["vmess","vmess"],["vless","vless"],["trojan","trojan"],["hysteria2","hysteria2"]]],
@@ -1922,7 +1922,7 @@ const PREFILL={"wifi-schedule":{ontime:"schedule_on",offtime:"schedule_off",days
 "net-monitor":{targets:"targets",threshold:"threshold_ms"},"temp-alert":{threshold:"threshold_c"},
 "mac-filter":{mode:"mode",mac:"owner"},"guest-portal":{owner:"owner_mac"},
 "pxe":{boot:"boot_file",server:"server_ip"},"firmware-update":{url:"check_url"},
-"clash-card":{splitmode:"split_mode",core:"core"},"acme":{token:"cf_token",zone:"zone"},"wan-import":{user:"username",pass:"password"},"dns-record":{zone:"zone",record:"record"},"single-proxy":{core:"core",sport:"socks"},"net-diag":{egress:"egress_urls"}};
+"clash-card":{splitmode:"split_mode",core:"core"},"acme":{token:"cf_token",zone:"zone"},"wan-import":{user:"username",pass:"password"},"dns-record":{zone:"zone",record:"record"},"single-proxy":{core:"core",sport:"socks",splitmode:"split_mode"},"net-diag":{egress:"egress_urls"}};
 const FIELD_SHOW={"clash-card":{mname:["addmode","manual"],mtype:["addmode","manual"],mserver:["addmode","manual"],mport:["addmode","manual"],msecret:["addmode","manual"],mextra:["addmode","manual"]},"single-proxy":{mname:["addmode","manual"],mtype:["addmode","manual"],mserver:["addmode","manual"],mport:["addmode","manual"],msecret:["addmode","manual"],mextra:["addmode","manual"]}};
 function prefillValue(it,field){
   const kv=parseDetail(it.detail);
@@ -2828,6 +2828,7 @@ async function saveForm(b){
     if(changed("core"))jobs.push({op:"set-core",args:[val("core")]});
     if(changed("sport"))jobs.push({op:"set-port",args:[val("sport")]});
     if(changed("allowlan"))jobs.push({op:"set-allow-lan",args:[val("allowlan")]});
+    if(changed("splitmode"))jobs.push({op:"set-split-mode",args:[val("splitmode")]});
   }
   const anchor=b.closest("[data-tool-card]");
   if(!jobs.length){showToolOut(tid,dict.saveNothing,anchor);return;}

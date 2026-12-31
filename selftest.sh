@@ -2292,6 +2292,10 @@ grep -q '\[\["global","splitGlobal"\],\["ipset","splitIpset"\],\["rule","splitRu
   && grep -q '"fieldSplitMode"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'ipset轻量分流' "$ROOT/tools/clash-card/README.md" \
   && ok "clash 分流下拉默认全代理+api白名单+四语+README" || bad "clash 分流前端/api/四语"
+grep -q '\[\["global","splitGlobal"\],\["ipset","splitIpset"\]\]' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'single-proxy:set-split-mode' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '没有订阅规则档' "$ROOT/tools/single-proxy/single-proxy.sh" \
+  && ok "其它代理卡分流只露全代理+ipset/api白名单" || bad "其它代理卡分流显隐"
 ! grep -rq 'PLACEHOLDER1234' "$ROOT/tools/clash-card" "$ROOT/README.md" \
   && grep -q '订阅不入仓' "$ROOT/tools/clash-card/README.md" \
   && ok "clash 订阅不入仓（仓内只有占位）" || bad "clash 订阅不入仓（仓内只有占位）"

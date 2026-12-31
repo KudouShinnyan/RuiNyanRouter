@@ -33,6 +33,12 @@ usage(){ cat <<'EOF'
   set core xray|hysteria|shadowsocks-rust|gost   选内核（软件包里装）
   set port <端口>        SOCKS 口（默认 10808）
   set allow-lan on|off   SOCKS 绑局域网（默认 off 只绑回环；on 明说风险）
+  set split-mode global|ipset
+                         分流模式（默认 global 全代理；ipset 轻量分流
+                         国内直连/国外代理，无订阅规则这一档）
+  split-gen|split-apply --confirm|split-clear|split-status
+                         ipset 分流配置生成/启用/撤除/状态（规则与
+                         clash-card 共用 RAM 缓存，redir 口 7892）
   add-link <分享链接>    存单节点 ss/vmess/vless/trojan/hysteria2
   add-node <名> <类型> <服务器> <端口> <密码或UUID> [k=v;k=v]
   list-nodes             当前节点（密钥掩码）
@@ -83,6 +89,7 @@ bind_addr(){ [ "$(cfg_get allow_lan 0)" = "1" ] && echo 0.0.0.0 || echo 127.0.0.
 do_status(){
   echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
   echo "core=$(cfg_get core xray)"; echo "socks=$(bind_addr):$(cfg_get socks_port 10808)"
+  echo "split_mode=$(cfg_get split_mode global)"; echo "split_applied=$(cfg_get split_applied 0)"
   for c in $CORES; do
     if core_installed "$c"; then echo "installed_$c=$(kv_get "$EXTRAS_CONF" "installed_$c" present)"
     else echo "installed_$c="; fi
@@ -206,8 +213,10 @@ gen_config(){ # 按当前 core+node 生成配置到 $WORK，打印路径
     fi
     # 把 streamSettings 拼进 outbound（去掉末尾 }} 再补）
     ob="${ob%\}},\"streamSettings\":{$stream}}"
-    printf '{"log":{"loglevel":"warning"},"inbounds":[{"tag":"socks-in","port":%s,"listen":"%s","protocol":"socks","settings":{"udp":true}}],"outbounds":[%s,{"protocol":"freedom","tag":"direct"}]}\n' \
-      "$sport" "$bind" "$ob" > "$out.tmp.$$" ;;
+    redir_in=""
+    [ "$(cfg_get split_mode global)" = ipset ] && redir_in=',{"tag":"redir-in","port":7892,"listen":"0.0.0.0","protocol":"dokodemo-door","settings":{"network":"tcp","followRedirect":true}}'
+    printf '{"log":{"loglevel":"warning"},"inbounds":[{"tag":"socks-in","port":%s,"listen":"%s","protocol":"socks","settings":{"udp":true}}%s],"outbounds":[%s,{"protocol":"freedom","tag":"direct"}]}\n' \
+      "$sport" "$bind" "$redir_in" "$ob" > "$out.tmp.$$" ;;
   hysteria)
     out="$WORK/hysteria.yaml"
     { printf 'server: %s\n' "$(yaml_sq "$server:$port")"
@@ -239,6 +248,49 @@ gen_config(){ # 按当前 core+node 生成配置到 $WORK，打印路径
   esac
   mv "$out.tmp.$$" "$out"; chmod 600 "$out"; echo "$out"
 }
+
+# ---- 分流：全代理 / ipset 轻量（无订阅规则档）----
+# 规则生成复用 clash-card 的 split-gen（chnroute+gfwlist，RAM 缓存
+# 共用 /tmp/ruinyan-router/clash-split，redir 口 7892）；透明入口
+# 目前 xray 用 dokodemo-door 真接，其它内核没接透明入口时明说，
+# 不假装 ipset 能跑。
+SPLIT_DIR="${RUINYAN_SPLIT_DIR:-/tmp/ruinyan-router/clash-split}"
+clash_card_sh(){ for c in "$(dirname "$0")/../clash-card/clash-card.sh" \
+    /data/ruinyan-router/tools/clash-card/clash-card.sh; do
+    [ -f "$c" ] && { echo "$c"; return; }; done; echo ""; }
+split_gen(){ cc="$(clash_card_sh)"
+  [ -n "$cc" ] || { echo "找不到 clash-card，分流规则生成不了。" >&2; return 1; }
+  RUINYAN_SPLIT_DIR="$SPLIT_DIR" sh "$cc" split-gen; }
+split_apply(){ [ "$(cfg_get split_mode global)" = ipset ] \
+    || { echo "当前是全代理，不启用分流规则。" >&2; return 1; }
+  core="$(cfg_get core xray)"
+  [ "$core" = xray ] || { echo "$core 还没接透明入口，ipset 分流暂只 xray 能真跑（或用 mihomo 卡）；没改现网。" >&2; return 1; }
+  [ -s "$SPLIT_DIR/chnroute.txt" ] || split_gen || return 1
+  if command -v nft >/dev/null 2>&1; then
+    nft -f "$SPLIT_DIR/nft-apply.nft" || { echo "nft 规则装失败。" >&2; return 1; }
+    frag="$SPLIT_DIR/dnsmasq-nftset.conf"; kind=nft
+  elif command -v iptables >/dev/null 2>&1 && command -v ipset >/dev/null 2>&1; then
+    sh "$SPLIT_DIR/iptables-apply.sh" || { echo "iptables/ipset 规则装失败。" >&2; return 1; }
+    frag="$SPLIT_DIR/dnsmasq-ipset.conf"; kind=iptables
+  elif command -v iptables >/dev/null 2>&1; then
+    echo "有 iptables 但没 ipset 命令，ipset 分流跑不了，没改现网。" >&2; return 1
+  else echo "没 ipset 命令也没有 nft，ipset 分流跑不了，没改现网。" >&2; return 1; fi
+  for d in /etc/dnsmasq.d /tmp/dnsmasq.d; do
+    [ -d "$d" ] && cp "$frag" "$d/ruinyan-clash-split.conf" && break
+  done
+  [ -x /etc/init.d/dnsmasq ] && /etc/init.d/dnsmasq restart >/dev/null 2>&1
+  cfg_set split_applied 1
+  echo "ipset 分流已启用（$kind，xray 透明入口 7892）：国内直连、国外与 gfwlist 走代理（TCP）。"; }
+split_clear(){ command -v nft >/dev/null 2>&1 && nft delete table inet rr_split 2>/dev/null
+  if command -v iptables >/dev/null 2>&1; then
+    iptables -t nat -D PREROUTING -j RR_SPLIT 2>/dev/null
+    iptables -t nat -F RR_SPLIT 2>/dev/null; iptables -t nat -X RR_SPLIT 2>/dev/null; fi
+  command -v ipset >/dev/null 2>&1 && { ipset destroy rr_gfw 2>/dev/null; ipset destroy rr_chn 2>/dev/null; }
+  for d in /etc/dnsmasq.d /tmp/dnsmasq.d; do rm -f "$d/ruinyan-clash-split.conf" 2>/dev/null; done
+  was="$(cfg_get split_applied 0)"; cfg_set split_applied 0
+  [ "$was" = 1 ] && [ -x /etc/init.d/dnsmasq ] && /etc/init.d/dnsmasq restart >/dev/null 2>&1
+  echo "分流规则已撤（自有链/表/集/片段干净撤掉）。"; }
+
 do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动单节点代理）。" >&2; return 2; }
   is_enabled || { echo "single-proxy 默认关，先 enable。" >&2; return 1; }
   core="$(cfg_get core xray)"; type="$(cfg_get node_type '')"
@@ -258,9 +310,10 @@ do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动�
   echo $! > "$WORK/core.pid"; sleep 1
   if [ -n "$(core_pid)" ]; then
     echo "单节点代理已启动：$core + $(cfg_get node_name '')（$type），SOCKS $(bind_addr):$(cfg_get socks_port 10808) pid=$(core_pid)。"
+    if [ "$(cfg_get split_mode global)" = ipset ]; then split_apply; fi
   else echo "启动后退出了，看 logs（多半节点/参数不对）。" >&2; tail -n 10 "$LOG_FILE" >&2; return 1; fi
 }
-do_stop(){ p="$(core_pid)"; [ -n "$p" ] || { echo "没在运行。"; return 0; }
+do_stop(){ split_clear >/dev/null 2>&1; p="$(core_pid)"; [ -n "$p" ] || { echo "没在运行。"; return 0; }
   kill "$p" 2>/dev/null; rm -f "$WORK/core.pid"; echo "单节点代理已停（pid=$p）。"; }
 
 case "${1:-status}" in
@@ -276,7 +329,12 @@ case "${1:-status}" in
               on) cfg_set allow_lan 1; echo "SOCKS 将绑局域网：同网设备都能用这个代理，注意别暴露到公网（重启生效）。" ;;
               off) cfg_set allow_lan 0; echo "SOCKS 只绑回环（重启生效）。" ;;
               *) echo "allow-lan 只认 on/off" >&2; exit 2;; esac ;;
-      *) echo "set 只认 core/port/allow-lan" >&2; exit 2;; esac ;;
+      split-mode) case "${3:-}" in
+              global) split_clear >/dev/null 2>&1; cfg_set split_mode global; echo "分流模式：全代理（默认）。" ;;
+              ipset) cfg_set split_mode ipset; echo "分流模式：ipset 轻量分流（国内直连/国外代理；xray 透明入口，其它内核明说未接）。"
+                     split_gen || echo "规则还没拉到，split-gen 可重试。" >&2 ;;
+              *) echo "其它代理卡分流只认 global（全代理）/ipset（轻量分流），没有订阅规则档" >&2; exit 2;; esac ;;
+      *) echo "set 只认 core/port/allow-lan/split-mode" >&2; exit 2;; esac ;;
   add-link) [ -n "${2:-}" ] || { echo "add-link 要分享链接" >&2; exit 2; }; parse_link "$2" ;;
   add-node) node_save "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}" ;;
   list-nodes) n="$(cfg_get node_name '')"
@@ -288,6 +346,12 @@ case "${1:-status}" in
   start) shift; do_start "$@" ;;
   stop) do_stop ;;
   logs) tail -n "${2:-30}" "$LOG_FILE" 2>/dev/null || echo "还没日志（没启动过）。" ;;
+  split-gen) split_gen ;;
+  split-apply) [ "${2:-}" = "--confirm" ] || { echo "split-apply 要 --confirm" >&2; exit 2; }; split_apply ;;
+  split-clear) split_clear ;;
+  split-status) echo "split_mode=$(cfg_get split_mode global)"; echo "split_applied=$(cfg_get split_applied 0)"
+    echo "split_chn_count=$([ -f "$SPLIT_DIR/chnroute.txt" ] && wc -l < "$SPLIT_DIR/chnroute.txt" | tr -d ' ' || echo 0)"
+    echo "split_gfw_count=$([ -f "$SPLIT_DIR/gfwlist.domains" ] && wc -l < "$SPLIT_DIR/gfwlist.domains" | tr -d ' ' || echo 0)" ;;
   tick) echo "single-proxy 无定时任务，tick 不执行。" ;;
   help|-h|--help) usage ;;
   *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;

@@ -26,3 +26,11 @@ ruinyan single-proxy stop
 
 节点密钥只存本地 `single-proxy.conf`（600），生成配置在
 `state/single-proxy/`（600），不入仓、不回显。示例一律占位。
+
+分流模式下拉只露两档（按轻量排序）：**全代理**（默认）/
+**ipset轻量分流**（chnroute 国内直连、gfwlist+国外走代理，
+规则与 mihomo 卡共用 RAM 缓存、redir 口 7892）；没有订阅
+规则档（那是 mihomo/sing-box 卡的）。没装内核时整卡只提示
+去软件包装、不露下拉。透明入口目前 xray 用 dokodemo-door
+真接，hysteria/shadowsocks-rust/gost 没接时启用会明说、
+不假装能跑。切回全代理/stop/disable 时撤干净自有规则。

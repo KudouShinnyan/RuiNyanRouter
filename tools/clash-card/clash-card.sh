@@ -528,7 +528,7 @@ do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动�
   fi
   echo $! > "$WORK/core.pid"; sleep 1
   if [ -n "$(core_pid)" ]; then echo "代理内核已启动 pid=$(core_pid)（代理口 $([ "$(cfg_get allow_lan 0)" = 1 ] && echo 局域网 || echo 回环)，控制器 127.0.0.1:$(cfg_get controller_port 9090)）。"
-    [ "$(split_mode_get)" = ipset ] && split_apply
+    if [ "$(split_mode_get)" = ipset ]; then split_apply; fi
   else echo "内核启动失败，看 logs。" >&2; return 1; fi; }
 do_stop(){ split_clear >/dev/null 2>&1
   p="$(core_pid)"; [ -n "$p" ] || { echo "内核没在运行。"; return 0; }
