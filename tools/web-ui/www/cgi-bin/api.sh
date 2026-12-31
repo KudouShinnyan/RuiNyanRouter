@@ -234,7 +234,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -342,7 +342,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -845,7 +845,7 @@ case "$action" in
                     extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
-                    shell-shortcuts:enable|shell-shortcuts:disable|\
+                    shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
@@ -1099,8 +1099,22 @@ case "$action" in
                     ssh-client:run) set -- run "$a1" "$a2" ;;
                     opkg:enable|opkg:disable|opkg:update|opkg:list-installed) set -- "$top" ;;
                     opkg:search) set -- search "$a1" ;;
-                    opkg:info|opkg:compat|opkg:install|opkg:remove|opkg:upgrade|shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list) set -- "$top" ;;
+                    opkg:info|opkg:compat|opkg:install|opkg:remove|opkg:upgrade) set -- "$top" "$a1" ;;
+                    shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list|shell-shortcuts:alias-list|shell-shortcuts:regen) set -- "$top" ;;
+                    shell-shortcuts:alias-add) set -- alias-add "$a1" "$a2" ;;
+                    shell-shortcuts:alias-remove) set -- alias-remove "$a1" ;;
                     opkg:use-start|opkg:use-stop) set -- "$top" "$a1" ;;
+                    opkg:service-list) set -- service list ;;
+                    opkg:service-enable|opkg:service-disable|opkg:service-start|opkg:service-stop|opkg:service-restart) set -- service "${top#service-}" "$a1" ;;
+                    autostart:enable|autostart:list|autostart:status) set -- "$top" ;;
+                    autostart:disable) set -- disable --confirm ;;
+                    autostart:item-enable) set -- item-enable "$a1" ;;
+                    autostart:item-disable) set -- item-disable "$a1" --confirm ;;
+                    autostart:set-order) set -- set-order "$a1" "$a2" ;;
+                    task-manager:enable|task-manager:disable|task-manager:status) set -- "$top" ;;
+                    task-manager:list) set -- list "$a1" "${a2:-cpu}" ;;
+                    task-manager:search) set -- search "$a1" "${a2:-cpu}" ;;
+                    task-manager:kill) set -- kill "$a1" --confirm ;;
                     opkg:set-release) set -- set-release "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;

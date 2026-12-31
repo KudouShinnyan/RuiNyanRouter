@@ -28,5 +28,17 @@ ruinyan-router.sh shortcuts list      # 看全部短命令
 ruinyan-router.sh shortcuts disable   # 摘注入与 bin，保留 config 与自加 alias
 ```
 
+opkg 独立目录（`config/extras/opkg/root`）的 `usr/bin`、`usr/sbin`、`bin`、
+`sbin` 也进 PATH，装的包终端直接敲；`bin/` 里另生成 shim 带
+`LD_LIBRARY_PATH` 指独立目录库（不全局导出，不污染系统命令），
+装/卸/升级包后自动刷新 shim。撞系统命令名的包不生成 shim。
+
+与 OpenWrt 的差异：包只能装独立目录，内核模块（kmod）用不了、
+LuCI 界面没有、包的开机服务不会自动注册（要用网页卡手动启停），
+这是独立目录模式的固有限制，opkg 卡兼容性判定会提前拦/明说。
+
+自定义 alias 也可在工具页卡片增删（校验防注入），或命令行
+`shell-shortcuts.sh alias-add <名> <命令>` / `alias-remove <名>` / `alias-list`。
+
 卸载本体与恢复出厂都会同步摘掉 profile 注入、开机恢复与 bin 短命令。
 注意：原生带 opkg 的 OpenWrt 上，启用后 `opkg` 指的是本工具的独立目录版。

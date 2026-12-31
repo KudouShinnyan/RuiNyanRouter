@@ -21,6 +21,7 @@ PROFILE_D="${RUINYAN_PROFILE_D:-/etc/profile.d}"
 PROFILE_FILE="$PROFILE_D/ruinyan-router.sh"
 UCI_BIN="${UCI_BIN:-uci}"
 MARK="# RuiNyanRouter shell-shortcuts"
+OPKG_ROOT="${OPKG_ROOT:-$CONFIG_DIR/extras/opkg/root}"
 
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
@@ -61,6 +62,24 @@ gen_bin() {
         } > "$BIN_DIR/$name.tmp.$$" && chmod 755 "$BIN_DIR/$name.tmp.$$" \
             && mv "$BIN_DIR/$name.tmp.$$" "$BIN_DIR/$name"
     done
+    # opkg 独立目录装的包：bin 里生成 shim（带 LD_LIBRARY_PATH 指独立目录库），
+    # 终端直接敲包名。撞 curated/系统命令名的跳过，不遮系统命令。
+    for d in "$OPKG_ROOT/usr/bin" "$OPKG_ROOT/usr/sbin" "$OPKG_ROOT/bin" "$OPKG_ROOT/sbin"; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*; do
+            [ -x "$f" ] && [ -f "$f" ] || continue
+            name="$(basename "$f")"
+            case "$name" in *[!A-Za-z0-9._-]*) continue ;; esac
+            [ -e "$BIN_DIR/$name" ] && continue
+            for sysd in /bin /sbin /usr/bin /usr/sbin; do [ -e "$sysd/$name" ] && continue 2; done
+            {
+                echo '#!/bin/sh'
+                echo "$MARK opkg-shim"
+                echo "LD_LIBRARY_PATH=\"$OPKG_ROOT/usr/lib:$OPKG_ROOT/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\" exec \"$f\" \"\$@\""
+            } > "$BIN_DIR/$name.tmp.$$" && chmod 755 "$BIN_DIR/$name.tmp.$$" \
+                && mv "$BIN_DIR/$name.tmp.$$" "$BIN_DIR/$name"
+        done
+    done
 }
 
 # alias 文件：生成默认 alias + 载入用户自加 aliases.local.sh（不覆盖）。
@@ -84,7 +103,7 @@ gen_profile() {
     mkdir -p "$DATA_DIR" || return 1
     {
         echo "$MARK"
-        echo "case \":\$PATH:\" in *\":$BIN_DIR:\"*) ;; *) export PATH=\"$BIN_DIR:\$PATH\" ;; esac"
+        echo "case \":\$PATH:\" in *\":$BIN_DIR:\"*) ;; *) export PATH=\"$BIN_DIR:$OPKG_ROOT/usr/bin:$OPKG_ROOT/usr/sbin:$OPKG_ROOT/bin:$OPKG_ROOT/sbin:\$PATH\" ;; esac"
         echo "export ENV=\"$DATA_DIR/aliases.sh\""
         echo "[ -f \"$DATA_DIR/aliases.sh\" ] && . \"$DATA_DIR/aliases.sh\""
     } > "$DATA_DIR/profile.sh.tmp.$$" && mv "$DATA_DIR/profile.sh.tmp.$$" "$DATA_DIR/profile.sh"
@@ -161,11 +180,45 @@ case "${1:-status}" in
         if [ -x "$BIN_DIR/opkg" ]; then echo "bin=installed $(ls "$BIN_DIR" 2>/dev/null | wc -l) 个短命令"; else echo "bin=missing"; fi
         if [ -f "$PROFILE_FILE" ]; then echo "profile=installed $PROFILE_FILE"; else echo "profile=missing"; fi
         echo "aliases=$DATA_DIR/aliases.sh（自加: aliases.local.sh）"
+        if [ -f "$PROFILE_FILE" ] && grep -qF "$BIN_DIR" "$PROFILE_FILE"; then echo "path_inject=on（$BIN_DIR + opkg 独立目录 bin/sbin）"; else echo "path_inject=off"; fi
+        echo "opkg_root=$OPKG_ROOT"
+        echo "opkg_shims=$(grep -l 'opkg-shim' "$BIN_DIR"/* 2>/dev/null | wc -l)"
+        echo "custom_aliases=$(grep -c 'rr-managed' "$DATA_DIR/aliases.local.sh" 2>/dev/null || echo 0)"
         ;;
     list)
+        echo "== 短命令 =="
         shortcuts | while read -r name target; do
             case "$target" in /*) [ -f "$target" ] && echo "$name -> $target" ;; *) [ -f "$ROOT/$target" ] && echo "$name -> $target" ;; esac
         done
+        ;;
+    alias-list)
+        echo "默认 alias: rr, opkg, rr-tools"
+        grep 'rr-managed' "$DATA_DIR/aliases.local.sh" 2>/dev/null | sed 's/ # rr-managed$//'
+        ;;
+    alias-add)
+        name="${2:-}"; shift 2 2>/dev/null; cmd="$*"
+        case "$name" in ''|*[!A-Za-z0-9_-]*|[0-9-]*)
+            echo "alias 名不合法（字母/数字/下划线/连字符，字母或下划线开头）。" >&2; exit 2 ;; esac
+        case "$cmd" in ''|*\;*|*'&'*|*'|'*|*'`'*|*'$('*|*'>'*|*'<'*|*"'"*|*'"'*|*'\\'*)
+            echo "alias 命令不合法（不许 ; & | 反引号 \$() 重定向 引号 反斜杠，防注入）。" >&2; exit 2 ;; esac
+        mkdir -p "$DATA_DIR"; gen_aliases
+        tmp="$DATA_DIR/aliases.local.sh.tmp.$$"
+        grep -v "^alias $name=.*# rr-managed" "$DATA_DIR/aliases.local.sh" > "$tmp" 2>/dev/null || true
+        printf "alias %s='%s' # rr-managed\n" "$name" "$cmd" >> "$tmp"
+        mv "$tmp" "$DATA_DIR/aliases.local.sh"
+        echo "alias $name='$cmd' 已存（新会话生效，已开会话跑 . $DATA_DIR/aliases.sh）"
+        ;;
+    alias-remove)
+        name="${2:-}"
+        case "$name" in ''|*[!A-Za-z0-9_-]*) echo "alias 名不合法。" >&2; exit 2 ;; esac
+        tmp="$DATA_DIR/aliases.local.sh.tmp.$$"
+        grep -v "^alias $name=.*# rr-managed" "$DATA_DIR/aliases.local.sh" > "$tmp" 2>/dev/null || true
+        mv "$tmp" "$DATA_DIR/aliases.local.sh" 2>/dev/null
+        echo "alias $name 已删（新会话生效）"
+        ;;
+    regen)
+        is_enabled || { echo "快捷命令未启用，不生成。" >&2; exit 1; }
+        gen_bin; gen_aliases; install_profile; echo "已重新生成 bin 短命令与 opkg shim。"
         ;;
     enable) do_enable ;;
     disable) do_disable ;;
@@ -175,5 +228,5 @@ case "${1:-status}" in
         gen_bin; gen_aliases; install_profile
         ;;
     *)
-        echo "用法: shell-shortcuts.sh status|list|enable|disable" >&2; exit 2 ;;
+        echo "用法: shell-shortcuts.sh status|list|enable|disable|regen|alias-list|alias-add <名> <命令>|alias-remove <名>" >&2; exit 2 ;;
 esac

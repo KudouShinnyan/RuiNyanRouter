@@ -60,6 +60,11 @@ ensure_conf() {
         mkdir -p "$ROOT/usr/lib/opkg/info"; : > "$ROOT/usr/lib/opkg/info/libc.list"
     fi
 }
+regen_shortcuts() {
+    # 装/卸包后刷新终端 shim（快捷命令启用着才做，失败不影响装包结果）
+    sc="$(dirname "$0")/../shell-shortcuts/shell-shortcuts.sh"
+    [ -f "$sc" ] && sh "$sc" regen >/dev/null 2>&1 || true
+}
 run_opkg() {
     bin="$(find_bin)" || { echo "opkg 二进制还没装：去「软件包」里装 opkg，装好再用这张卡。" >&2; return 1; }
     ensure_conf
@@ -94,6 +99,206 @@ compat() {
     esac
     echo "compat=yes 可装到独立目录，运行走系统 musl + 独立目录库"
 }
+# --- opkg 包开机服务适配 ---
+# 解析独立目录 etc/init.d：rc.common/procd/uci 用垫片跑，普通
+# start/stop 脚本路径重写到独立目录。enable 登记 + UCI include
+# 开机按 START 顺序拉起；disable/卸载停。兼容不了明说不硬跑。
+SVC_REG="$DATA_DIR/services.enabled"
+SVC_RUN="$DATA_DIR/run"
+svc_valid() { case "$1" in ''|*[!A-Za-z0-9_.-]*|.*) return 1;; esac; [ "${#1}" -le 64 ]; }
+svc_file() { printf '%s/etc/init.d/%s\n' "$ROOT" "$1"; }
+svc_start_order() { v="$(sed -n 's/^START=//p' "$(svc_file "$1")" 2>/dev/null | tail -1 | tr -dc '0-9')"; echo "${v:-99}"; }
+svc_stop_order() { v="$(sed -n 's/^STOP=//p' "$(svc_file "$1")" 2>/dev/null | tail -1 | tr -dc '0-9')"; echo "${v:-10}"; }
+svc_enabled() { [ -f "$SVC_REG" ] && grep -qx "$1" "$SVC_REG"; }
+svc_compat() { # 输出 yes|partial|no + 原因
+    f="$(svc_file "$1")"; [ -f "$f" ] || { echo "no 没有 init 脚本，不是服务包"; return; }
+    case "$1" in kmod-*) echo "no 内核模块服务本机用不了"; return;; esac
+    if grep -Eq 'ubus|netifd|procd_add_jail|/lib/modules|insmod|modprobe|systemctl' "$f"; then
+        echo "no 依赖 ubus/netifd/内核模块/systemd，本机没有，适配不了"; return
+    fi
+    if grep -q 'USE_PROCD=1\|start_service\|procd_open_instance' "$f"; then
+        echo "yes procd 服务，垫片拉起（无 procd 守护/自动重启）"; return
+    fi
+    if grep -Eq '^start\(\)|^stop\(\)|rc\.common' "$f"; then
+        echo "yes rc.common/普通 init 脚本，路径重写到独立目录"; return
+    fi
+    echo "partial init 脚本形态不常见，启停按 start/stop 参数试，失败看日志"
+}
+svc_pid() { cat "$SVC_RUN/$1.pid" 2>/dev/null; }
+svc_running() { p="$(svc_pid "$1")"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+svc_env_path() { echo "$ROOT/usr/bin:$ROOT/usr/sbin:$ROOT/bin:$ROOT/sbin:$PATH"; }
+# 生成运行脚本：垫片函数 + 路径重写后的 init 脚本 + 动作分发
+svc_gen_runner() {
+    name="$1"; f="$(svc_file "$name")"; mkdir -p "$SVC_RUN" "$ROOT/etc/config"
+    out="$SVC_RUN/$name.runner.sh"
+    {
+        echo '#!/bin/sh'
+        echo "# RuiNyanRouter opkg service runner: $name"
+        echo "ROOT='$ROOT'; DATA_DIR='$DATA_DIR'; SVC_RUN='$SVC_RUN'; NAME='$name'"
+        cat <<'SHIM'
+export IPKG_INSTROOT="$ROOT" LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PATH="$ROOT/usr/bin:$ROOT/usr/sbin:$ROOT/bin:$ROOT/sbin:$PATH"
+PROCD_CMD=""; CONFIG_NAME=""
+logger() { echo "[opkg:$NAME] $*"; }
+config_load() { CONFIG_NAME="$1"; }
+# UCI 配置文件解析：config/option/list，够 config_get 用
+config_get() { # config_get <变量> <段> <选项> [默认]
+    _f="$ROOT/etc/config/${CONFIG_NAME:-$NAME}"; _sec=""; _val="${4:-}"
+    if [ -f "$_f" ]; then
+        while read -r _k _a _b _rest; do
+            case "$_k" in
+                config) _sec="$(printf '%s' "$_b" | tr -d "'\"")"; [ -z "$_sec" ] && _sec="$(printf '%s' "$_a" | tr -d "'\"")" ;;
+                option) _o="$(printf '%s' "$_a" | tr -d "'\"")"
+                    if [ "$_sec" = "$2" ] && [ "$_o" = "$3" ]; then
+                        _val="$(printf '%s %s' "$_b" "$_rest" | tr -d "'\"" | sed 's/ *$//')"
+                    fi ;;
+            esac
+        done < "$_f"
+    fi
+    eval "$1=\$_val"
+}
+config_get_bool() { config_get "$1" "$2" "$3" "${4:-0}"; eval "_v=\$$1"; case "$_v" in 1|on|true|yes|enabled) eval "$1=1";; *) eval "$1=0";; esac; }
+config_foreach() { # config_foreach <函数> <类型>：逐段调用（段名传参）
+    _f="$ROOT/etc/config/${CONFIG_NAME:-$NAME}"; [ -f "$_f" ] || return 0
+    while read -r _k _a _b _rest; do
+        [ "$_k" = "config" ] || continue
+        _t="$(printf '%s' "$_a" | tr -d "'\"")"; _s="$(printf '%s' "$_b" | tr -d "'\"")"
+        [ "$_t" = "$2" ] && "$1" "${_s:-$_t}"
+    done < "$_f"
+}
+uci() { # 只读垫片：uci get <包>.<段>.<选项>
+    case "$1" in
+        get) _p="$2"; CONFIG_NAME="${_p%%.*}"; _r="${_p#*.}"; config_get _v "${_r%%.*}" "${_r#*.}" ""; echo "$_v" ;;
+        *) echo "uci $* 本机垫片只读，写操作跳过" >&2; return 0 ;;
+    esac
+}
+procd_open_instance() { PROCD_CMD=""; }
+procd_set_param() { [ "$1" = "command" ] && { shift; PROCD_CMD="$*"; }; }
+procd_append_param() { [ "$1" = "command" ] && { shift; PROCD_CMD="$PROCD_CMD $*"; }; }
+procd_close_instance() {
+    [ -n "$PROCD_CMD" ] || return 0
+    # 命令首词绝对路径重写到独立目录（存在才换）
+    set -- $PROCD_CMD; _c="$1"; shift
+    case "$_c" in /usr/bin/*|/usr/sbin/*|/bin/*|/sbin/*)
+        [ -x "$ROOT$_c" ] && _c="$ROOT$_c" ;; esac
+    mkdir -p "$SVC_RUN"
+    nohup "$_c" "$@" >>"$SVC_RUN/$NAME.log" 2>&1 &
+    echo $! > "$SVC_RUN/$NAME.pid"
+    echo "$NAME 已拉起 pid=$! cmd=$_c $*"
+}
+procd_add_reload_trigger() { :; }
+procd_add_interface_trigger() { :; }
+procd_add_data() { :; }
+procd_close_data() { :; }
+service_start() { _c="$1"; shift; case "$_c" in /usr/bin/*|/usr/sbin/*|/bin/*|/sbin/*) [ -x "$ROOT$_c" ] && _c="$ROOT$_c";; esac
+    nohup "$_c" "$@" >>"$SVC_RUN/$NAME.log" 2>&1 & echo $! > "$SVC_RUN/$NAME.pid"; echo "$NAME 已拉起 pid=$!"; }
+service_stop() { [ -f "$SVC_RUN/$NAME.pid" ] && kill "$(cat "$SVC_RUN/$NAME.pid")" 2>/dev/null; rm -f "$SVC_RUN/$NAME.pid"; }
+SHIM
+        # init 脚本本体：去 shebang/rc.common 引用，绝对路径重写
+        sed -e '1{/^#!/d;}' \
+            -e '/rc\.common/d' \
+            -e "s|/usr/bin/|$ROOT/usr/bin/|g" -e "s|/usr/sbin/|$ROOT/usr/sbin/|g" \
+            -e "s|/etc/config/|$ROOT/etc/config/|g" -e "s|/etc/init.d/|$ROOT/etc/init.d/|g" \
+            -e "s|/var/run/|$SVC_RUN/|g" -e "s|/var/log/|/tmp/ruinyan-router/|g" \
+            "$f"
+        cat <<'DISP'
+case "${1:-start}" in
+    start|boot)
+        if command -v start_service >/dev/null 2>&1; then start_service
+        elif command -v start >/dev/null 2>&1; then start
+        elif command -v boot >/dev/null 2>&1; then boot
+        else echo "$NAME init 脚本没有 start/start_service，拉不起来" >&2; exit 1; fi ;;
+    stop)
+        if command -v stop_service >/dev/null 2>&1; then stop_service
+        elif command -v stop >/dev/null 2>&1; then stop; fi
+        service_stop ;;
+    restart) "$0" stop; sleep 1; "$0" start ;;
+    reload) if command -v reload_service >/dev/null 2>&1; then reload_service; else "$0" restart; fi ;;
+    *) echo "runner 只认 start|stop|restart|reload" >&2; exit 2 ;;
+esac
+DISP
+    } > "$out.tmp.$$" && chmod 700 "$out.tmp.$$" && mv "$out.tmp.$$" "$out"
+    echo "$out"
+}
+svc_start() {
+    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
+    svc_running "$name" && { echo "$name 已在运行 pid=$(svc_pid "$name")"; return 0; }
+    runner="$(svc_gen_runner "$name")"
+    PATH="$(svc_env_path)" LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib" sh "$runner" start
+}
+svc_stop() {
+    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    if [ -f "$SVC_RUN/$name.runner.sh" ]; then
+        PATH="$(svc_env_path)" sh "$SVC_RUN/$name.runner.sh" stop 2>/dev/null || true
+    fi
+    p="$(svc_pid "$name")"; [ -n "$p" ] && kill "$p" 2>/dev/null
+    rm -f "$SVC_RUN/$name.pid"; echo "$name 已停"
+}
+svc_register_boot() {
+    mkdir -p "$CONFIG_DIR" "$DATA_DIR"
+    self="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
+    wrapper="$CONFIG_DIR/boot-opkg-services.sh"
+    printf '#!/bin/sh\n# RuiNyanRouter opkg services\nexec sh %s boot\n' "$self" > "$wrapper.tmp.$$" \
+        && chmod 700 "$wrapper.tmp.$$" && mv "$wrapper.tmp.$$" "$wrapper" || return 1
+    if command -v "${UCI_BIN:-uci}" >/dev/null 2>&1; then
+        "${UCI_BIN:-uci}" set firewall.ruinyan_opkg_services=include >/dev/null 2>&1 \
+            && "${UCI_BIN:-uci}" set firewall.ruinyan_opkg_services.path="$wrapper" >/dev/null 2>&1 \
+            && "${UCI_BIN:-uci}" set firewall.ruinyan_opkg_services.enabled=1 >/dev/null 2>&1 \
+            && "${UCI_BIN:-uci}" commit firewall >/dev/null 2>&1 \
+            && echo "开机拉起已登记（UCI include firewall.ruinyan_opkg_services）。" \
+            || echo "开机登记失败（uci 写不进），重启后手动 opkg.sh boot。" >&2
+    else echo "本机没有 uci，开机拉起没登记，重启后手动 opkg.sh boot。" >&2; fi
+}
+svc_unregister_boot() {
+    command -v "${UCI_BIN:-uci}" >/dev/null 2>&1 && {
+        "${UCI_BIN:-uci}" -q delete firewall.ruinyan_opkg_services >/dev/null 2>&1
+        "${UCI_BIN:-uci}" commit firewall >/dev/null 2>&1; }
+    rm -f "$CONFIG_DIR/boot-opkg-services.sh"
+}
+svc_enable() {
+    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; return 1; }
+    c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
+    mkdir -p "$DATA_DIR"; touch "$SVC_REG"
+    svc_enabled "$name" || echo "$name" >> "$SVC_REG"
+    svc_register_boot
+    echo "$name 已登记开机自启（START=$(svc_start_order "$name")，${c#* }）"
+    svc_start "$name"
+}
+svc_disable() {
+    name="$1"; svc_stop "$name"
+    [ -f "$SVC_REG" ] && { grep -vx "$name" "$SVC_REG" > "$SVC_REG.tmp" || true; mv "$SVC_REG.tmp" "$SVC_REG"; }
+    [ -s "$SVC_REG" ] || svc_unregister_boot
+    echo "$name 开机自启已取消"
+}
+svc_list() {
+    found=0
+    for f in "$ROOT"/etc/init.d/*; do
+        [ -f "$f" ] || continue; found=1; name="$(basename "$f")"
+        en=off; svc_enabled "$name" && en=on
+        st=stopped; svc_running "$name" && st="running pid=$(svc_pid "$name")"
+        echo "$name start=$(svc_start_order "$name") stop=$(svc_stop_order "$name") boot=$en state=$st compat=$(svc_compat "$name")"
+    done
+    [ "$found" = "1" ] || echo "独立目录里还没有带 init 脚本的包（装了服务包才有）"
+}
+svc_boot() {
+    is_enabled || exit 0
+    [ -f "$SVC_REG" ] || exit 0
+    # 按 START 升序拉起
+    while read -r name; do
+        [ -n "$name" ] || continue
+        echo "$(svc_start_order "$name") $name"
+    done < "$SVC_REG" | sort -n | while read -r _ord name; do
+        svc_start "$name" || echo "$name 开机拉起失败，看 $SVC_RUN/$name.log" >&2
+    done
+}
+svc_stop_all() {
+    [ -f "$SVC_REG" ] || return 0
+    while read -r name; do [ -n "$name" ] && echo "$(svc_stop_order "$name") $name"; done < "$SVC_REG" \
+        | sort -rn | while read -r _ord name; do svc_stop "$name"; done
+}
+
 case "${1:-status}" in
     status)
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
@@ -101,9 +306,9 @@ case "${1:-status}" in
         if bin="$(find_bin)"; then echo "bin=installed $bin"; ensure_conf
             echo "installed_count=$(run_opkg list-installed 2>/dev/null | wc -l)"
             run_opkg list-installed 2>/dev/null | head -30
-        else echo "bin=missing 去软件包装 opkg"; fi ;;
+        else echo "bin=missing 去软件包装 opkg"; fi; echo "--- services ---"; svc_list ;;
     enable) kv_set "$CONF" enabled 1; echo "enabled=1" ;;
-    disable) kv_set "$CONF" enabled 0; echo "enabled=0" ;;
+    disable) svc_stop_all; svc_unregister_boot; kv_set "$CONF" enabled 0; echo "enabled=0（opkg 服务已停、开机登记已摘）" ;;
     update) is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }; run_opkg update ;;
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
     list) run_opkg list | head -100 ;;
@@ -115,19 +320,29 @@ case "${1:-status}" in
         pkg="${2:?用法: install <包名>}"
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac
-        run_opkg install "$pkg" ;;
-    remove) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg remove "${2:?用法: remove <包名>}" ;;
-    upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg upgrade "${2:-}" ;;
+        run_opkg install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
+    remove) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; [ -f "$(svc_file "${2:-}")" ] && svc_disable "$2"; run_opkg remove "${2:?用法: remove <包名>}" ;;
+    upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg upgrade "${2:-}" && regen_shortcuts ;;
     set-release) kv_set "$CONF" release "${2:?用法: set-release <版本如24.10.2>}"; echo "release=$2" ;;
     set-arch) kv_set "$CONF" arch "${2:?用法: set-arch <feed架构>}"; echo "arch=$2" ;;
     set-target) kv_set "$CONF" target "${2:?用法: set-target <target路径>}"; echo "target=$2" ;;
     use-status) # 已装包通用使用状态：有 init 脚本看进程
         p="${2:?用法: use-status <包名>}"; run_opkg status "$p" | head -8
         ls "$ROOT/etc/init.d/" 2>/dev/null | head -20 ;;
-    use-start|use-stop)
-        p="${2:?用法: use-start <包名>}"; act="${1#use-}"
-        if [ -x "$ROOT/etc/init.d/$p" ]; then
-            LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib" IPKG_INSTROOT="$ROOT" "$ROOT/etc/init.d/$p" "$act" 2>&1 | head -20
-        else echo "$p 没有 init 脚本，命令行程序直接跑 $ROOT/usr/bin/$p（库在 $ROOT/usr/lib）"; fi ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-arch|set-target|use-status|use-start|use-stop" >&2; exit 2 ;;
+    use-start) svc_start "${2:?用法: use-start <包名>}" ;;
+    use-stop) svc_stop "${2:?用法: use-stop <包名>}" ;;
+    service)
+        sub="${2:-list}"; name="${3:-}"
+        case "$sub" in
+            list) svc_list ;;
+            status) [ -n "$name" ] && svc_list | grep "^$name " || svc_list ;;
+            enable) svc_enable "$name" ;;
+            disable) svc_disable "$name" ;;
+            start) svc_start "$name" ;;
+            stop) svc_stop "$name" ;;
+            restart) svc_stop "$name"; svc_start "$name" ;;
+            *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
+        esac ;;
+    boot) svc_boot ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|start|stop|restart|boot" >&2; exit 2 ;;
 esac

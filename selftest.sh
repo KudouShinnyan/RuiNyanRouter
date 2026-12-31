@@ -1442,6 +1442,21 @@ env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" disable 
 [ ! -e "$TMP/shortcut/bin/opkg" ] && [ ! -e "$TMP/shortcut/profile.d/ruinyan-router.sh" ] \
     && grep -q "alias mine" "$TMP/shortcut/config/shell-shortcuts/aliases.local.sh" \
     && ok "shell-shortcuts disable 摘干净保自加alias" || bad "shell-shortcuts disable 摘干净保自加alias"
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" enable >/dev/null
+mkdir -p "$TMP/shortcut/config/extras/opkg/root/usr/bin"
+printf '#!/bin/sh\necho shim-htop "$LD_LIBRARY_PATH"\n' > "$TMP/shortcut/config/extras/opkg/root/usr/bin/htop"
+chmod +x "$TMP/shortcut/config/extras/opkg/root/usr/bin/htop"
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" regen >/dev/null
+out="$("$TMP/shortcut/bin/htop")"
+case "$out" in shim-htop*extras/opkg/root/usr/lib*) ok "shell-shortcuts opkg shim 库路径";; *) bad "shell-shortcuts opkg shim 库路径";; esac
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" alias-add ll2 "ls -la" >/dev/null \
+    && grep -q "alias ll2='ls -la'" "$TMP/shortcut/config/shell-shortcuts/aliases.local.sh" \
+    && ok "shell-shortcuts alias-add" || bad "shell-shortcuts alias-add"
+if env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" alias-add bad 'ls; rm -rf /' >/dev/null 2>&1; then
+    bad "shell-shortcuts alias 防注入"; else ok "shell-shortcuts alias 防注入"; fi
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" alias-remove ll2 >/dev/null
+grep -q "alias ll2" "$TMP/shortcut/config/shell-shortcuts/aliases.local.sh" \
+    && bad "shell-shortcuts alias-remove" || ok "shell-shortcuts alias-remove"
 grep -q 'shell-shortcuts' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'tool-shell-shortcuts' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q 'tool-shell-shortcuts' "$ROOT/tools/web-ui/www/lang/ja.json" \
@@ -2418,6 +2433,34 @@ assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc
 assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","wol","topology"' in s
 assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
 PYEOF
+# opkg 服务 + 统一自启 + 任务管理器
+SVC_T="$(mktemp -d)"; mkdir -p "$SVC_T/cfg/extras/opkg/root/etc/init.d" "$SVC_T/cfg/extras/opkg/root/etc/config" "$SVC_T/cfg/extras/opkg/root/usr/bin"
+printf '#!/bin/sh\necho "faked $1" >> "%s/log"\nwhile true; do sleep 5; done\n' "$SVC_T" > "$SVC_T/cfg/extras/opkg/root/usr/bin/faked"; chmod +x "$SVC_T/cfg/extras/opkg/root/usr/bin/faked"
+printf "config faked 'main'\n\toption port '1234'\n" > "$SVC_T/cfg/extras/opkg/root/etc/config/faked"
+printf '#!/bin/sh /etc/rc.common\nSTART=50\nUSE_PROCD=1\nstart_service(){ config_load faked; config_get port main port 80; procd_open_instance; procd_set_param command /usr/bin/faked "$port"; procd_close_instance; }\n' > "$SVC_T/cfg/extras/opkg/root/etc/init.d/faked"
+printf '#!/bin/sh /etc/rc.common\nSTART=60\nstart_service(){ ubus call x y; }\n' > "$SVC_T/cfg/extras/opkg/root/etc/init.d/badsvc"
+export RUINYAN_ROUTER_CONFIG="$SVC_T/cfg" UCI_BIN=/bin/false
+sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/opkg/opkg.sh" service enable faked 2>/dev/null)"; sleep 1
+out2="$(sh "$ROOT/tools/opkg/opkg.sh" service list)"
+sh "$ROOT/tools/opkg/opkg.sh" service enable badsvc >/dev/null 2>&1; bad_rc=$?
+printf '%s' "$out2" | grep -q 'faked .*boot=on state=running' && grep -q 'faked 1234' "$SVC_T/log" && [ "$bad_rc" != "0" ] \
+  && ok "opkg服务 procd/uci垫片+登记+兼容不了明说" || bad "opkg服务"
+sh "$ROOT/tools/opkg/opkg.sh" service disable faked >/dev/null
+out="$(RUINYAN_INSTALL_DIR="$ROOT" sh "$ROOT/tools/autostart/autostart.sh" list)"
+printf '%s' "$out" | grep -q 'special:tailscale' && printf '%s' "$out" | grep -q 'opkg:faked' \
+  && grep -q '"tool-autostart"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && ok "统一自启 特殊只看+opkg项+四语" || bad "统一自启"
+RUINYAN_INSTALL_DIR="$ROOT" sh "$ROOT/tools/autostart/autostart.sh" item-disable special:tailscale --confirm >/dev/null 2>&1; [ "$?" != "0" ] \
+  && ok "统一自启 特殊项拒绝停用" || bad "统一自启特殊项"
+sh "$ROOT/tools/task-manager/task-manager.sh" enable >/dev/null
+out="$(sh "$ROOT/tools/task-manager/task-manager.sh" list sh cpu)"
+sh "$ROOT/tools/task-manager/task-manager.sh" kill 1 --confirm >/dev/null 2>&1; kill_rc=$?
+printf '%s' "$out" | grep -q 'PID' && [ "$kill_rc" != "0" ] \
+  && grep -q '"tool-task-manager"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && ok "任务管理器 列表+关键进程拦下+四语" || bad "任务管理器"
+unset RUINYAN_ROUTER_CONFIG UCI_BIN; rm -rf "$SVC_T"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
