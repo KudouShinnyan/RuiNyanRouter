@@ -2325,6 +2325,12 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q 'smartmontools hdparm' "$ROOT/tools/extras/extras.sh" \
   && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
+grep -q 'data-mail-template' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'mailto:' "$ROOT/tools/web-ui/www/index.html" \
+  && [ "$(grep -o '@mailto' "$ROOT/tools/web-ui/www/index.html" | wc -l)" -ge 6 ] \
+  && grep -q '邮件登记模板' "$ROOT/tools/wos-redeem/README.md" \
+  && grep -q '邮件登记模板' "$ROOT/tools/mihoyo-helper/README.md" \
+  && ok "邮件登记一键 mailto 模板+复制模板" || bad "邮件登记模板接线"
 
 # opkg 卡：默认关、二进制没装明说、清单/网页登记
 OPKG_T="$(mktemp -d)"; mkdir -p "$OPKG_T/cfg"
