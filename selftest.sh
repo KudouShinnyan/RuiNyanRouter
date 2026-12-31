@@ -314,6 +314,7 @@ case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
     ok "web 手动工具无需启用" ;; *) bad "web 手动工具无需启用" ;; esac
 grep -q 'hasAll=it.id==="mihoyo-helper-group"' tools/web-ui/www/index.html \
     && grep -q 'data-all-op' tools/web-ui/www/index.html \
+    && grep -q 'op+"-all"' tools/web-ui/www/index.html \
     && ok "web 米哈游全部tab共同操作寒霜无全部" || bad "web 米哈游全部tab共同操作寒霜无全部"
 grep -q 'data-group-tab' tools/web-ui/www/index.html \
     && grep -q '__groupTab' tools/web-ui/www/index.html \

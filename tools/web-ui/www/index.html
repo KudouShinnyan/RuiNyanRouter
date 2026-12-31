@@ -2551,13 +2551,11 @@ function bindCmds(root){
     if(op==="redeem"&&!code.trim()){showToolOut("mihoyo-helper-group",dict.fieldRedeemCode||"兑换码",b.closest("[data-tool-card]"));return;}
     if(!confirm(dict.confirmToolOp))return;
     cmdBusy=true;showToolOut("mihoyo-helper-group",dict.runningCmd,b.closest("[data-tool-card]"));
-    const lines=[];
-    try{for(const tid of TOOL_GROUPS["mihoyo-helper-group"]){
-      const params={tool:tid,op,confirm:"1"};if(op==="redeem")params.arg1=code.trim();
-      const r=await post("tool",params);
-      lines.push((dict["tool-"+tid]||tid)+": "+(r.output||r.error||dict.cmdFailed).trim());
-      setToolOutText(lines.join("\n"));
-    }}catch(e){setToolOutText(lines.join("\n")+"\n"+dict.cmdFailed);}
+    try{const params={tool:"genshin-helper",op:op+"-all",confirm:"1"};
+      if(op==="redeem")params.arg1=code.trim();
+      const r=await post("tool",params); // 二进制 --game all 一次进程遍历四款
+      setToolOutText((r.output||r.error||dict.cmdFailed).trim());
+    }catch(e){setToolOutText(dict.cmdFailed);}
     finally{cmdBusy=false;refresh(true);}
   });
   root.querySelectorAll("[data-goto-pkg]").forEach(b=>b.onclick=async()=>{

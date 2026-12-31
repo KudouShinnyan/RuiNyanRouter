@@ -128,6 +128,18 @@ case "${1:-status}" in
         run_bin mail-scan || true
         ;;
     poll) run_bin poll --game "$GAME" --force ;;
+    poll-all) run_bin poll --game all --force ;;
+    redeem-all) shift; [ -n "${1:-}" ] || { echo "要兑换码" >&2; exit 2; }
+        run_bin redeem --game all --code "$1" ;;
+    signin-all) run_bin signin --game all ;;
+    results-all) run_bin results --game all ;;
+    enable-all|disable-all)
+        v=1; [ "$1" = "disable-all" ] && v=0
+        for t in genshin-helper starrail-helper zzz-helper bh3-helper; do
+            kv_set "$CONFIG_DIR/$t.conf" enabled "$v"
+        done
+        run_bin "${1%-all}" --game all || true
+        echo "米哈游四款自动兑换已$([ "$v" = 1 ] && echo 启用 || echo 关闭)（定时巡查$([ "$v" = 1 ] && echo 开 || echo 关)）。" ;;
     signin) run_bin signin --game "$GAME" ;;
     signin-enable) cfg_set signin 1; run_bin signin-enable --game "$GAME" || true
         echo "$GAME_NAME 每日签到已启用（tick 时签，同日只签一次）。" ;;

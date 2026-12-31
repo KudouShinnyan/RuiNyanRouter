@@ -1284,6 +1284,8 @@ case "$action" in
                     zzz-helper:enable|zzz-helper:disable|zzz-helper:poll|zzz-helper:signin|zzz-helper:signin-enable|zzz-helper:signin-disable|zzz-helper:results|zzz-helper:mail-enable|zzz-helper:mail-disable|\
                     bh3-helper:enable|bh3-helper:disable|bh3-helper:poll|bh3-helper:signin|bh3-helper:signin-enable|bh3-helper:signin-disable|bh3-helper:results|bh3-helper:mail-enable|bh3-helper:mail-disable) set -- "$top" ;;
                     genshin-helper:redeem|starrail-helper:redeem|zzz-helper:redeem|bh3-helper:redeem) set -- redeem "$a1" ;;
+                    genshin-helper:poll-all|genshin-helper:signin-all|genshin-helper:results-all|genshin-helper:enable-all|genshin-helper:disable-all) set -- "$top" ;;
+                    genshin-helper:redeem-all) set -- redeem-all "$a1" ;;
                     genshin-helper:cookie-add|starrail-helper:cookie-add|zzz-helper:cookie-add|bh3-helper:cookie-add) set -- cookie-add-stdin "$a1" "$a2" ;;
                     genshin-helper:player-remove|starrail-helper:player-remove|zzz-helper:player-remove|bh3-helper:player-remove) set -- player-remove "$a1" ;;
                     genshin-helper:source-add|starrail-helper:source-add|zzz-helper:source-add|bh3-helper:source-add) set -- source-add "$a1" "$a2" ;;
