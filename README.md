@@ -1,7 +1,9 @@
 # RuiNyanRouter
 
 能 SSH 的路由器的轻量工具全家桶：纯 shell 优先、小闪存小内存友好，
-工具按需装卸。配套仓库：
+工具按需装卸。默认负载轻：能缓存不重复算、能降频不每分钟跑
+（非实时工具 tick 默认 5 分钟起）、卡片懒加载、状态先渲染后刷新、
+备份自动清理；轻不等于砍功能，够用优先。配套仓库：
 
 - [router-tailscale](https://github.com/KudouShinnyan/router-tailscale)：
   Tailscale 精简版与自管理脚本 `tailscale-start.sh`（下载、校验、
@@ -65,7 +67,7 @@
 | 统一自启管理 | 已实装<br>默认关 | `tools/autostart/` 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
 | 任务管理器 | 已实装<br>默认关 | `tools/task-manager/` 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
 | 文件管理器 | 已实装<br>默认关 | `tools/file-manager/` 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
-| 日志中心 | 已实装<br>默认关 | `tools/log-center/` 各工具与系统日志汇总筛选导出，敏感串打码 |
+| 日志中心 | 已实装<br>默认关 | `tools/log-center/` 各工具与系统日志汇总筛选导出，敏感串打码；启用后每5分钟落持久日志 `state/persist.log`（128KB轮转），重启后可查重启前最后动作 |
 | 连接查看 | 已实装<br>默认关 | `tools/connections/` 连接数/源目的/排行，只读 |
 | 定时任务管理 | 已实装<br>默认关 | `tools/cron-manager/` cron 增删，工具与用户条目分开，工具条目只看不删 |
 | 备份管理 | 已实装<br>默认关 | `tools/backup-manager/` 逐份列部署/配置备份大小时间，手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理 |

@@ -289,8 +289,8 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch|fail2ban|boost) echo '* * * * *' ;;
-        device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos|service-watchdog|lan-sentinel|presence|traffic-insight) echo '*/5 * * * *' ;;
+        guest-ssid|scheduled-reboot|wifi-schedule|parental-control|stock-watch|fail2ban|boost) echo '* * * * *' ;;
+        net-monitor|file-share|custom-scripts|led-control|log-center|device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos|service-watchdog|lan-sentinel|presence|traffic-insight) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
         ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch) echo '*/10 * * * *' ;;

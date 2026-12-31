@@ -2562,6 +2562,8 @@ printf '%s' "$out" | grep -q 'ruinyan-backup-myname-' && printf '%s' "$out" | gr
   && ok "备份管理 手动命名+列表+恢复快照+删除确认+四语" || bad "备份管理"
 unset RUINYAN_ROUTER_CONFIG BACKUP_MANAGER_DATA_ROOT RUINYAN_INSTALL_DIR RUINYAN_BACKUP_SOURCES; rm -rf "$BM_T"
 
+# 止血: tick降频+持久日志+负载轻原则
+grep -q "net-monitor|file-share|custom-scripts|led-control|log-center" tools/web-ui/www/cgi-bin/api.sh && grep -q "persist.log" tools/log-center/log-center.sh && grep -q "默认负载轻" README.md && ok "止血 tick降频/持久日志/负载轻" || bad "止血 tick降频/持久日志/负载轻"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
