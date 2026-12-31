@@ -49,6 +49,10 @@ usage() {
   vpn <参数...>         VPN 客户端已有配置启停（默认关）
   fw-update <参数...>   固件版本检查（默认关，不自动升级）
   clash <参数...>       Clash 卡片精简内核管理（默认关，订阅不入仓）
+  autostart <参数...>   统一自启管理（默认关，特殊项只看不动）
+  tasks <参数...>       任务管理器（默认关，结束进程须确认）
+  autostart <参数...>   统一自启管理（默认关，特殊项只看不动）
+  tasks <参数...>       任务管理器（默认关，结束进程须确认）
   shortcuts <参数...>   终端快捷命令 opkg/rr 等（默认关，enable 后 SSH/网页终端生效）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
@@ -117,7 +121,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -203,7 +207,7 @@ do_factory_reset() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -324,6 +328,13 @@ case "${1:-help}" in
         echo "traffic-insight    已实装（默认关，流量洞察）"
         echo "migrate            已实装（默认关，一键迁移）"
         echo "shell-shortcuts   已实装（默认关，终端快捷命令 bin+profile 注入）"
+        echo "autostart         已实装（默认关，统一自启管理）"
+        echo "task-manager      已实装（默认关，任务管理器）"
+        echo "file-manager      已实装（默认关，文件管理器）"
+        echo "log-center        已实装（默认关，日志中心）"
+        echo "connections       已实装（默认关，连接查看）"
+        echo "cron-manager      已实装（默认关，定时任务管理）"
+        echo "storage-clean     已实装（默认关，存储清理）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -393,6 +404,13 @@ case "${1:-help}" in
     traffic-insight) shift; forward traffic-insight "$@" ;;
     migrate) shift; forward migrate "$@" ;;
     shortcuts) shift; forward shell-shortcuts "$@" ;;
+    autostart) shift; forward autostart "$@" ;;
+    tasks) shift; forward task-manager "$@" ;;
+    files) shift; forward file-manager "$@" ;;
+    log-center) shift; forward log-center "$@" ;;
+    connections) shift; forward connections "$@" ;;
+    cron) shift; forward cron-manager "$@" ;;
+    storage) shift; forward storage-clean "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     factory-reset) shift; do_factory_reset "$@" ;;
     help|-h|--help) usage ;;

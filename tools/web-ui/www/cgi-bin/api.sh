@@ -143,7 +143,7 @@ readonly_tool_op_ok() {
         status|list|check|logs|log|diff|registry|catalog|health|policy|\
         profile-list|slot-list|hook-list|backup-preview|intercept-stats|\
         known|daily|devices|scan|preview|restore-dry|apply-dry|\
-        check-updates|versions|usage|summary|clip-get|export-preview)
+        check-updates|versions|usage|summary|clip-get|export-preview|show|ranking|level)
             return 0 ;;
         *) return 1 ;;
     esac
@@ -234,7 +234,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -342,7 +342,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -1115,6 +1115,21 @@ case "$action" in
                     task-manager:list) set -- list "$a1" "${a2:-cpu}" ;;
                     task-manager:search) set -- search "$a1" "${a2:-cpu}" ;;
                     task-manager:kill) set -- kill "$a1" --confirm ;;
+                    file-manager:enable|file-manager:disable|file-manager:status) set -- "$top" ;;
+                    file-manager:list|file-manager:usage|file-manager:download|file-manager:mkdir) set -- "$top" "$a1" ;;
+                    file-manager:rename) set -- rename "$a1" "$a2" --confirm ;;
+                    file-manager:delete) set -- delete "$a1" --confirm ;;
+                    file-manager:upload) set -- upload-base64 "$a1" "$a2" ;;
+                    log-center:enable|log-center:disable|log-center:status|log-center:list|log-center:export) set -- "$top" ;;
+                    log-center:show) set -- show "$a1" "${a2:-100}" ;;
+                    log-center:level) set -- level "${a1:-error}" ;;
+                    connections:enable|connections:disable|connections:status|connections:summary) set -- "$top" ;;
+                    connections:list) set -- list "$a1" ;;
+                    cron-manager:enable|cron-manager:disable|cron-manager:status|cron-manager:list) set -- "$top" ;;
+                    cron-manager:add) set -- add "$a1" "$a2" --confirm ;;
+                    cron-manager:remove) set -- remove "$a1" --confirm ;;
+                    storage-clean:enable|storage-clean:disable|storage-clean:status|storage-clean:ranking|storage-clean:list) set -- "$top" ;;
+                    storage-clean:clean) set -- clean --confirm ;;
                     opkg:set-release) set -- set-release "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;

@@ -104,6 +104,9 @@ usage(){ cat <<'EOF'
   run <名字> --confirm   手动跑（必须已 enable 且带 --confirm；网页跑也一样）
   remove <名字> --confirm  删登记（收进来的脚本文件一并删；二进制只删登记）
   audit [行数]           看审计日志（谁/何时/跑了什么/结果）
+  boot-enable <名字> [顺序]  登记开机自启（默认顺序 90）
+  boot-disable <名字>    取消开机自启
+  boot                   开机钩子：按顺序跑已登记脚本（须 enable）
   tick                   cron 用：已 enable 才跑到点脚本
 护栏：默认关、运行二次确认、名字白名单、超时杀掉、每次运行记审计。
 脚本以 root 跑，等于把路由器交给它——只放自己信得过的。
@@ -113,10 +116,10 @@ EOF
 valid_name(){ case "$1" in ''|*[!A-Za-z0-9_-]*|-*|_*) return 1;; esac; [ "${#1}" -le 32 ]; }
 reg_touch(){ mkdir -p "$CONFIG_DIR" "$CUSTOM_DIR" "$STATE_DIR"; chmod 700 "$CUSTOM_DIR" 2>/dev/null
   [ -f "$REGISTRY" ] || : > "$REGISTRY"; chmod 600 "$REGISTRY"; }
-# registry 行：name|kind|path|schedule
+# registry 行：name|kind|path|schedule|boot(顺序数字或off)
 reg_get(){ reg_touch; awk -F'|' -v n="$1" '$1==n{print; exit}' "$REGISTRY"; }
 reg_put(){ reg_touch; grep -v "^$1|" "$REGISTRY" > "$REGISTRY.tmp" || true
-  printf '%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" >> "$REGISTRY.tmp"
+  printf '%s|%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" "${5:-off}" >> "$REGISTRY.tmp"
   mv "$REGISTRY.tmp" "$REGISTRY"; chmod 600 "$REGISTRY"; }
 reg_del(){ reg_touch; grep -v "^$1|" "$REGISTRY" > "$REGISTRY.tmp" || true
   mv "$REGISTRY.tmp" "$REGISTRY"; chmod 600 "$REGISTRY"; }
@@ -151,25 +154,25 @@ case "${1:-status}" in
   disable) base_cmd disable; audit_log "disable";;
   list) reg_touch
     if [ ! -s "$REGISTRY" ]; then echo "还没登记脚本。SSH 里 add <名字> <文件> 添加。"; exit 0; fi
-    while IFS='|' read -r n k p s; do
+    while IFS='|' read -r n k p s b; do
       [ -n "$n" ] || continue
       sz="$(wc -c < "$p" 2>/dev/null || echo '?')"
-      echo "$n kind=$k schedule=${s:-off} size=$sz sha=$(sha_short "$p") path=$p"
+      echo "$n kind=$k schedule=${s:-off} boot=${b:-off} size=$sz sha=$(sha_short "$p") path=$p"
     done < "$REGISTRY";;
   add) name="${2:-}"; src="${3:-}"
     valid_name "$name" || { echo "名字只许字母数字_-、不以 -_ 开头、最长 32" >&2; exit 2; }
     [ -f "$src" ] || { echo "文件不存在：$src" >&2; exit 1; }
     reg_touch; dest="$CUSTOM_DIR/$name.sh"
     cp "$src" "$dest" && chmod 700 "$dest" || { echo "收进来失败" >&2; exit 1; }
-    old="$(reg_get "$name")"; sched="$(printf '%s' "$old"|cut -d'|' -f4)"
-    reg_put "$name" script "$dest" "${sched:-off}"; audit_log "add $name sha=$(sha_short "$dest")"
+    old="$(reg_get "$name")"; sched="$(printf '%s' "$old"|cut -d'|' -f4)"; bootv="$(printf '%s' "$old"|cut -d'|' -f5)"
+    reg_put "$name" script "$dest" "${sched:-off}" "${bootv:-off}"; audit_log "add $name sha=$(sha_short "$dest")"
     echo "已收进来 $name（700，默认不定时；schedule $name HH:MM 设定时，run 要 enable+--confirm）。";;
   add-binary) name="${2:-}"; path="${3:-}"
     valid_name "$name" || { echo "名字不合法" >&2; exit 2; }
     case "$path" in /*) ;; *) echo "二进制要绝对路径" >&2; exit 2;; esac
     [ -x "$path" ] || { echo "不存在或不可执行：$path" >&2; exit 1; }
-    reg_touch; old="$(reg_get "$name")"; sched="$(printf '%s' "$old"|cut -d'|' -f4)"
-    reg_put "$name" binary "$path" "${sched:-off}"; audit_log "add-binary $name path=$path sha=$(sha_short "$path")"
+    reg_touch; old="$(reg_get "$name")"; sched="$(printf '%s' "$old"|cut -d'|' -f4)"; bootv="$(printf '%s' "$old"|cut -d'|' -f5)"
+    reg_put "$name" binary "$path" "${sched:-off}" "${bootv:-off}"; audit_log "add-binary $name path=$path sha=$(sha_short "$path")"
     echo "已登记二进制 $name（原地不动；run 要 enable+--confirm）。";;
   schedule) name="${2:-}"; when="${3:-}"
     line="$(reg_get "$name")"; [ -n "$line" ] || { echo "没这个脚本：$name" >&2; exit 1; }
@@ -177,7 +180,7 @@ case "${1:-status}" in
       h="${when%:*}"; m="${when#*:}"; h="$(printf '%s' "$h"|sed 's/^0//')"; m="$(printf '%s' "$m"|sed 's/^0//')"
       [ "${h:-0}" -le 23 ] && [ "${m:-0}" -le 59 ] || { echo "时间要 HH:MM" >&2; exit 2; };;
       *) echo "schedule 要 HH:MM 或 off" >&2; exit 2;; esac
-    reg_put "$name" "$(printf '%s' "$line"|cut -d'|' -f2)" "$(printf '%s' "$line"|cut -d'|' -f3)" "$when"
+    reg_put "$name" "$(printf '%s' "$line"|cut -d'|' -f2)" "$(printf '%s' "$line"|cut -d'|' -f3)" "$when" "$(printf '%s' "$line"|cut -d'|' -f5)"
     audit_log "schedule $name $when"; echo "$name 定时已设 $when（工具 enable 后 tick 才跑）。";;
   set) [ "${2:-}" = timeout ] || { echo "set 只认 timeout" >&2; exit 2; }
     case "${3:-}" in ''|*[!0-9]*) echo "timeout 要秒数" >&2; exit 2;; esac
@@ -199,9 +202,23 @@ case "${1:-status}" in
     audit_log "remove $name kind=$kind";;
   audit) n="${2:-20}"; case "$n" in ''|*[!0-9]*) n=20;; esac
     [ -f "$AUDIT" ] && tail -n "$n" "$AUDIT" || echo "还没有审计记录。";;
+  boot-enable) name="${2:-}"; ord="${3:-90}"
+    case "$ord" in ''|*[!0-9]*) echo "顺序要数字" >&2; exit 2;; esac
+    line="$(reg_get "$name")"; [ -n "$line" ] || { echo "没这个脚本：$name" >&2; exit 1; }
+    reg_put "$name" "$(printf '%s' "$line"|cut -d'|' -f2)" "$(printf '%s' "$line"|cut -d'|' -f3)" "$(printf '%s' "$line"|cut -d'|' -f4)" "$ord"
+    audit_log "boot-enable $name order=$ord"; echo "$name 已登记开机自启（顺序 $ord，工具 enable 后生效）。";;
+  boot-disable) name="${2:-}"
+    line="$(reg_get "$name")"; [ -n "$line" ] || { echo "没这个脚本：$name" >&2; exit 1; }
+    reg_put "$name" "$(printf '%s' "$line"|cut -d'|' -f2)" "$(printf '%s' "$line"|cut -d'|' -f3)" "$(printf '%s' "$line"|cut -d'|' -f4)" off
+    audit_log "boot-disable $name"; echo "$name 开机自启已取消。";;
+  boot) is_enabled || exit 0; reg_touch
+    while IFS='|' read -r n k p s b; do
+      case "${b:-off}" in ''|off|*[!0-9]*) continue;; esac
+      echo "$b $n"
+    done < "$REGISTRY" | sort -n | while read -r _ord n; do run_one "$n" boot || true; done;;
   tick) tick_gate || exit 1; reg_touch
     now_hm="$(date '+%H:%M')"; stamp="$(date '+%Y-%m-%d') $now_hm"
-    while IFS='|' read -r n k p s; do
+    while IFS='|' read -r n k p s b; do
       [ -n "$n" ] && [ "$s" = "$now_hm" ] || continue
       [ "$(state_get "last_run_$n" '')" = "$stamp" ] && continue
       state_set "last_run_$n" "$stamp"

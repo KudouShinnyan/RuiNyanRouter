@@ -8,3 +8,8 @@ telephony），架构按本机自动映射，可改 release/arch/target。
 兼容性自动判：kmod/kernel 依赖拦下、luci-* 明说界面用不了、
 其余可装；运行走系统 musl + 独立目录库（LD_LIBRARY_PATH）。
 已装包有 init 脚本的能通用启停，命令行程序直接跑独立目录里的。
+
+包服务开机自启：`opkg.sh service list|enable|disable|start|stop|restart <名>`。
+解析独立目录 `etc/init.d`，rc.common/procd/uci 用垫片跑（无 procd 守护自动重启），
+enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
+依赖 ubus/netifd/内核模块/systemd 的明说兼容不了。默认不自启。

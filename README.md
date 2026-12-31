@@ -61,7 +61,14 @@
 | Git 同步+12 点子 | 已实装<br>默认关 | `tools/router-plus/` 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
 | SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/`，自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
 | 终端快捷命令 | 已实装<br>默认关 | `tools/shell-shortcuts/` opkg/ruinyan-router/rr 等短命令，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
-| OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判，启用须确认 |
+| OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
+| 统一自启管理 | 已实装<br>默认关 | `tools/autostart/` 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
+| 任务管理器 | 已实装<br>默认关 | `tools/task-manager/` 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
+| 文件管理器 | 已实装<br>默认关 | `tools/file-manager/` 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
+| 日志中心 | 已实装<br>默认关 | `tools/log-center/` 各工具与系统日志汇总筛选导出，敏感串打码 |
+| 连接查看 | 已实装<br>默认关 | `tools/connections/` 连接数/源目的/排行，只读 |
+| 定时任务管理 | 已实装<br>默认关 | `tools/cron-manager/` cron 增删，工具与用户条目分开，工具条目只看不删 |
+| 存储清理 | 已实装<br>默认关 | `tools/storage-clean/` 闪存排行，清旧备份缓存确认，配置/状态/Tailscale/SSH 不碰 |
 | 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
 | 软件包 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
 | 米哈游助手（自动兑换+签到） | 已实装<br>默认关 | `tools/genshin-helper/` 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板）、手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |

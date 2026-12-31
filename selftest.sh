@@ -2461,6 +2461,28 @@ printf '%s' "$out" | grep -q 'PID' && [ "$kill_rc" != "0" ] \
   && ok "任务管理器 列表+关键进程拦下+四语" || bad "任务管理器"
 unset RUINYAN_ROUTER_CONFIG UCI_BIN; rm -rf "$SVC_T"
 
+# 五件：文件/日志/连接/定时/存储
+FIVE_T="$(mktemp -d)"; mkdir -p "$FIVE_T/cfg" "$FIVE_T/data" "$FIVE_T/logs" "$FIVE_T/rr/backup-pre-a" "$FIVE_T/rr/backup-pre-b"
+echo hi > "$FIVE_T/data/a.txt"; echo 'password=x error' > "$FIVE_T/logs/x.log"
+printf '* * * * * echo t # ruinyan-router:net-monitor\n0 3 * * * echo u\n' > "$FIVE_T/cron"
+export RUINYAN_ROUTER_CONFIG="$FIVE_T/cfg" FILE_MANAGER_ROOTS="$FIVE_T/data" LOG_CENTER_DIRS="$FIVE_T/logs" RUINYAN_CRONTAB_FILE="$FIVE_T/cron" STORAGE_DATA_ROOT="$FIVE_T/rr"
+for _t in file-manager log-center connections cron-manager storage-clean; do sh "$ROOT/tools/$_t/$_t.sh" enable >/dev/null; done
+out="$(sh "$ROOT/tools/file-manager/file-manager.sh" download "$FIVE_T/data/a.txt")"
+out2="$(sh "$ROOT/tools/log-center/log-center.sh" show error)"
+out3="$(sh "$ROOT/tools/cron-manager/cron-manager.sh" list)"
+sh "$ROOT/tools/cron-manager/cron-manager.sh" remove 1 --confirm >/dev/null 2>&1; cron_rc=$?
+sh "$ROOT/tools/file-manager/file-manager.sh" delete "$FIVE_T/data/a.txt" >/dev/null 2>&1; del_rc=$?
+printf '%s' "$out" | grep -q 'aGkK' && printf '%s' "$out2" | grep -q 'password=\*\*\*' \
+  && printf '%s' "$out3" | grep -q '工具' && [ "$cron_rc" != "0" ] && [ "$del_rc" != "0" ] \
+  && sh "$ROOT/tools/connections/connections.sh" summary >/dev/null \
+  && sh "$ROOT/tools/storage-clean/storage-clean.sh" list >/dev/null \
+  && grep -q '"tool-file-manager"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-storage-clean"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q 'files:\["file-manager"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"connections","exposure-audit"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "五件 文件/日志/连接/定时/存储+排序归位+四语" || bad "五件"
+unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_ROOTS LOG_CENTER_DIRS RUINYAN_CRONTAB_FILE STORAGE_DATA_ROOT; rm -rf "$FIVE_T"
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

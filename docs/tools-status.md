@@ -73,7 +73,14 @@
 | 一键迁移 | 已实装<br>默认关 | `tools/migrate/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/` 自带 dbclient 连其他主机，主机列表/密钥/密码登录/终端式远程执行记当前路径和历史，启用须确认 |
 | 终端快捷命令 | 已实装<br>默认关 | `tools/shell-shortcuts/` opkg/ruinyan-router/rr 短命令，bin+profile.d 注入，重启自动恢复 |
-| OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判，启用须确认 |
+| OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
+| 统一自启管理 | 已实装<br>默认关 | `tools/autostart/` 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
+| 任务管理器 | 已实装<br>默认关 | `tools/task-manager/` 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
+| 文件管理器 | 已实装<br>默认关 | `tools/file-manager/` 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
+| 日志中心 | 已实装<br>默认关 | `tools/log-center/` 各工具与系统日志汇总筛选导出，敏感串打码 |
+| 连接查看 | 已实装<br>默认关 | `tools/connections/` 连接数/源目的/排行，只读 |
+| 定时任务管理 | 已实装<br>默认关 | `tools/cron-manager/` cron 增删，工具与用户条目分开，工具条目只看不删 |
+| 存储清理 | 已实装<br>默认关 | `tools/storage-clean/` 闪存排行，清旧备份缓存确认，配置/状态/Tailscale/SSH 不碰 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；
