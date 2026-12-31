@@ -1,6 +1,6 @@
 #!/bin/sh
 # RuiNyanRouter router-plus：Git 同步 + 12 点子共用一份纯 shell 实现，
-# 13 张卡各自开关/配置/定时，默认全关。无常驻进程：cron tick 短跑即退，
+# 15 张卡各自开关/配置/定时，默认全关。无常驻进程：cron tick 短跑即退，
 # 平时 RAM 占用为 0，运行时一个 sh + curl，约几 MB 瞬时。
 # 通知统一走 web-ui/notify.sh 十一渠道（配置页提醒通道，默认全关）。
 # 凭证只存本机 config/<工具>.conf 600，不入仓、不回显、不进 curl 参数
@@ -10,7 +10,7 @@ MOD="${1:-}"; [ $# -gt 0 ] && shift
 case "$MOD" in
   git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|\
   config-rollback|service-watchdog|lan-sentinel|presence|family-home|\
-  traffic-insight|migrate) ;;
+  traffic-insight|migrate|acme|fail2ban) ;;
   *) echo "用法: router-plus.sh <模块> <命令>（模块见 README）" >&2; exit 2 ;;
 esac
 TOOL="$MOD"
@@ -174,7 +174,7 @@ cmd_cert() { case "$1" in
       for d in $(cfg_get domains ''); do acme.sh --renew -d "$d" || true; done
     elif [ -x "$HOME/.acme.sh/acme.sh" ]; then
       for d in $(cfg_get domains ''); do "$HOME/.acme.sh/acme.sh" --renew -d "$d" || true; done
-    else echo "没装 acme.sh，只做到期监测不自动签发。装好 acme.sh 后这里能续。"; return 1; fi ;;
+    else echo "没装 acme.sh 只做到期监测；签发/续期用「ACME 证书」卡（纯 shell 内置，不用装 acme.sh）。"; return 1; fi ;;
   tick) tick_gate || return 0; cmd_cert check ;;
   *) return 99 ;; esac; }
 
@@ -362,6 +362,309 @@ cmd_migrate() { case "$1" in
   tick) tick_gate || return 0; echo "migrate 无定时动作" ;;
   *) return 99 ;; esac; }
 
+# ---------- acme：纯 shell ACME v2 客户端（openssl+curl，无外部 acme.sh）----------
+# http-01（webroot 或临时 busybox httpd 80 端口）/ dns-01（Cloudflare API
+# 自动 TXT，或手动打印 TXT 后回车）。账户/域名私钥只存本机 config/acme 600。
+ACME_DIR="${ACME_DIR:-$CONFIG_DIR/acme}"
+b64url() { b64 | tr '+/' '-_' | tr -d '='; }
+acme_ca_url() { case "$(cfg_get ca letsencrypt)" in
+  staging) echo "https://acme-staging-v02.api.letsencrypt.org/directory" ;;
+  *) echo "https://acme-v02.api.letsencrypt.org/directory" ;; esac; }
+acme_need() { command -v openssl >/dev/null 2>&1 || { echo "没 openssl，ACME 签不了（JWS/CSR 都靠它）。" >&2; return 1; }
+  command -v curl >/dev/null 2>&1 || { echo "没 curl，ACME 签不了。" >&2; return 1; }; }
+acme_account_key() { mkdir -p "$ACME_DIR"; chmod 700 "$ACME_DIR" 2>/dev/null
+  k="$ACME_DIR/account.key"
+  [ -f "$k" ] || { openssl ecparam -genkey -name prime256v1 -noout -out "$k" 2>/dev/null \
+    || { echo "生成账户私钥失败（openssl 太旧？）" >&2; return 1; }; chmod 600 "$k"; }
+  echo "$k"; }
+acme_jwk() { # 输出 JWK JSON（EC P-256 公钥 x/y）
+  k="$(acme_account_key)" || return 1
+  pub="$(mktemp /tmp/ruinyan-acme-pub.XXXXXX)"
+  openssl ec -in "$k" -pubout -outform DER -out "$pub" 2>/dev/null || { rm -f "$pub"; return 1; }
+  # DER 末尾 65 字节是未压缩点 04||x(32)||y(32)
+  sz="$(wc -c < "$pub")"; skip=$((sz - 64))
+  x="$(dd if="$pub" bs=1 skip="$skip" count=32 2>/dev/null | b64url)"
+  y="$(dd if="$pub" bs=1 skip=$((skip + 32)) count=32 2>/dev/null | b64url)"
+  rm -f "$pub"
+  [ -n "$x" ] && [ -n "$y" ] || return 1
+  printf '{"crv":"P-256","kty":"EC","x":"%s","y":"%s"}' "$x" "$y"; }
+acme_thumbprint() { acme_jwk | openssl dgst -sha256 -binary | b64url; }
+# DER ECDSA 签名 -> JOSE raw r||s（各 32 字节，hex 拼）
+acme_der2raw() { if command -v od >/dev/null 2>&1; then hex="$(od -An -tx1 | tr -d ' \n')"
+  else hex="$(hexdump -v -e '1/1 "%02x"')"; fi
+  # 30 <len> 02 <rlen> <r> 02 <slen> <s>
+  rlen=$(printf '%d' "0x$(printf '%s' "$hex" | cut -c7-8)")
+  r="$(printf '%s' "$hex" | cut -c9-$((8 + rlen * 2)))"
+  soff=$((9 + rlen * 2))
+  slen=$(printf '%d' "0x$(printf '%s' "$hex" | cut -c$((soff + 2))-$((soff + 3)))")
+  s="$(printf '%s' "$hex" | cut -c$((soff + 4))-$((soff + 3 + slen * 2)))"
+  for v in r s; do eval "val=\$$v"
+    while [ "${#val}" -gt 64 ] && [ "$(printf '%s' "$val" | cut -c1-2)" = "00" ]; do val="$(printf '%s' "$val" | cut -c3-)"; done
+    while [ "${#val}" -lt 64 ]; do val="00$val"; done
+    eval "$v=\$val"; done
+  hex="$r$s"; fmt=""
+  while [ -n "$hex" ]; do pair="$(printf '%.2s' "$hex")"; hex="${hex#??}"
+    fmt="$fmt\\$(printf '%03o' "$(printf '%d' "0x$pair")")"; done
+  printf "$fmt"; }
+acme_sign() { # acme_sign <protected-json> <payload-json或空> -> JWS JSON
+  k="$(acme_account_key)" || return 1
+  p64="$(printf '%s' "$1" | b64url)"
+  if [ -n "$2" ]; then pay64="$(printf '%s' "$2" | b64url)"; else pay64=""; fi
+  sig="$(printf '%s.%s' "$p64" "$pay64" | openssl dgst -sha256 -sign "$k" | acme_der2raw | b64url)"
+  printf '{"protected":"%s","payload":"%s","signature":"%s"}' "$p64" "$pay64" "$sig"; }
+# ACME POST：acme_post <url> <payload-json或空> [kid]；结果 body 存
+# $ACME_BODY 文件，响应头 $ACME_HDR，状态码 $ACME_CODE。nonce 自动续。
+# 注意不能用 $(acme_post ...) 调用：子 shell 会丢 nonce/body 路径。
+ACME_NONCE=""; ACME_BODY=""; ACME_HDR=""; ACME_CODE=""
+acme_post() { url="$1"; payload="$2"; kid="${3:-}"; attempt=0
+  while :; do attempt=$((attempt + 1))
+  [ -n "$ACME_NONCE" ] || acme_new_nonce || return 1
+  if [ -n "$kid" ]; then hdr="{\"alg\":\"ES256\",\"kid\":\"$kid\",\"nonce\":\"$ACME_NONCE\",\"url\":\"$url\"}"
+  else hdr="{\"alg\":\"ES256\",\"jwk\":$(acme_jwk),\"nonce\":\"$ACME_NONCE\",\"url\":\"$url\"}"; fi
+  jws="$(acme_sign "$hdr" "$payload")" || return 1
+  ACME_BODY="$(mktemp /tmp/ruinyan-acme-body.XXXXXX)"; ACME_HDR="$(mktemp /tmp/ruinyan-acme-hdr.XXXXXX)"
+  code="$(curl -sS -m 30 -o "$ACME_BODY" -D "$ACME_HDR" -w '%{http_code}' \
+    -H 'Content-Type: application/jose+json' -d "$jws" "$url" 2>/dev/null)"
+  ACME_NONCE="$(sed -n 's/^[Rr]eplay-[Nn]once:[[:space:]]*//p' "$ACME_HDR" | tr -d '\r' | head -n 1)"
+  ACME_CODE="$code"
+  [ -n "${ACME_DEBUG:-}" ] && echo "acme_post $url -> $code nonce=${ACME_NONCE:+有}" >&2
+  # 503 忙 / badNonce：换 nonce 重试一次
+  if [ $attempt -lt 2 ] && { [ "$code" = 503 ] || grep -q badNonce "$ACME_BODY" 2>/dev/null; }; then
+    [ -n "$ACME_NONCE" ] || acme_new_nonce; sleep 3; continue; fi
+  break; done
+  return 0; }
+acme_new_nonce() { hdr="$(mktemp /tmp/ruinyan-acme-nonce.XXXXXX)"
+  curl -sS -m 15 -I -o /dev/null -D "$hdr" "$ACME_NEWNONCE" >/dev/null 2>&1
+  ACME_NONCE="$(sed -n 's/^[Rr]eplay-[Nn]once:[[:space:]]*//p' "$hdr" | tr -d '\r' | head -n 1)"
+  rm -f "$hdr"; [ -n "$ACME_NONCE" ]; }
+acme_location() { sed -n 's/^[Ll]ocation:[[:space:]]*//p' "$ACME_HDR" | tr -d '\r' | head -n 1; }
+acme_err() { echo "ACME 出错：$(head -c 400 "$ACME_BODY" 2>/dev/null)" >&2; }
+acme_directory() { dir="$(curl -fsS -m 15 "$(acme_ca_url)" 2>/dev/null)" || { echo "连不上 CA 目录 $(acme_ca_url)" >&2; return 1; }
+  ACME_NEWNONCE="$(printf '%s' "$dir" | json_str newNonce)"
+  ACME_NEWACCOUNT="$(printf '%s' "$dir" | json_str newAccount)"
+  ACME_NEWORDER="$(printf '%s' "$dir" | json_str newOrder)"
+  [ -n "$ACME_NEWNONCE" ] && [ -n "$ACME_NEWACCOUNT" ] && [ -n "$ACME_NEWORDER" ]; }
+acme_account() { # 注册/取回账户，kid URL 存 $ACME_KID 并 echo
+  email="$(cfg_get email '')"
+  if [ -n "$email" ]; then payload="{\"termsOfServiceAgreed\":true,\"contact\":[\"mailto:$email\"]}"
+  else payload='{"termsOfServiceAgreed":true}'; fi
+  acme_post "$ACME_NEWACCOUNT" "$payload"; code="$ACME_CODE"
+  case "$code" in 200|201) ACME_KID="$(acme_location)"; echo "$ACME_KID" ;;
+    *) acme_err; return 1 ;; esac; }
+# http-01 临时服务：webroot 写文件，或 busybox httpd 占 80（占用则明说）
+ACME_HTTPD_PID=""; ACME_CHAL_FILE=""
+acme_http_serve() { token="$1"; keyauth="$2"; webroot="$(cfg_get webroot '')"
+  if [ -n "$webroot" ]; then
+    mkdir -p "$webroot/.well-known/acme-challenge" || return 1
+    ACME_CHAL_FILE="$webroot/.well-known/acme-challenge/$token"
+    printf '%s' "$keyauth" > "$ACME_CHAL_FILE"; echo "验证文件已放 $ACME_CHAL_FILE"; return 0; fi
+  d="$(mktemp -d /tmp/ruinyan-acme-http.XXXXXX)"; mkdir -p "$d/.well-known/acme-challenge"
+  printf '%s' "$keyauth" > "$d/.well-known/acme-challenge/$token"
+  if command -v uhttpd >/dev/null 2>&1; then uhttpd -f -p 80 -h "$d" >/dev/null 2>&1 &
+  elif command -v busybox >/dev/null 2>&1 && busybox httpd --help >/dev/null 2>&1; then
+    busybox httpd -f -p 80 -h "$d" >/dev/null 2>&1 &
+  else rm -rf "$d"
+    echo "没设 webroot 且没有 uhttpd/busybox httpd：set webroot <网站根目录>，或改 dns 验证。" >&2; return 1; fi
+  ACME_HTTPD_PID=$!; ACME_HTTPD_DIR="$d"; sleep 1
+  kill -0 "$ACME_HTTPD_PID" 2>/dev/null || { echo "80 端口起不了临时 http 服务（可能被官方后台占着）：改 dns 验证或 set webroot。" >&2; return 1; }
+  echo "临时 http 服务已在 80 端口提供验证文件（签完自动关）"; }
+acme_http_stop() { [ -n "$ACME_HTTPD_PID" ] && kill "$ACME_HTTPD_PID" 2>/dev/null; ACME_HTTPD_PID=""
+  [ -n "${ACME_HTTPD_DIR:-}" ] && rm -rf "$ACME_HTTPD_DIR"; ACME_HTTPD_DIR=""
+  [ -n "$ACME_CHAL_FILE" ] && rm -f "$ACME_CHAL_FILE"; ACME_CHAL_FILE=""; }
+# dns-01 Cloudflare：建 TXT，echo 记录 id；删记录 acme_cf_del <id>
+acme_cf_add() { name="$1"; value="$2"; zone="$(cfg_get cf_zone_id '')"; token="$(cfg_get cf_token '')"
+  [ -n "$zone" ] && [ -n "$token" ] || { echo "dns-cloudflare 先 set cf_zone_id 和 cf_token" >&2; return 1; }
+  body="{\"type\":\"TXT\",\"name\":\"$name\",\"content\":\"$value\",\"ttl\":120}"
+  resp="$(curl_auth "Bearer $token" -X POST -H 'Content-Type: application/json' -d "$body" \
+    "https://api.cloudflare.com/client/v4/zones/$zone/dns_records" 2>/dev/null)"
+  id="$(printf '%s' "$resp" | json_str id)"
+  [ -n "$id" ] || { echo "Cloudflare 建 TXT 失败：$(printf '%s' "$resp" | head -c 300)" >&2; return 1; }
+  echo "$id"; }
+acme_cf_del() { zone="$(cfg_get cf_zone_id '')"; token="$(cfg_get cf_token '')"
+  [ -n "$1" ] && curl_auth "Bearer $token" -X DELETE \
+    "https://api.cloudflare.com/client/v4/zones/$zone/dns_records/$1" >/dev/null 2>&1; return 0; }
+acme_poll() { # acme_poll <url> <kid> <想要状态...>；轮询到终态，body 留 ACME_BODY
+  url="$1"; kid="$2"; shift 2; n=0
+  while [ $n -lt 30 ]; do acme_post "$url" "" "$kid"; code="$ACME_CODE"
+    st="$(json_str status < "$ACME_BODY")"
+    for want in "$@"; do [ "$st" = "$want" ] && return 0; done
+    case "$st" in invalid|deactivated|revoked) acme_err; return 1 ;; esac
+    n=$((n + 1)); sleep 4; done
+  echo "等 ACME 状态超时（当前 ${st:-未知}）" >&2; return 1; }
+acme_issue() { acme_need || return 1
+  domains="$(cfg_get domains '')"
+  [ -n "$domains" ] || { echo "先 add <域名>（可多个，同一张证书）" >&2; return 1; }
+  challenge="$(cfg_get challenge http)"
+  case "$challenge" in http|dns-cloudflare|dns-manual) ;; *) echo "challenge 只认 http/dns-cloudflare/dns-manual" >&2; return 2 ;; esac
+  for d in $domains; do case "$d" in *[!A-Za-z0-9.*-]*|'') echo "域名不对：$d" >&2; return 2 ;; esac
+    case "$d" in \*.*) [ "$challenge" = http ] && { echo "通配符 $d 只能 dns 验证" >&2; return 2; } ;; esac; done
+  acme_directory || return 1
+  acme_account >/dev/null || return 1; kid="$ACME_KID"
+  [ -n "$kid" ] || { echo "账户 URL 没拿到" >&2; return 1; }
+  ids=""; for d in $domains; do ids="$ids{\"type\":\"dns\",\"value\":\"$d\"},"; done
+  acme_post "$ACME_NEWORDER" "{\"identifiers\":[${ids%,}]}" "$kid"; code="$ACME_CODE"
+  case "$code" in 200|201) ;; *) acme_err; return 1 ;; esac
+  order_url="$(acme_location)"; order_body="$(cat "$ACME_BODY")"
+  finalize="$(printf '%s' "$order_body" | json_str finalize)"
+  authzs="$(printf '%s' "$order_body" | sed -n 's/.*"authorizations":\[\([^]]*\)\].*/\1/p' | tr ',' '\n' | sed 's/[" ]//g')"
+  thumb="$(acme_thumbprint)"; cf_ids=""
+  for az in $authzs; do
+    acme_post "$az" "" "$kid"; code="$ACME_CODE"; azbody="$(cat "$ACME_BODY")"
+    [ "$(printf '%s' "$azbody" | json_str status)" = valid ] && continue
+    ident="$(printf '%s' "$azbody" | sed -n 's/.*"identifier":{[^}]*"value":"\([^"]*\)".*/\1/p')"
+    wild="$(printf '%s' "$azbody" | grep -c '"wildcard":true')"
+    want=http-01; [ "$challenge" != http ] && want=dns-01
+    seg="$(printf '%s' "$azbody" | tr '{' '\n' | grep "\"type\":\"$want\"" | head -n 1)"
+    [ -n "$seg" ] || { echo "$ident 没有 $want 验证方式" >&2; acme_http_stop; return 1; }
+    curl_url="$(printf '%s' "$seg" | json_str url)"; token="$(printf '%s' "$seg" | json_str token)"
+    keyauth="$token.$thumb"
+    if [ "$want" = http-01 ]; then
+      acme_http_serve "$token" "$keyauth" || return 1
+    else
+      txt="$(printf '%s' "$keyauth" | openssl dgst -sha256 -binary | b64url)"
+      rec="_acme-challenge.${ident#\*.}"
+      if [ "$challenge" = dns-cloudflare ]; then
+        id="$(acme_cf_add "$rec" "$txt")" || return 1; cf_ids="$cf_ids $id"
+        echo "已建 TXT $rec，等传播…"; sleep "$(cfg_get dns_wait 20)"
+      else
+        echo "请手动加 TXT 记录：$rec  值：$txt"
+        if [ -t 0 ]; then printf '加好后回车继续…'; read -r _ </dev/tty || true
+        else echo "非交互环境没法等手动 TXT：改 dns-cloudflare 或在 SSH 里跑 issue。" >&2; return 1; fi
+      fi
+    fi
+    acme_post "$curl_url" '{}' "$kid"; code="$ACME_CODE"
+    case "$code" in 200|201|202) ;; *) acme_err; acme_http_stop; return 1 ;; esac
+    acme_poll "$az" "$kid" valid || { acme_http_stop; for i in $cf_ids; do acme_cf_del "$i"; done; return 1; }
+    echo "$ident 验证通过"
+  done
+  acme_http_stop; for i in $cf_ids; do acme_cf_del "$i"; done
+  # 域名私钥 + CSR（SAN 全域名）
+  first="$(printf '%s' "$domains" | cut -d' ' -f1)"; outdir="$ACME_DIR/${first#\*.}"
+  mkdir -p "$outdir"; chmod 700 "$outdir"
+  dkey="$outdir/domain.key"
+  if [ ! -f "$dkey" ]; then
+    if [ "$(cfg_get key_type ec)" = rsa ]; then openssl genrsa -out "$dkey" 2048 2>/dev/null
+    else openssl ecparam -genkey -name prime256v1 -noout -out "$dkey" 2>/dev/null; fi
+    chmod 600 "$dkey"; fi
+  san=""; for d in $domains; do san="${san}DNS:$d,"; done; san="${san%,}"
+  cnf="$(mktemp /tmp/ruinyan-acme-csr.XXXXXX)"
+  printf '[req]\ndistinguished_name=dn\nreq_extensions=ext\n[dn]\n[ext]\nsubjectAltName=%s\n' "$san" > "$cnf"
+  csr_der="$(mktemp /tmp/ruinyan-acme-csrder.XXXXXX)"
+  openssl req -new -key "$dkey" -subj "/CN=${first#\*.}" -config "$cnf" -outform DER -out "$csr_der" 2>/dev/null \
+    || { echo "生成 CSR 失败" >&2; rm -f "$cnf" "$csr_der"; return 1; }
+  csr64="$(b64url < "$csr_der")"; rm -f "$cnf" "$csr_der"
+  acme_post "$finalize" "{\"csr\":\"$csr64\"}" "$kid"; code="$ACME_CODE"
+  case "$code" in 200|201|202) ;; *) acme_err; return 1 ;; esac
+  acme_poll "$order_url" "$kid" valid || return 1
+  cert_url="$(json_str certificate < "$ACME_BODY")"
+  [ -n "$cert_url" ] || { echo "订单完成但没证书 URL" >&2; return 1; }
+  acme_post "$cert_url" "" "$kid"; code="$ACME_CODE"
+  [ "$code" = 200 ] || { acme_err; return 1; }
+  cp "$ACME_BODY" "$outdir/fullchain.pem"; chmod 644 "$outdir/fullchain.pem"
+  awk '/BEGIN CERTIFICATE/{n++} n==1' "$outdir/fullchain.pem" > "$outdir/cert.pem"
+  state_set last_issue "$(now_str)"; state_set last_result ok
+  echo "证书已签：$outdir/fullchain.pem（私钥 domain.key 600）"
+  openssl x509 -in "$outdir/cert.pem" -noout -subject -enddate 2>/dev/null
+  is_enabled && notify "ACME 证书已签发" "$domains -> $outdir/fullchain.pem"
+  return 0; }
+acme_cert_days() { # 首域名证书剩余天数，无证书 echo -1
+  first="$(printf '%s' "$(cfg_get domains '')" | cut -d' ' -f1)"
+  f="$ACME_DIR/${first#\*.}/cert.pem"
+  [ -n "$first" ] && [ -f "$f" ] && command -v openssl >/dev/null 2>&1 || { echo -1; return; }
+  end="$(openssl x509 -in "$f" -noout -enddate 2>/dev/null | sed 's/notAfter=//')"
+  ts="$(date -d "$end" +%s 2>/dev/null || echo 0)"
+  [ "$ts" -gt 0 ] && echo $(( (ts - $(date +%s)) / 86400 )) || echo -1; }
+cmd_acme() { case "$1" in
+  add) [ -n "${2:-}" ] || { echo "用法 add <域名>" >&2; return 2; }
+    cur="$(cfg_get domains '')"; case " $cur " in *" $2 "*) echo "已在列表" ;;
+      *) cfg_set domains "$(echo "$cur $2" | sed 's/^ //')"; echo "已加 $2" ;; esac ;;
+  remove) cfg_set domains "$(cfg_get domains '' | tr ' ' '\n' | grep -vx "$2" | tr '\n' ' ' | sed 's/ $//')"
+    echo "已删 $2" ;;
+  account) acme_need && acme_directory && acme_account ;;
+  issue) acme_issue ;;
+  renew) days="$(acme_cert_days)"; echo "当前证书剩 $days 天（阈值 $(cfg_get renew_days 30) 天）"
+    if [ "$days" -lt "$(cfg_get renew_days 30)" ]; then acme_issue; else echo "还不用续"; fi ;;
+  list) ls -l "$ACME_DIR" 2>/dev/null || echo "还没签过"; echo "域名 $(cfg_get domains 无) 验证 $(cfg_get challenge http) CA $(cfg_get ca letsencrypt)" ;;
+  tick) tick_gate || return 0; cmd_acme renew ;;
+  *) return 99 ;; esac; }
+
+# ---------- fail2ban：日志失败计数 + iptables 临时封禁（shell 复现）----------
+# 只封公网 IPv4；私网/回环/CGNAT(tailnet)/白名单永不封；到期自动解；
+# 无 iptables 时只记录不封并明说。默认关，手动 scan 当场跑。
+F2B_BANS="${FAIL2BAN_BANS:-$STATE_DIR/fail2ban.bans}"
+f2b_is_private() { case "$1" in
+  10.*|127.*|192.168.*|169.254.*|0.*|224.*|240.*|255.*) return 0 ;;
+  172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+  100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 0 ;;
+  *) return 1 ;; esac; }
+f2b_whitelisted() { case " $(cfg_get whitelist '') " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+f2b_log() { if [ -n "${FAIL2BAN_LOG_FILE:-}" ]; then cat "$FAIL2BAN_LOG_FILE" 2>/dev/null
+  elif command -v logread >/dev/null 2>&1; then logread 2>/dev/null
+  elif [ -f /tmp/messages ]; then cat /tmp/messages
+  elif [ -f /var/log/messages ]; then cat /var/log/messages
+  elif [ -f /var/log/auth.log ]; then cat /var/log/auth.log
+  else echo "找不到日志源（logread//tmp/messages//var/log/messages 都没有）" >&2; return 1; fi; }
+f2b_counts() { # 输出 "<次数> <ip>"，只数认证失败行里的 IPv4
+  f2b_log | tail -n "$(cfg_get log_lines 3000)" \
+    | grep -iE 'bad password|failed password|authentication failure|login attempt for nonexistent|invalid user|max auth attempts|exit before auth|failed login|auth failure' \
+    | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | sort | uniq -c | sort -rn; }
+f2b_ipt() { [ "$(cfg_get dry_run 0)" = 1 ] && return 1; [ -n "${FAIL2BAN_NO_IPTABLES:-}" ] && return 1; command -v iptables >/dev/null 2>&1; }
+f2b_chain_ensure() { f2b_ipt || return 1
+  iptables -L RUINYAN_FAIL2BAN -n >/dev/null 2>&1 || iptables -N RUINYAN_FAIL2BAN 2>/dev/null
+  iptables -C INPUT -j RUINYAN_FAIL2BAN >/dev/null 2>&1 || iptables -I INPUT 1 -j RUINYAN_FAIL2BAN 2>/dev/null; }
+f2b_ban_ip() { ip="$1"; until_ts=$(( $(date +%s) + $(cfg_get bantime_min 60) * 60 ))
+  mkdir -p "$(dirname "$F2B_BANS")"
+  grep -v "^$ip " "$F2B_BANS" > "$F2B_BANS.tmp" 2>/dev/null || true
+  mv "$F2B_BANS.tmp" "$F2B_BANS" 2>/dev/null || : > "$F2B_BANS"
+  echo "$ip $until_ts ${2:-0}" >> "$F2B_BANS"; chmod 600 "$F2B_BANS"
+  if f2b_chain_ensure; then
+    iptables -C RUINYAN_FAIL2BAN -s "$ip" -j DROP >/dev/null 2>&1 \
+      || iptables -A RUINYAN_FAIL2BAN -s "$ip" -j DROP 2>/dev/null
+    echo "已封 $ip $(cfg_get bantime_min 60) 分钟"
+  else echo "已记录 $ip，但没 iptables 封不了（只记录）"; fi
+  log_msg "ban $ip until $until_ts"
+  is_enabled && notify "fail2ban 已封禁" "$ip 封 $(cfg_get bantime_min 60) 分钟"; }
+f2b_unban_ip() { ip="$1"
+  if f2b_ipt; then while iptables -D RUINYAN_FAIL2BAN -s "$ip" -j DROP >/dev/null 2>&1; do :; done; fi
+  if [ -f "$F2B_BANS" ]; then grep -v "^$ip " "$F2B_BANS" > "$F2B_BANS.tmp" || true
+    mv "$F2B_BANS.tmp" "$F2B_BANS"; chmod 600 "$F2B_BANS"; fi
+  echo "已解封 $ip"; log_msg "unban $ip"; }
+f2b_expire() { [ -f "$F2B_BANS" ] || return 0; now="$(date +%s)"
+  while read -r ip until_ts cnt; do
+    [ -n "$ip" ] || continue
+    [ "$until_ts" -le "$now" ] 2>/dev/null && f2b_unban_ip "$ip"
+  done < "$F2B_BANS"; }
+cmd_fail2ban() { case "$1" in
+  scan) f2b_expire; max="$(cfg_get maxretry 5)"; banned=0
+    counts="$(f2b_counts)" || return 1
+    [ -n "$counts" ] || { echo "日志里没认证失败记录"; state_set last_check "$(now_str)"; return 0; }
+    printf '%s\n' "$counts" | while read -r cnt ip; do
+      [ -n "$ip" ] || continue
+      echo "$ip 失败 $cnt 次"
+      [ "$cnt" -ge "$max" ] 2>/dev/null || continue
+      if f2b_is_private "$ip"; then echo "  私网/保留地址不封"; continue; fi
+      if f2b_whitelisted "$ip"; then echo "  白名单不封"; continue; fi
+      # 已封且失败数没再涨 maxretry 次不重复封（解封后旧日志不误封）
+      prev="$(awk -v i="$ip" '$1==i{print $3}' "$F2B_BANS" 2>/dev/null | tail -n 1)"
+      if [ -n "$prev" ] && [ $((cnt - prev)) -lt "$max" ]; then echo "  已处理过（上次计数 $prev），不重复封"; continue; fi
+      f2b_ban_ip "$ip" "$cnt"
+    done
+    state_set last_check "$(now_str)" ;;
+  list) f2b_expire
+    if [ -s "$F2B_BANS" ]; then while read -r ip until_ts cnt; do
+        echo "$ip 封到 $(date -d "@$until_ts" '+%F %T' 2>/dev/null || echo "$until_ts")（失败 $cnt 次）"
+      done < "$F2B_BANS"
+    else echo "当前没封禁"; fi
+    f2b_ipt && iptables -L RUINYAN_FAIL2BAN -n 2>/dev/null | head -n 20 ;;
+  ban) [ -n "${2:-}" ] || { echo "用法 ban <ip>" >&2; return 2; }
+    case "$2" in *[!0-9.]*|'') echo "只认 IPv4" >&2; return 2 ;; esac
+    f2b_is_private "$2" && { echo "私网/保留地址不封（防锁自己）" >&2; return 1; }
+    f2b_whitelisted "$2" && { echo "白名单里，不封" >&2; return 1; }
+    f2b_ban_ip "$2" 0 ;;
+  unban) [ -n "${2:-}" ] || { echo "用法 unban <ip>" >&2; return 2; }; f2b_unban_ip "$2" ;;
+  tick) tick_gate || return 0; cmd_fail2ban scan ;;
+  *) return 99 ;; esac; }
+
 usage() { cat <<EOF
 用法: $TOOL.sh <命令>（默认关，enable 后 tick/通知才生效，手动命令当场跑）
   status / enable / disable / tick
@@ -379,6 +682,8 @@ status() { echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
     service-watchdog) echo "services=$(cfg_get services 'web-ui dnsmasq cron')" ;;
     presence) echo "people=$(cfg_get people 未设)" ;;
     traffic-insight) echo "limit_mb=$(cfg_get limit_mb 0) day_bytes=$(state_get day_bytes 0)" ;;
+    acme) echo "domains=$(cfg_get domains 无) challenge=$(cfg_get challenge http) ca=$(cfg_get ca letsencrypt) email=$(cfg_get email 未设) cert_days=$(acme_cert_days)" ;;
+    fail2ban) echo "maxretry=$(cfg_get maxretry 5) bantime_min=$(cfg_get bantime_min 60) whitelist=$(cfg_get whitelist 无) banned=$([ -f "$F2B_BANS" ] && wc -l < "$F2B_BANS" || echo 0)" ;;
   esac
 }
 set_whitelist() { case "$MOD:$1" in
@@ -387,7 +692,10 @@ set_whitelist() { case "$MOD:$1" in
   cert-manager:warn_days|dns-record:provider|dns-record:name|dns-record:zone_id|\
   dns-record:record_id|dns-record:token|dns-record:url|\
   notify-center:quiet|config-rollback:keep|service-watchdog:services|\
-  presence:people|traffic-insight:limit_mb) return 0 ;;
+  presence:people|traffic-insight:limit_mb|\
+  acme:email|acme:challenge|acme:ca|acme:webroot|acme:cf_zone_id|acme:cf_token|\
+  acme:renew_days|acme:key_type|acme:dns_wait|\
+  fail2ban:maxretry|fail2ban:bantime_min|fail2ban:whitelist|fail2ban:log_lines|fail2ban:dry_run) return 0 ;;
   *) return 1 ;; esac; }
 
 cmd="${1:-status}"; [ $# -gt 0 ] && shift
