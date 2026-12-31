@@ -316,7 +316,6 @@
  "fieldOpkgRelease": "OpenWrt バージョン",
  "fieldOpkgMirror": "ミラー",
  "optMirrorOfficial": "公式",
- "opkgMirrorUpdate": "ミラー切替して更新",
  "fieldOwnerMac": "主人MAC（免除）",
  "fieldParentMode": "block / limit:kbps",
  "fieldPass": "パスワード",

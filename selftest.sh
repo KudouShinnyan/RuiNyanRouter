@@ -2817,8 +2817,13 @@ printf '%s' "$out" | grep -q 'mirror=official' \
   && grep -q 'src/gz openwrt_base https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.2/packages/' "$MIR_T/cfg/extras/opkg/opkg.conf" \
   && ! RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" set-mirror bogus >/dev/null 2>&1 \
   && grep -q '"mirror","fieldOpkgMirror","select","official"' tools/web-ui/www/index.html \
-  && grep -q '"mirror-update","opkgMirrorUpdate",0,\["mirror"\]' tools/web-ui/www/index.html \
-  && grep -q 'opkg:set-release|opkg:set-mirror|opkg:mirror-update' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q '"update","opkgUpdate",0,\["mirror"\]' tools/web-ui/www/index.html \
+  && ! grep -q 'opkgMirrorUpdate' tools/web-ui/www/index.html \
+  && grep -q 'opkg:update) set -- update "$a1"' tools/web-ui/www/cgi-bin/api.sh \
+  && ! RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" update bogus >/dev/null 2>&1 \
+  && RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" update ustc 2>/dev/null | grep -q 'mirror=ustc（已切换）' \
+  && grep -q 'mirrors.ustc.edu.cn' "$MIR_T/cfg/extras/opkg/opkg.conf" \
+  && ! RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" update ustc 2>/dev/null | grep -q '已切换' \
   && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/en.json \
   && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/ja.json \
   && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/zh-TW.json \

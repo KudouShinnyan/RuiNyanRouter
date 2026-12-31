@@ -316,7 +316,6 @@
  "fieldOpkgRelease": "OpenWrt 版本",
  "fieldOpkgMirror": "鏡像源",
  "optMirrorOfficial": "官方",
- "opkgMirrorUpdate": "切換鏡像並更新來源",
  "fieldOwnerMac": "主人 MAC（豁免）",
  "fieldParentMode": "block 或 limit:kbps",
  "fieldPass": "密碼",

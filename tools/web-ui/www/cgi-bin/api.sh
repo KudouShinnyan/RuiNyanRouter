@@ -1322,7 +1322,8 @@ case "$action" in
                     ssh-client:key-import) set -- key-import "$a1" "$a2" ;;
                     ssh-client:password-set) set -- password-set "$a1" "$a2" ;;
                     ssh-client:run) set -- run "$a1" "$a2" ;;
-                    opkg:enable|opkg:disable|opkg:update|opkg:list-installed) set -- "$top" ;;
+                    opkg:enable|opkg:disable|opkg:list-installed) set -- "$top" ;;
+                    opkg:update) set -- update "$a1" ;;
                     opkg:search) set -- search "$a1" ;;
                     opkg:info|opkg:compat|opkg:install|opkg:remove|opkg:upgrade) set -- "$top" "$a1" ;;
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list|shell-shortcuts:alias-list|shell-shortcuts:regen) set -- "$top" ;;
@@ -1374,7 +1375,7 @@ case "$action" in
                     store-accel:enable|store-accel:disable|store-accel:status|store-accel:probe) set -- "$top" ;;
                     store-accel:apply) set -- apply --confirm ;;
                     store-accel:apply-dry) set -- apply --dry-run ;;
-                    opkg:set-release|opkg:set-mirror|opkg:mirror-update) set -- "$top" "$a1" ;;
+                    opkg:set-release|opkg:set-mirror) set -- "$top" "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
                     web-ui:status) set -- status ;;

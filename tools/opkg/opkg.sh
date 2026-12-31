@@ -324,7 +324,15 @@ case "${1:-status}" in
         else echo "bin=missing 去软件包装 opkg"; fi; echo "--- services ---"; svc_list ;;
     enable) kv_set "$CONF" enabled 1; echo "enabled=1" ;;
     disable) svc_stop_all; svc_unregister_boot; kv_set "$CONF" enabled 0; echo "enabled=0（opkg 服务已停、开机登记已摘）" ;;
-    update) is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }; run_opkg update ;;
+    update)
+        # 可带镜像源参数（网页下拉框选的）：与当前生效不同先换源再更新，相同直接更新
+        if [ -n "${2:-}" ]; then
+            mirror_valid "$2" || { echo "镜像源不认：$2（official|tuna|bfsu|ustc|aliyun|nju|sjtu）" >&2; exit 2; }
+            if [ "$2" != "$(cfg_get mirror official)" ]; then
+                kv_set "$CONF" mirror "$2"; ensure_conf; echo "mirror=$2（已切换）"; echo "mirror_base=$(mirror_base)"
+            fi
+        fi
+        is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }; run_opkg update ;;
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
