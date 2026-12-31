@@ -290,6 +290,8 @@ check-update、update、persist 等一键菜单），与本仓卡片是同一套
 
 爱发电：afdian.com/a/RuiNyan
 
+更新本体：`ruinyan update --confirm`（或 `sh ruinyan-router.sh update --confirm`）拉仓库最新整包覆盖程序文件，保留 config/state/custom/备份与已装软件包，网页界面更新后自动重启；网页配置页底部也有「更新 RuiNyanRouter」按钮，确认后执行。
+
 卸载本体：`sh ruinyan-router.sh uninstall --dry-run` 先看计划，`--confirm` 执行（默认保留配置，`--purge --confirm --confirm-delete-config` 卸干净）；网页配置页底部也有卸载入口。Tailscale 本体与 SSH 自动恢复保留不动。
 
 恢复出厂设置：`sh ruinyan-router.sh factory-reset --dry-run` 先看计划，`--confirm --confirm-delete-config` 执行：停全部工具、摘定时、卸 hosts 挂载，清空 config/state/custom/备份，程序与已装软件包保留，网页回默认开/默认密码 `ruinyan`/端口 18080 并重启；网页配置页底部也有入口。Tailscale 与 SSH 自动恢复不动。

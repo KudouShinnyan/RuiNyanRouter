@@ -317,6 +317,11 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <p id="notify-msg"></p>
 </details>
 
+<div class="card"><h3 data-i18n="rrUpdateTitle">更新 RuiNyanRouter</h3>
+<p class="muted" data-i18n="rrUpdateNote">拉仓库最新整包覆盖程序文件，保留配置、状态、自定义脚本、备份与已装软件包；更新后网页界面自动重启。</p>
+<p><button class="act" id="rr-update" data-i18n="rrUpdateTitle">更新 RuiNyanRouter</button></p>
+<p id="rr-update-msg"></p>
+</div>
 <div class="card"><h3 data-i18n="rrUninstallTitle">卸载 RuiNyanRouter</h3>
 <p class="muted" data-i18n="rrUninstallNote">停全部工具服务、摘定时、卸 hosts 挂载、删程序。Tailscale 本体与 SSH 自动恢复保留。</p>
 <p><button class="act" id="rr-uninstall" data-i18n="rrUninstallTitle">卸载 RuiNyanRouter</button></p>
@@ -359,6 +364,14 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <div class="modal-btns">
 <button class="act ghost" id="extras-uninstall-cancel" data-i18n="cancel">取消</button>
 <button class="act" id="extras-uninstall-ok" data-i18n="uninstall">卸载</button>
+</div></div></div>
+<div id="rr-update-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true">
+<h3 data-i18n="rrUpdateTitle">更新 RuiNyanRouter</h3>
+<p data-i18n="rrUpdateDesc">拉仓库最新整包覆盖程序文件，配置、状态、自定义脚本、备份与已装软件包保留。更新中网页界面会重启，稍等强刷页面。</p>
+<div class="modal-btns">
+<button class="act ghost" id="rr-update-cancel" data-i18n="cancel">取消</button>
+<button class="act" id="rr-update-ok" data-i18n="rrUpdateTitle">更新 RuiNyanRouter</button>
 </div></div></div>
 <div id="rr-uninstall-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true">
@@ -439,7 +452,7 @@ fieldAddr:"监听 ip:端口",fieldRelayTarget:"固定目标 host:端口（空/of
 rebootNow:"立刻重启",showLog:"查看",searchLog:"搜索",addRule:"加规则",restartNow:"重启中继",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期",fieldSchedule:"定时 HH:MM 或 off",
 shareLink:"直传链接（两台设备都打开）",shareHint:"还没启动，点「启动」生成直传链接，两台设备都打开同一条链接",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
-rrUninstallTitle:"卸载 RuiNyanRouter",rrUninstallNote:"停全部工具服务、摘定时、卸 hosts 挂载、删程序。Tailscale 本体与 SSH 自动恢复保留。",rrKeepConfig:"保留配置（config/state/自定义脚本/备份，重装免重新配置）",rrUninstallKeepDesc:"卸载本体并保留配置，网页界面会关闭。重装后配置还在。",rrUninstallPurgeDesc:"卸干净：连配置、状态、自定义脚本和备份一起删，不可恢复。网页界面会关闭。",rrUninstalling:"卸载中，界面即将关闭…",rrFactoryTitle:"恢复出厂设置",rrFactoryNote:"清空 RuiNyanRouter 全部配置（工具开关、提醒通道、hosts、登记数据、自定义脚本、备份），程序与已装软件包保留，网页回默认密码与端口。Tailscale 与 SSH 自动恢复不动。",rrFactoryDesc:"清空全部配置不可恢复，网页界面会重启并回到默认密码、端口 18080。Tailscale 与 SSH 自动恢复不动。",rrFactorying:"恢复出厂中，界面即将重启，用默认密码 重新登录…",
+rrUpdateTitle:"更新 RuiNyanRouter",rrUpdateNote:"拉仓库最新整包覆盖程序文件，保留配置、状态、自定义脚本、备份与已装软件包；更新后网页界面自动重启。",rrUpdateDesc:"拉仓库最新整包覆盖程序文件，配置、状态、自定义脚本、备份与已装软件包保留。更新中网页界面会重启，稍等强刷页面。",rrUpdating:"更新中，网页界面即将重启，稍等强刷页面…",rrUninstallTitle:"卸载 RuiNyanRouter",rrUninstallNote:"停全部工具服务、摘定时、卸 hosts 挂载、删程序。Tailscale 本体与 SSH 自动恢复保留。",rrKeepConfig:"保留配置（config/state/自定义脚本/备份，重装免重新配置）",rrUninstallKeepDesc:"卸载本体并保留配置，网页界面会关闭。重装后配置还在。",rrUninstallPurgeDesc:"卸干净：连配置、状态、自定义脚本和备份一起删，不可恢复。网页界面会关闭。",rrUninstalling:"卸载中，界面即将关闭…",rrFactoryTitle:"恢复出厂设置",rrFactoryNote:"清空 RuiNyanRouter 全部配置（工具开关、提醒通道、hosts、登记数据、自定义脚本、备份），程序与已装软件包保留，网页回默认密码与端口。Tailscale 与 SSH 自动恢复不动。",rrFactoryDesc:"清空全部配置不可恢复，网页界面会重启并回到默认密码、端口 18080。Tailscale 与 SSH 自动恢复不动。",rrFactorying:"恢复出厂中，界面即将重启，用默认密码 重新登录…",
 guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:"审计日志",scheduleNow:"设定时",
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
@@ -2105,6 +2118,16 @@ document.getElementById("do-wizard-open").onclick=async()=>{
 };
 document.getElementById("wizard-next").onclick=()=>wizardAdvance(true);
 document.getElementById("wizard-skip").onclick=()=>wizardAdvance(false);
+document.getElementById("rr-update").onclick=()=>{
+  const modal=document.getElementById("rr-update-modal");
+  modal.hidden=false;
+  document.getElementById("rr-update-cancel").onclick=()=>{modal.hidden=true;};
+  document.getElementById("rr-update-ok").onclick=async()=>{
+    modal.hidden=true;
+    document.getElementById("rr-update-msg").textContent=dict.rrUpdating;
+    try{await post("update-router",{confirm:"1"});}catch(e){}
+  };
+};
 document.getElementById("rr-uninstall").onclick=()=>{
   const modal=document.getElementById("rr-uninstall-modal");
   const box=document.getElementById("rr-keep-config");

@@ -854,7 +854,7 @@ terminal_audit() { # terminal_audit <rc> <cmd>
 action="$(param action)"; [ -n "$action" ] || action=status
 # 统一 API 入口：action=api&v=1&resource=<资源>，资源名与旧 action 一一对应，
 # 旧 action=... 直达继续兼容。资源白名单外一律 400，不拼自由命令。
-API_RESOURCES="login logout status tools tool config set-port tailscale change-password readonly-password wizard validate api-info hosts hosts-preview hosts-save hosts-rollback hosts-apply home-host notify notify-save notify-test uninstall-router factory-reset terminal-state terminal-set terminal-run device-rename device-hide device-static-bind device-static-unbind diagnose wifi-qr wifi-qr-svg"
+API_RESOURCES="login logout status tools tool config set-port tailscale change-password readonly-password wizard validate api-info hosts hosts-preview hosts-save hosts-rollback hosts-apply home-host notify notify-save notify-test uninstall-router factory-reset update-router terminal-state terminal-set terminal-run device-rename device-hide device-static-bind device-static-unbind diagnose wifi-qr wifi-qr-svg"
 if [ "$action" = "api" ]; then
     [ "$(param v)" = "1" ] || fail 400 "只支持 v=1"
     action="$(param resource)"
@@ -908,7 +908,7 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|readonly-password|wizard|validate|api-info|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|factory-reset|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
+    status|tools|tool|config|set-port|tailscale|change-password|readonly-password|wizard|validate|api-info|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|factory-reset|update-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
         authed || fail 401 "先登录"
         # 只读角色：只放行查看类动作，写操作服务端直接拦（前端禁用只是提示）
         if ! is_admin; then
@@ -1809,6 +1809,20 @@ $cron_note"
                 # 卸载会停掉网页界面本身：延迟后台跑，先把响应发回去
                 ( sleep 1; sh "$mgr" uninstall $uargs >/tmp/ruinyan-uninstall.log 2>&1 ) &
                 header_json; printf '{"ok":true,"output":"卸载中"}\n'
+                ;;
+            update-router)
+                need_post
+                [ "$(param confirm)" = "1" ] || fail 400 "更新要确认"
+                mgr=""
+                for cand in "$WEB_DIR/../../ruinyan-router.sh" "$WEB_DIR/../../../ruinyan-router.sh" \
+                            /data/ruinyan-router/ruinyan-router.sh; do
+                    [ -f "$cand" ] && { mgr="$cand"; break; }
+                done
+                [ -n "$mgr" ] || fail 500 "没找到管理器脚本，SSH 里跑 ruinyan update --confirm"
+                # 更新会覆盖网页文件并重启网页界面：延迟后台跑，先把响应发回去；
+                # 日志落 /tmp/ruinyan-update.log，失败看那里，配置保留不动
+                ( sleep 1; sh "$mgr" update --confirm >/tmp/ruinyan-update.log 2>&1 ) &
+                header_json; printf '{"ok":true,"output":"更新中"}\n'
                 ;;
             factory-reset)
                 need_post

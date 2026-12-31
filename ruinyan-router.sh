@@ -8,6 +8,7 @@ usage() {
     cat <<'EOF'
 用法: ruinyan-router.sh <命令>
   install               整包安装：curl 拉到 /tmp 跑这个，自动装到探测到的持久目录
+  update [--confirm]    更新本体：拉仓库最新整包覆盖程序文件，保留 config/state/custom/备份
   tools                 列工具与状态
   tailscale <参数...>   转发 Tailscale 卡片（status/install/update/...）
   ssh-restore           SSH 自动恢复安装说明入口（--dry-run 先看）
@@ -84,18 +85,8 @@ probe_persist_dir() {
     done
     return 1
 }
-do_install() {
-    if [ -d "$SELF_DIR/tools" ] && [ -f "$SELF_DIR/tools/web-ui/web-ui.sh" ]; then
-        echo "已安装在：$SELF_DIR（管理器 $SELF_DIR/ruinyan-router.sh）"
-        echo "网页界面：sh $SELF_DIR/tools/web-ui/web-ui.sh start"
-        return 0
-    fi
-    base="${RUINYAN_PERSIST_BASE:-$(probe_persist_dir || echo /tmp)}"
-    dest="$base/ruinyan-router"
-    if [ "$base" = "/tmp" ]; then
-        echo "没探测到持久目录，不装到 /tmp（重启就没）；装外置存储后重跑 install。" >&2
-        return 1
-    fi
+fetch_overlay() { # fetch_overlay <dest>：拉整包覆盖程序文件，保留 config/state/custom/备份
+    dest="$1"
     url_path="KudouShinnyan/RuiNyanRouter/archive/refs/heads/main.tar.gz"
     tarball="/tmp/ruinyan-router-main.tar.gz"
     ok=0
@@ -104,14 +95,14 @@ do_install() {
         echo "拉整包：$url"
         if curl -fL --connect-timeout 10 --max-time 300 -o "$tarball" "$url" 2>/dev/null && [ -s "$tarball" ]; then ok=1; break; fi
     done
-    [ "$ok" = "1" ] || { echo "整包拉取失败：镜像和直连都试过了，连不上或超时。" >&2; return 1; }
+    [ "$ok" = "1" ] || { echo "整包拉取失败：镜像和直连都试过了，连不上或超时。现有文件没动。" >&2; return 1; }
     stage="/tmp/ruinyan-router-stage.$$"
     rm -rf "$stage"; mkdir -p "$stage" || return 1
-    tar -xzf "$tarball" -C "$stage" 2>/dev/null || { echo "整包解压失败。" >&2; rm -rf "$stage"; return 1; }
+    tar -xzf "$tarball" -C "$stage" 2>/dev/null || { echo "整包解压失败。现有文件没动。" >&2; rm -rf "$stage"; return 1; }
     src=$(echo "$stage"/*/); src=${src%/}
-    [ -f "$src/ruinyan-router.sh" ] || { echo "整包内容不对（没管理器脚本）。" >&2; rm -rf "$stage"; return 1; }
+    [ -f "$src/ruinyan-router.sh" ] || { echo "整包内容不对（没管理器脚本）。现有文件没动。" >&2; rm -rf "$stage"; return 1; }
     mkdir -p "$dest" || { rm -rf "$stage"; return 1; }
-    # 覆盖程序文件，保留已有 config/state/custom/备份
+    # 覆盖程序文件，保留已有 config/state/custom/备份（bin/已装软件包不在整包里，不动）
     for item in "$src"/* "$src"/.[!.]*; do
         [ -e "$item" ] || continue
         name=$(basename "$item")
@@ -122,9 +113,69 @@ do_install() {
     # 解压后统一补 755，不然 uhttpd 跑不了 CGI、登录接口直接失败
     find "$dest" -name '*.sh' -exec chmod 755 {} + 2>/dev/null || chmod 755 "$dest/ruinyan-router.sh" "$dest/tools/web-ui/www/cgi-bin/api.sh" 2>/dev/null
     rm -rf "$stage" "$tarball"
+}
+do_install() {
+    if [ -d "$SELF_DIR/tools" ] && [ -f "$SELF_DIR/tools/web-ui/web-ui.sh" ]; then
+        echo "已安装在：$SELF_DIR（管理器 $SELF_DIR/ruinyan-router.sh）"
+        echo "更新到仓库最新：ruinyan update --confirm（或 sh $SELF_DIR/ruinyan-router.sh update --confirm）"
+        echo "网页界面：sh $SELF_DIR/tools/web-ui/web-ui.sh start"
+        return 0
+    fi
+    base="${RUINYAN_PERSIST_BASE:-$(probe_persist_dir || echo /tmp)}"
+    dest="$base/ruinyan-router"
+    if [ "$base" = "/tmp" ]; then
+        echo "没探测到持久目录，不装到 /tmp（重启就没）；装外置存储后重跑 install。" >&2
+        return 1
+    fi
+    fetch_overlay "$dest" || return 1
     echo "安装完成，位置：$dest"
     echo "管理器：$dest/ruinyan-router.sh（/tmp 那份重启会没，日常用这个路径）"
     echo "下一步开网页界面：sh $dest/tools/web-ui/web-ui.sh enable && sh $dest/tools/web-ui/web-ui.sh start"
+}
+do_update() {
+    confirm=0; dest=""
+    for a in "$@"; do
+        case "$a" in
+            --confirm) confirm=1 ;;
+            --dest=*) dest="${a#--dest=}" ;;
+            *) echo "未知参数：$a（用法: update [--confirm]）" >&2; return 2 ;;
+        esac
+    done
+    [ -n "$dest" ] || dest="${RUINYAN_INSTALL_DIR:-$SELF_DIR}"
+    case "$dest" in ''|/|/data|/etc|/usr|/tmp)
+        echo "安装目录异常（$dest），拒绝更新。先用 install 装好。" >&2; return 2 ;; esac
+    if [ ! -f "$dest/ruinyan-router.sh" ] || [ ! -d "$dest/tools" ]; then
+        echo "$dest 不像 RuiNyanRouter 安装目录，没装好先跑 install。" >&2; return 2
+    fi
+    echo "更新 RuiNyanRouter 本体（$dest）：拉仓库最新整包覆盖程序文件，"
+    echo "保留 config/state/custom/备份与已装软件包，网页界面更新后自动重启。"
+    if [ "$confirm" != "1" ]; then
+        if [ -t 0 ]; then
+            printf "确认更新？[y/N] "; read ans || ans=""
+            case "$ans" in y|Y|yes|YES) ;; *) echo "已取消更新。"; return 0 ;; esac
+        else
+            echo "没带 --confirm，不更新。确认要更新再加 --confirm。" >&2; return 2
+        fi
+    fi
+    # 更新会覆盖正在跑的脚本本身：先拷到 /tmp 再执行后半段，防 shell 读到一半文件变了
+    if [ -z "${RUINYAN_UPDATE_TMP:-}" ]; then
+        tmp_script="/tmp/ruinyan-update.$$.sh"
+        cp "$0" "$tmp_script" || { echo "拷更新脚本到 /tmp 失败，没更新。" >&2; return 1; }
+        RUINYAN_UPDATE_TMP=1 exec sh "$tmp_script" update --confirm --dest="$dest"
+    fi
+    fetch_overlay "$dest" || return 1
+    echo "更新完成，位置：$dest（配置/状态/自定义/备份已保留）"
+    # 网页界面在跑就重启吃新文件；没在跑不动它。测试可跳过
+    if [ "${RUINYAN_UPDATE_NO_WEB_RESTART:-0}" != "1" ] && [ -f "$dest/tools/web-ui/web-ui.sh" ]; then
+        if sh "$dest/tools/web-ui/web-ui.sh" status 2>/dev/null | grep -q "运行中\|在跑\|running"; then
+            sh "$dest/tools/web-ui/web-ui.sh" stop >/dev/null 2>&1 || true
+            if sh "$dest/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then
+                echo "网页界面已重启，强刷页面看新版。"
+            else
+                echo "网页界面重启失败，SSH 里跑 ruinyan web start 手动拉起。" >&2
+            fi
+        fi
+    fi
 }
 
 forward() { # forward <工具目录名> <参数...>
@@ -323,6 +374,7 @@ do_factory_reset() {
 
 case "${1:-help}" in
     install) do_install ;;
+    update) shift; do_update "$@" ;;
     tools)
         echo "tailscale-card    已实装（包装层，逻辑在 tailscale-start.sh）"
         echo "router-ssh        已实装（开机时序未重启验证）"
