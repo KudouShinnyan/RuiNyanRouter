@@ -148,6 +148,7 @@ ensure_home_host() {
     ts_info="$(home_host_tailnet_info)"
     ts_dns="$(printf '%s' "$ts_info" | cut -f1)"
     ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
+    ts_subnet="$(printf '%s' "$ts_info" | cut -f3)"
     if [ -n "$ts_dns" ]; then
         echo "Tailscale 打开: http://$ts_dns:$port/（MagicDNS）"
     fi
@@ -156,6 +157,9 @@ ensure_home_host() {
     fi
     if [ -n "$ts_dns" ] || [ -n "$ts_ip" ]; then
         echo "外网打开: 在对应平台装 Tailscale 客户端，登同一账号后用上面的 Tailscale 地址打开。"
+        if [ "$ts_subnet" = "yes" ] && [ -n "$lan_ip" ]; then
+            echo "子网路由已生效，外网经 Tailscale 用局域网地址 http://$lan_ip:$port/ 也行。"
+        fi
     fi
     # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址、不提外网
 }
@@ -225,6 +229,8 @@ case "${1:-status}" in
             ts_ip="$(printf '%s' "$ts_info" | cut -f2)"
             [ -n "$ts_dns" ] && echo "tailscale_url=http://$ts_dns:${actual:-$(cfg_get port $PORT_DEFAULT)}/"
             [ -z "$ts_dns" ] && [ -n "$ts_ip" ] && echo "tailscale_url=http://$ts_ip:${actual:-$(cfg_get port $PORT_DEFAULT)}/"
+            ts_subnet="$(printf '%s' "$ts_info" | cut -f3)"
+            [ -n "$ts_subnet" ] && echo "subnet_route=$ts_subnet"
         fi
         true
         ;;
