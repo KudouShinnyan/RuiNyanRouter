@@ -428,10 +428,10 @@ grep -q 'id="term-input"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"terminalConfirm"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端输入行确认开启四语" || bad "web 终端输入行确认开启四语"
-# API/兼容标注：未启用也给 routes detail、相关卡片挂徽标、未启用可 check/切模式
+# API标注：未启用也给 routes detail、相关卡片只标API不标兼容、未启用可 check/切模式
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
 case "$out" in *'"id":"firmware-api"'*'routes: devices='*)
-    ok "web firmware-api 未启用也标API/兼容" ;; *) bad "web firmware-api 未启用也标API/兼容" ;; esac
+    ok "web firmware-api 未启用也给routes" ;; *) bad "web firmware-api 未启用也给routes" ;; esac
 _body='tool=firmware-api&op=check'
 out="$(printf '%s' "$_body" | cgi POST 'action=tool' "${#_body}" "ruinyan_session=$token")"
 case "$out" in *'"ok":true'*'route='*) ok "web firmware-api 未启用可check看标注" ;; *) bad "web firmware-api 未启用可check看标注" ;; esac
@@ -439,7 +439,8 @@ grep -q 'parseFwRoutes(t.items' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'FW_ROUTE_TOOLS' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'route-chips' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"featDevices"' "$ROOT/tools/web-ui/www/lang/en.json" \
-    && ok "web 相关工具卡片挂API/兼容徽标" || bad "web 相关工具卡片挂API/兼容徽标"
+    && ! grep -q 'route-compat\|routeNone' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "web 相关工具卡片只挂API徽标不标兼容" || bad "web 相关工具卡片只挂API徽标不标兼容"
 # 设备名补齐：别名改名/UCI静态名/ethers/WiFi连接与信号（假 iwinfo/uci）
 cat > "$TMP/bin/iwinfo" <<'EOS'
 #!/bin/sh

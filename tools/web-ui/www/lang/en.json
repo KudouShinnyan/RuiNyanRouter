@@ -556,7 +556,6 @@
  "restoreDry": "Restore preview",
  "resultsNow": "Recent results",
  "rollback": "Roll back",
- "routeNone": "neither",
  "rrFactoryDesc": "Clearing all config cannot be undone. The web UI will restart with the default password on port 18080. Tailscale and SSH restore are untouched.",
  "rrFactoryNote": "Clears all RuiNyanRouter config (tool switches, notify channels, hosts, registrations, custom scripts, backups). Program and installed packages stay; web UI returns to default password and port. Tailscale and SSH restore are untouched.",
  "rrFactoryTitle": "Factory reset",
