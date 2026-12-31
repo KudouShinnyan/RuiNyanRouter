@@ -12,6 +12,7 @@ usage() {
   tailscale <参数...>   转发 Tailscale 卡片（status/install/update/...）
   ssh-restore           SSH 自动恢复安装说明入口（--dry-run 先看）
   web <参数...>         网页管理界面（默认关，enable/set-password/start）
+  reset-password        重置网页密码回默认 ruinyan（SSH 兜底）
   net <参数...>         断网/延迟监测（默认关）
   devices <参数...>     设备在线检测（默认关）
   wol <参数...>         远程唤醒电脑
@@ -56,7 +57,7 @@ usage() {
   tasks <参数...>       任务管理器（默认关，结束进程须确认）
   backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
   backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
-  shortcuts <参数...>   终端快捷命令 opkg/rr 等（默认关，enable 后 SSH/网页终端生效）
+  shortcuts <参数...>   终端快捷命令 opkg/ruinyan-router 等（默认关，enable 后 SSH/网页终端生效）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
                         默认保留 config/state/custom/备份，--purge 连配置全删
@@ -406,6 +407,7 @@ case "${1:-help}" in
         exec sh "$SELF_DIR/tools/router-ssh/install-router-ssh.sh" "$@"
         ;;
     web) shift; forward web-ui "$@" ;;
+    reset-password) shift; forward web-ui reset-password "$@" ;;
     net) shift; forward net-monitor "$@" ;;
     devices) shift; forward device-watch "$@" ;;
     wol) shift; forward wol "$@" ;;

@@ -2,8 +2,8 @@
 # RuiNyanRouter 终端快捷命令：busybox ash 没有 .bash_alias，
 # 登录 shell 读 /etc/profile（并循环 /etc/profile.d/*.sh），
 # 交互非登录 shell 读 $ENV 文件。本工具默认关，enable 后：
-#   1. 在安装目录 bin/ 生成短命令包装（opkg、ruinyan-router、rr、
-#      rr-<工具名> 等，指向各工具包装脚本，不裸跑二进制）；
+#   1. 在安装目录 bin/ 生成短命令包装（opkg、ruinyan-router 等，
+#      指向各工具包装脚本，不裸跑二进制）；
 #   2. 写 /etc/profile.d/ruinyan-router.sh 注入 PATH 与 ENV，
 #      SSH 登录与交互 shell 都生效；alias 文件在 config 里可自加；
 #   3. /etc 重启不持久的机型走 UCI firewall include 开机恢复
@@ -28,12 +28,11 @@ kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then gre
 cfg_get() { kv_get "$CONF" "$1" "$2"; }
 is_enabled() { [ "$(cfg_get enabled 0)" = "1" ]; }
 
-# 短命令表：名字 目标脚本（相对安装目录）。rr-<工具名> 另行全量生成，
-# 不与系统命令撞名；裸名字只给 curated 几个常用且系统没有的。
+# 短命令表：名字 目标脚本（相对安装目录）。裸名字只给 curated
+# 几个常用且系统没有的；不生成 rr 这类易撞名短名。
 shortcuts() {
     cat <<EOF
 ruinyan-router ruinyan-router.sh
-rr ruinyan-router.sh
 opkg tools/opkg/opkg.sh
 extras tools/extras/extras.sh
 clash tools/clash-card/clash-card.sh
@@ -45,14 +44,12 @@ shell-shortcuts tools/shell-shortcuts/shell-shortcuts.sh
 EOF
     # tailscale-start：有 /data/tailscale-start.sh 才带入口，没有不强加
     [ -f "${TAILSCALE_START:-/data/tailscale-start.sh}" ] && echo "tailscale-start ${TAILSCALE_START:-/data/tailscale-start.sh}"
-    for d in "$ROOT"/tools/*/; do
-        name="$(basename "$d")"
-        [ -f "$d$name.sh" ] && echo "rr-$name tools/$name/$name.sh"
-    done
 }
 
 gen_bin() {
     mkdir -p "$BIN_DIR" || return 1
+    # 清旧版 rr / rr-* 包装（易撞名，已删）
+    for f in "$BIN_DIR"/rr "$BIN_DIR"/rr-*; do [ -f "$f" ] && grep -qF "$MARK" "$f" 2>/dev/null && rm -f "$f"; done
     shortcuts | while read -r name target; do
         case "$target" in /*) [ -f "$target" ] || continue ;; *) [ -f "$ROOT/$target" ] || continue; target="$ROOT/$target" ;; esac
         {
@@ -87,9 +84,7 @@ gen_aliases() {
     mkdir -p "$DATA_DIR" || return 1
     {
         echo "$MARK aliases（ash 交互 shell 经 ENV 载入；自加 alias 写 aliases.local.sh）"
-        echo "alias rr='$BIN_DIR/ruinyan-router'"
         echo "alias opkg='$BIN_DIR/opkg'"
-        echo "alias rr-tools='$BIN_DIR/ruinyan-router tools'"
         echo "[ -f \"$DATA_DIR/aliases.local.sh\" ] && . \"$DATA_DIR/aliases.local.sh\""
     } > "$DATA_DIR/aliases.sh.tmp.$$" && mv "$DATA_DIR/aliases.sh.tmp.$$" "$DATA_DIR/aliases.sh"
     [ -f "$DATA_DIR/aliases.local.sh" ] || {
@@ -158,7 +153,7 @@ do_enable() {
     install_profile
     register_boot
     echo "enabled=1"
-    echo "短命令在 $BIN_DIR：opkg / ruinyan-router / rr / rr-<工具名> 等（list 看全表）。"
+    echo "短命令在 $BIN_DIR：opkg / ruinyan-router 等（list 看全表）。"
     echo "新开 SSH 登录即生效；已开着的会话跑一次：. $PROFILE_FILE"
     echo "网页终端直接可用（PATH 已带 bin）。"
 }
@@ -192,7 +187,7 @@ case "${1:-status}" in
         done
         ;;
     alias-list)
-        echo "默认 alias: rr, opkg, rr-tools"
+        echo "默认 alias: opkg"
         grep 'rr-managed' "$DATA_DIR/aliases.local.sh" 2>/dev/null | sed 's/ # rr-managed$//'
         ;;
     alias-add)
