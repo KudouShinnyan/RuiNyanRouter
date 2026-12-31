@@ -96,6 +96,7 @@ case "${1:-status}" in
         echo "tool=$TOOL"
         echo "game=$GAME $GAME_NAME"
         echo "enabled=$(cfg_get enabled 0)"
+        echo "signin=$(cfg_get signin 0)"
         if bin="$(find_bin)"; then
             echo "bin=installed $bin"
             run_bin status --game "$GAME"

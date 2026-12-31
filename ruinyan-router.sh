@@ -24,6 +24,7 @@ usage() {
   fw-ssh <参数...>      固件更新与 SSH 固化检测（默认关）
   wifi-qr <参数...>     WiFi 二维码分享页
   channel <参数...>     WiFi 信道扫描建议（默认关）
+  net-diag <参数...>    网络诊断（纯手动，无启用开关）
   traffic <参数...>     流量统计（定时采样默认关）
   control <参数...>     设备管控禁网/限速（默认关）
   ddns <参数...>        DDNS（默认关）
@@ -402,6 +403,7 @@ case "${1:-help}" in
         echo "firmware-ssh-check 已实装（默认关，固件/SSH固化检测）"
         echo "wifi-qr           已实装（WiFi 二维码页，无常驻）"
         echo "channel-scan      已实装（默认关，信道扫描建议）"
+        echo "net-diag          已实装（纯手动，网络诊断）"
         echo "traffic-stats     已实装（定时采样默认关，流量统计）"
         echo "device-control    已实装（默认关，禁网/限速）"
         echo "ddns              已实装（默认关）"
@@ -484,6 +486,7 @@ case "${1:-help}" in
     fw-ssh) shift; forward firmware-ssh-check "$@" ;;
     wifi-qr) shift; forward wifi-qr "$@" ;;
     channel) shift; forward channel-scan "$@" ;;
+    net-diag) shift; forward net-diag "$@" ;;
     traffic) shift; forward traffic-stats "$@" ;;
     control) shift; forward device-control "$@" ;;
     ddns) shift; forward ddns "$@" ;;

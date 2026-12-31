@@ -1,8 +1,7 @@
 # clash-card（Clash 卡片，默认关）
 
 Clash/mihomo 的轻量管理层，参考 Tailscale 卡片的包装模式：状态
-（已装/运行/版本/模式）、启用/停用、订阅、更新订阅、模式切换
-（规则/全局/直连）、节点/策略组列表与切换、日志尾。
+（已装/运行/版本/模式）、启用/停用、订阅、更新订阅、分流模式（全代理/订阅规则/ipset轻量分流）、节点/策略组列表与切换、日志尾。
 
 ## 硬规矩
 
@@ -41,7 +40,9 @@ ruinyan-router.sh clash enable
 ruinyan-router.sh clash set subscription https://example.com/sub?token=<占位>
 ruinyan-router.sh clash update-subscription
 ruinyan-router.sh clash start --confirm
-ruinyan-router.sh clash set mode global   # rule/global/direct
+ruinyan-router.sh clash set split-mode global  # 全代理（默认）
+ruinyan-router.sh clash set split-mode rule    # 订阅规则
+ruinyan-router.sh clash set split-mode ipset   # ipset轻量分流（见下）
 ruinyan-router.sh clash proxies           # 策略组/节点（控制器 API）
 ruinyan-router.sh clash switch <策略组> <节点>
 ruinyan-router.sh clash add-link 'ss://<占位>@example.com:8388#节点名'
@@ -62,5 +63,23 @@ API 可达即时生效，否则改配置、重启内核生效并明说。
 订阅节点合并进同一策略组（flow 风格组自动并入名字；没订阅
 时自建 PROXY 组）。解析失败明说哪项不对。
 
-本卡只管内核启停与配置，不做透明代理/iptables 引流；要全屋
-走代理自己另配，别指望这张卡顺手改防火墙。
+## 分流模式
+
+代理卡下拉三选一，默认**全代理**；没装内核时整卡只提示去软件包
+装，不露分流选项。
+
+- **全代理**（global）：内核 global，进内核的流量全走代理。
+- **订阅规则**（rule）：内核 rule，按订阅 rules 分流。
+- **ipset轻量分流**（ipset）：内核只开 redir 入口（默认 7892，
+  mode=global 只做出口），分流判断交 dnsmasq+ipset/nft——
+  chnroute 国内段直连，gfwlist 域名与国外 IP 的 TCP 被防火墙
+  REDIRECT 进内核。规则（chnroute/gfwlist）只缓存 RAM
+  `/tmp/ruinyan-router/clash-split/`，启用开关（hybrid 定时）
+  管 tick 定时更新（默认 24 小时，`split_update_hours` 可改），
+  规则源可在配置改 `split_chnroute_url`/`split_gfwlist_url`。
+  `split-gen` 只生成配置不改现网；`split-apply --confirm` 或
+  内核 start 时真启用（装 dnsmasq 片段+自有防火墙链/表）；
+  切回全代理/订阅规则、stop、disable 时干净撤掉自有规则。
+  没 ipset 命令也没有 nft 时明说跑不了、不改现网；只有
+  iptables 没 ipset 同样明说。UDP 不走分流。sing-box 没接
+  redir 入口，ipset 分流只认 mihomo。

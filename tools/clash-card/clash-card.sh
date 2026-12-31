@@ -95,7 +95,17 @@ usage(){ cat <<'EOF'
   status                 状态（已装/运行/版本/模式/订阅明文，默认关）
   enable|disable         开关本卡片（默认关；disable 同时停内核）
   set subscription <URL> 存订阅链接（本地配置 600，掩码回显，绝不入仓）
-  set mode rule|global|direct  切换模式（API 可达即时生效，否则改配置重启生效）
+  set mode rule|global|direct  切换内核模式（兼容旧用法；网页用分流模式）
+  set split-mode global|rule|ipset
+                         分流模式（默认 global 全代理；rule 订阅规则；
+                         ipset 轻量分流：chnroute 国内直连+gfwlist 走代理，
+                         dnsmasq+ipset/nft 引流到内核 redir 口，内核只做入口）
+  split-gen              只生成分流配置到 RAM 缓存（拉规则/生成 dnsmasq 与
+                         防火墙脚本，不启用、不改现网）
+  split-update           拉最新 chnroute/gfwlist 重生成（已启用则顺带重载）
+  split-apply --confirm  真启用 ipset 分流（装 dnsmasq 片段+防火墙规则）
+  split-clear            撤分流规则（防火墙/ipset/dnsmasq 片段干净撤掉）
+  split-status           分流状态（模式/规则数/更新时间/ipset 是否可用）
   set bin <路径>         指定自备内核路径（mihomo/clash）
   set allow-lan on|off   代理口绑局域网（默认 off 只绑回环；on 明说风险）
   set core mihomo-slim|sing-box-slim  选内核（代理卡：mihomo / sing-box 都按需选用）
@@ -168,10 +178,20 @@ api(){ # api <方法> <路径> [body]；走回环控制器+secret
     wget -q -T 5 --header="Authorization: Bearer $ck" -O - "$url"
   else echo "没 curl/wget，调不了控制器 API。" >&2; return 1; fi; }
 api_ok(){ api GET /version >/dev/null 2>&1; }
+SPLIT_MODE_DEFAULT="global"  # 分流默认一处可改（前端 index.html SPLIT_MODE_DEFAULT 同步）
+split_mode_get(){ sm="$(cfg_get split_mode '')"
+  case "$sm" in global|rule|ipset) echo "$sm"; return;; esac
+  # 旧配置只有 mode：rule 沿用订阅规则，其余（含没设）默认全代理
+  case "$(cfg_get mode '')" in rule) echo rule;; *) echo "$SPLIT_MODE_DEFAULT";; esac; }
+kernel_mode_get(){ case "$(split_mode_get)" in rule) echo rule;;
+    *) m="$(cfg_get mode '')"; [ "$m" = direct ] && [ -z "$(cfg_get split_mode '')" ] && { echo direct; return; }
+       echo global;; esac; }
 gen_header(){ # 生成我们管的配置头（控制器回环+secret+端口+模式）
   ck="$(ensure_ctl_key)"
   port="$(cfg_get controller_port 9090)"
-  mode="$(cfg_get mode rule)"; allow="$(cfg_get allow_lan 0)"
+  mode="$(kernel_mode_get)"; allow="$(cfg_get allow_lan 0)"
+  # ipset 分流时 LAN 流量被防火墙 REDIRECT 进 redir 口，内核须收 LAN
+  [ "$(split_mode_get)" = ipset ] && allow=1
   if [ "$allow" = 1 ]; then bind="*"; allowlan=true; else bind="127.0.0.1"; allowlan=false; fi
   cat <<EOF
 # RuiNyanRouter clash-card 生成头：控制器只绑回环，勿改公网
@@ -194,6 +214,9 @@ profile:
   store-fake-ip: false
 external-controller: 127.0.0.1:$port
 EOF
+  # ipset 轻量分流的入口：防火墙把要代理的 TCP REDIRECT 到这里，
+  # 内核 mode=global 只做出口，分流判断全在 dnsmasq+ipset/nft
+  [ "$(split_mode_get)" = ipset ] && echo "redir-port: $(cfg_get split_redir_port 7892)"
   printf "secret: '%s'\n" "$ck"
 }
 
@@ -505,17 +528,220 @@ do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动�
   fi
   echo $! > "$WORK/core.pid"; sleep 1
   if [ -n "$(core_pid)" ]; then echo "代理内核已启动 pid=$(core_pid)（代理口 $([ "$(cfg_get allow_lan 0)" = 1 ] && echo 局域网 || echo 回环)，控制器 127.0.0.1:$(cfg_get controller_port 9090)）。"
+    [ "$(split_mode_get)" = ipset ] && split_apply
   else echo "内核启动失败，看 logs。" >&2; return 1; fi; }
-do_stop(){ p="$(core_pid)"; [ -n "$p" ] || { echo "内核没在运行。"; return 0; }
+do_stop(){ split_clear >/dev/null 2>&1
+  p="$(core_pid)"; [ -n "$p" ] || { echo "内核没在运行。"; return 0; }
   kill "$p" 2>/dev/null; rm -f "$WORK/core.pid"; echo "代理内核已停（pid=$p）。"; }
 do_mode(){ m="$1"; case "$m" in rule|global|direct) ;; *) echo "mode 只认 rule/global/direct" >&2; return 2;; esac
   cfg_set mode "$m"
+  case "$m" in rule) cfg_set split_mode rule;; global) cfg_set split_mode global;; esac
   if [ -n "$(core_pid)" ] && api_ok; then
     api PATCH /configs "{\"mode\":\"$m\"}" >/dev/null 2>&1 && { echo "模式已切换 $m（API 即时生效）。"; return 0; }
     echo "API 切换失败，已存配置，重启内核生效。" >&2; return 1; fi
   if [ -f "$CFG_YAML" ]; then
     sed "s/^mode:.*/mode: $m/" "$CFG_YAML" > "$CFG_YAML.tmp.$$" && mv "$CFG_YAML.tmp.$$" "$CFG_YAML"; chmod 600 "$CFG_YAML"; fi
   echo "模式已设 $m（内核没运行或 API 不可达，启动/重启后生效）。"; }
+
+
+# ---- 分流模式：全代理 / 订阅规则 / ipset 轻量分流 ----
+# ipset 模式：chnroute（国内段直连）+ gfwlist（域名强制代理），
+# dnsmasq 解析 gfwlist 域名时把 IP 塞进 ipset/nft set，防火墙
+# PREROUTING：命中 gfw set 或不在 chnroute 的 TCP REDIRECT 到
+# 内核 redir 口（内核 global 只做出口），国内段直接 RETURN。
+# 规则只缓存 RAM（/tmp），定时 tick 按 split_update_hours 更新；
+# 只生成不启用（split-gen），真启用要 split-apply --confirm 或
+# 内核 start 时自动装；切回全代理/订阅规则、stop、disable 都撤干净。
+SPLIT_DIR="${RUINYAN_SPLIT_DIR:-/tmp/ruinyan-router/clash-split}"
+CHNROUTE_URL_DEFAULT="https://raw.githubusercontent.com/misakaio/chnroutes2/master/chnroutes.txt"
+GFWLIST_URL_DEFAULT="https://raw.githubusercontent.com/gfwlist/gfwlist/master/gfwlist.txt"
+split_redir_port(){ cfg_get split_redir_port 7892; }
+split_fw_kind(){ # nft 优先（新固件），否则 iptables+ipset；都没有明说 none
+  if command -v nft >/dev/null 2>&1; then echo nft
+  elif command -v iptables >/dev/null 2>&1 && command -v ipset >/dev/null 2>&1; then echo iptables
+  else echo none; fi; }
+split_fetch(){ # split_fetch <url> <输出>
+  if [ -n "${CLASH_SPLIT_FETCH_CMD:-}" ]; then "$CLASH_SPLIT_FETCH_CMD" "$1" > "$2" 2>/dev/null; return $?; fi
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -m 60 "$1" -o "$2" 2>/dev/null
+  elif command -v wget >/dev/null 2>&1; then wget -q -T 30 -O "$2" "$1" 2>/dev/null
+  else echo "没 curl/wget，拉不了分流规则。" >&2; return 1; fi; }
+split_gen(){ # 拉规则（或复用 RAM 缓存）生成 dnsmasq/防火墙配置；不启用
+  mkdir -p "$SPLIT_DIR" || return 1
+  chn_url="$(cfg_get split_chnroute_url "$CHNROUTE_URL_DEFAULT")"
+  gfw_url="$(cfg_get split_gfwlist_url "$GFWLIST_URL_DEFAULT")"
+  if [ "${1:-}" = "--cached" ] && [ -s "$SPLIT_DIR/chnroute.txt" ] && [ -s "$SPLIT_DIR/gfwlist.domains" ]; then
+    echo "复用 RAM 规则缓存（$SPLIT_DIR）。"
+  else
+    split_fetch "$chn_url" "$SPLIT_DIR/chnroute.raw" \
+      || { echo "chnroute 拉取失败（$chn_url），旧缓存保留、没覆盖。" >&2; return 1; }
+    split_fetch "$gfw_url" "$SPLIT_DIR/gfwlist.raw" \
+      || { echo "gfwlist 拉取失败（$gfw_url），旧缓存保留、没覆盖。" >&2; return 1; }
+    # chnroute：只留 IPv4 CIDR 行
+    grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' "$SPLIT_DIR/chnroute.raw" \
+      > "$SPLIT_DIR/chnroute.txt.tmp" && mv "$SPLIT_DIR/chnroute.txt.tmp" "$SPLIT_DIR/chnroute.txt"
+    # gfwlist 是 base64 的 AutoProxy 规则：解码后取 ||domain / |http://domain，
+    # @@ 例外与注释/通配跳过，只留纯域名
+    if grep -qE '^[A-Za-z0-9+/=]+$' "$SPLIT_DIR/gfwlist.raw" && ! grep -q '||' "$SPLIT_DIR/gfwlist.raw"; then
+      base64 -d "$SPLIT_DIR/gfwlist.raw" > "$SPLIT_DIR/gfwlist.dec" 2>/dev/null \
+        || cp "$SPLIT_DIR/gfwlist.raw" "$SPLIT_DIR/gfwlist.dec"
+    else cp "$SPLIT_DIR/gfwlist.raw" "$SPLIT_DIR/gfwlist.dec"; fi
+    sed -n 's#^||\([A-Za-z0-9._-]*\).*#\1#p; s#^|https\?://\([A-Za-z0-9._-]*\).*#\1#p' \
+      "$SPLIT_DIR/gfwlist.dec" | grep -E '^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$' \
+      | sort -u > "$SPLIT_DIR/gfwlist.domains.tmp" \
+      && mv "$SPLIT_DIR/gfwlist.domains.tmp" "$SPLIT_DIR/gfwlist.domains"
+    rm -f "$SPLIT_DIR/chnroute.raw" "$SPLIT_DIR/gfwlist.raw" "$SPLIT_DIR/gfwlist.dec"
+    [ -s "$SPLIT_DIR/chnroute.txt" ] && [ -s "$SPLIT_DIR/gfwlist.domains" ] \
+      || { echo "规则拉到了但解析为空（源格式变了？），没启用分流。" >&2; return 1; }
+    state_set split_rules_updated "$(now_str)"
+    state_set split_rules_epoch "$(now_epoch)"
+  fi
+  rport="$(split_redir_port)"
+  # dnsmasq 片段：ipset 版与 nftset 版都生成，apply 时按固件选
+  awk '{printf "ipset=/%s/rr_gfw\n", $0}' "$SPLIT_DIR/gfwlist.domains" \
+    > "$SPLIT_DIR/dnsmasq-ipset.conf"
+  awk '{printf "nftset=/%s/4#inet#rr_split#rr_gfw\n", $0}' "$SPLIT_DIR/gfwlist.domains" \
+    > "$SPLIT_DIR/dnsmasq-nftset.conf"
+  # ipset 恢复文件（chnroute 静态段 + gfw 动态集）
+  { echo "create rr_chn hash:net family inet hashsize 8192 maxelem 65536 -exist"
+    echo "create rr_gfw hash:ip family inet hashsize 4096 maxelem 65536 -exist"
+    echo "flush rr_chn"
+    awk '{printf "add rr_chn %s -exist\n", $0}' "$SPLIT_DIR/chnroute.txt"
+  } > "$SPLIT_DIR/ipset.restore"
+  # iptables 版启停脚本（自有链 RR_SPLIT，只动自己的链）
+  cat > "$SPLIT_DIR/iptables-apply.sh" <<EOS
+#!/bin/sh
+# RuiNyanRouter ipset 分流（生成文件，勿手改）：gfw/国外 TCP -> 内核 redir $rport，国内直连
+ipset restore < "$SPLIT_DIR/ipset.restore" || exit 1
+iptables -t nat -N RR_SPLIT 2>/dev/null || iptables -t nat -F RR_SPLIT
+for net in 0.0.0.0/8 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4; do
+  iptables -t nat -A RR_SPLIT -d "\$net" -j RETURN
+done
+iptables -t nat -A RR_SPLIT -p tcp -m set --match-set rr_gfw dst -j REDIRECT --to-ports $rport
+iptables -t nat -A RR_SPLIT -m set --match-set rr_chn dst -j RETURN
+iptables -t nat -A RR_SPLIT -p tcp -j REDIRECT --to-ports $rport
+iptables -t nat -C PREROUTING -j RR_SPLIT 2>/dev/null || iptables -t nat -I PREROUTING -j RR_SPLIT
+EOS
+  cat > "$SPLIT_DIR/iptables-clear.sh" <<'EOS'
+#!/bin/sh
+iptables -t nat -D PREROUTING -j RR_SPLIT 2>/dev/null
+iptables -t nat -F RR_SPLIT 2>/dev/null
+iptables -t nat -X RR_SPLIT 2>/dev/null
+ipset destroy rr_gfw 2>/dev/null
+ipset destroy rr_chn 2>/dev/null
+exit 0
+EOS
+  # nft 版（自有表 inet rr_split，删表即干净撤掉）
+  { echo "table inet rr_split {"
+    echo "  set rr_chn { type ipv4_addr; flags interval; elements = {"
+    awk '{printf "    %s,\n", $0}' "$SPLIT_DIR/chnroute.txt" | sed '$ s/,$//'
+    echo "  } }"
+    echo "  set rr_gfw { type ipv4_addr; flags timeout; }"
+    echo "  chain prerouting {"
+    echo "    type nat hook prerouting priority dstnat; policy accept;"
+    echo "    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 } return"
+    echo "    meta l4proto tcp ip daddr @rr_gfw redirect to :$rport"
+    echo "    ip daddr @rr_chn return"
+    echo "    meta l4proto tcp redirect to :$rport"
+    echo "  }"
+    echo "}"
+  } > "$SPLIT_DIR/nft-apply.nft"
+  echo "delete table inet rr_split" > "$SPLIT_DIR/nft-clear.nft"
+  chmod +x "$SPLIT_DIR/iptables-apply.sh" "$SPLIT_DIR/iptables-clear.sh"
+  echo "分流配置已生成（RAM $SPLIT_DIR）：chnroute $(wc -l < "$SPLIT_DIR/chnroute.txt" | tr -d ' ') 段，gfwlist $(wc -l < "$SPLIT_DIR/gfwlist.domains" | tr -d ' ') 域名，redir 口 $rport。只生成、没启用。"
+}
+split_dnsmasq_dir(){ d="$(cfg_get split_dnsmasq_dir '')"
+  [ -n "$d" ] && { echo "$d"; return; }
+  for c in /etc/dnsmasq.d /tmp/dnsmasq.d; do [ -d "$c" ] && { echo "$c"; return; }; done
+  echo ""; }
+split_restart_dnsmasq(){ # 固件有 init 脚本才重启，没有明说要手动
+  if [ -x /etc/init.d/dnsmasq ]; then /etc/init.d/dnsmasq restart >/dev/null 2>&1 \
+      && echo "dnsmasq 已重启。" || echo "dnsmasq 重启失败，分流域名集可能没生效，看系统日志。" >&2
+  else echo "没找到 dnsmasq init 脚本，片段已放好，重启 dnsmasq 后生效（或手动 include）。"; fi; }
+split_apply(){ # 真启用：装 dnsmasq 片段 + 防火墙规则
+  [ "$(split_mode_get)" = ipset ] || { echo "当前分流模式是 $(split_mode_get)，不是 ipset，不启用分流规则。" >&2; return 1; }
+  [ "$(cfg_get core mihomo-slim)" = "sing-box-slim" ] \
+    && { echo "ipset 分流入口是 mihomo 的 redir 口，sing-box 这版没接：切回 mihomo 再用 ipset 分流。" >&2; return 1; }
+  b="$(find_bin)"; [ -n "$b" ] || { echo "没装内核，分流不露也不启用：先在软件包装 mihomo。" >&2; return 1; }
+  kind="$(split_fw_kind)"
+  if [ "$kind" = none ]; then
+    if command -v iptables >/dev/null 2>&1; then
+      echo "有 iptables 但没 ipset 命令，ipset 分流跑不了（固件没带 ipset 模块/工具），没改现网。" >&2
+    else echo "没 ipset 命令也没有 nft，ipset 分流跑不了，没改现网。" >&2; fi
+    return 1; fi
+  [ -s "$SPLIT_DIR/chnroute.txt" ] || split_gen || return 1
+  ddir="$(split_dnsmasq_dir)"
+  if [ "$kind" = nft ]; then
+    nft -f "$SPLIT_DIR/nft-apply.nft" || { echo "nft 规则装失败，没启用分流。" >&2; return 1; }
+    frag="$SPLIT_DIR/dnsmasq-nftset.conf"
+  else
+    sh "$SPLIT_DIR/iptables-apply.sh" || { echo "iptables/ipset 规则装失败，没启用分流。" >&2; return 1; }
+    frag="$SPLIT_DIR/dnsmasq-ipset.conf"
+  fi
+  if [ -n "$ddir" ]; then
+    cp "$frag" "$ddir/ruinyan-clash-split.conf" \
+      && echo "dnsmasq 片段已装 $ddir/ruinyan-clash-split.conf（$kind 版）。"
+    split_restart_dnsmasq
+  else
+    echo "没找到 dnsmasq 配置目录（/etc/dnsmasq.d、/tmp/dnsmasq.d 都没有）：防火墙规则已装，但 gfwlist 域名集要手动把 $frag include 进 dnsmasq 才生效；chnroute 国外代理部分已生效。"
+  fi
+  state_set split_applied 1; state_set split_fw "$kind"
+  echo "ipset 分流已启用（$kind）：国内直连、国外与 gfwlist 域名走代理（TCP，redir $(split_redir_port)）。UDP 不走分流。"
+  log_msg "split-apply $kind"; }
+split_clear(){ # 干净撤：只动自有链/表/集/片段，没装过也安全
+  kind="$(state_get split_fw '')"
+  if command -v nft >/dev/null 2>&1; then nft delete table inet rr_split 2>/dev/null; fi
+  if command -v iptables >/dev/null 2>&1; then
+    iptables -t nat -D PREROUTING -j RR_SPLIT 2>/dev/null
+    iptables -t nat -F RR_SPLIT 2>/dev/null
+    iptables -t nat -X RR_SPLIT 2>/dev/null
+  fi
+  if command -v ipset >/dev/null 2>&1; then
+    ipset destroy rr_gfw 2>/dev/null; ipset destroy rr_chn 2>/dev/null
+  fi
+  removed=0
+  for d in "$(split_dnsmasq_dir)" /etc/dnsmasq.d /tmp/dnsmasq.d; do
+    [ -n "$d" ] && [ -f "$d/ruinyan-clash-split.conf" ] \
+      && { rm -f "$d/ruinyan-clash-split.conf"; removed=1; }
+  done
+  was="$(state_get split_applied 0)"
+  state_set split_applied 0
+  if [ "$was" = 1 ]; then
+    [ "$removed" = 1 ] && split_restart_dnsmasq
+    echo "分流规则已撤（防火墙${kind:+ $kind}/ipset/dnsmasq 片段干净撤掉）。"
+    log_msg "split-clear"
+  else echo "分流本来就没启用，无规则可撤。"; fi; }
+do_split_mode(){ m="$1"; case "$m" in global|rule|ipset) ;; *)
+    echo "split-mode 只认 global（全代理）/rule（订阅规则）/ipset（轻量分流）" >&2; return 2;; esac
+  old="$(split_mode_get)"
+  [ "$old" = ipset ] && [ "$m" != ipset ] && split_clear
+  cfg_set split_mode "$m"
+  case "$m" in rule) cfg_set mode rule;; *) cfg_set mode global;; esac
+  build_config quiet
+  case "$m" in
+    global) echo "分流模式：全代理（默认，内核 global，进内核的流量全走代理）。" ;;
+    rule) echo "分流模式：订阅规则（内核 rule，按订阅 rules 分流）。" ;;
+    ipset) echo "分流模式：ipset 轻量分流（chnroute 国内直连、gfwlist+国外走代理，内核只开 redir 入口）。"
+      if [ -z "$(find_bin)" ]; then echo "还没装内核：分流先记下，装好 mihomo 并 start 后自动装规则。"
+      elif [ "$(split_fw_kind)" = none ]; then echo "提醒：这台没 ipset 命令也没有 nft，真启用时会明说跑不了；配置生成不受影响。"
+      fi
+      split_gen --cached >/dev/null 2>&1 || split_gen || echo "规则还没拉到（网络/源问题），split-update 可重试；没拉到前不启用分流规则。" >&2
+      [ -n "$(core_pid)" ] && split_apply ;;
+  esac
+  if [ -n "$(core_pid)" ] && api_ok; then
+    api PATCH /configs "{\"mode\":\"$(kernel_mode_get)\"}" >/dev/null 2>&1 \
+      && echo "运行中内核模式已同步（$(kernel_mode_get)）。" \
+      || echo "内核模式同步失败，重启内核生效。" >&2
+  elif [ -n "$(core_pid)" ]; then echo "内核在运行但 API 不可达，重启内核让新分流配置生效。"; fi; }
+split_status(){ echo "split_mode=$(split_mode_get)"
+  echo "split_applied=$(state_get split_applied 0)"
+  echo "split_fw=$(state_get split_fw none)"
+  echo "split_fw_available=$(split_fw_kind)"
+  echo "split_ipset_cmd=$([ -n "$(command -v ipset 2>/dev/null)" ] && echo present || echo missing)"
+  echo "split_redir_port=$(split_redir_port)"
+  echo "split_rules_updated=$(state_get split_rules_updated never)"
+  echo "split_chn_count=$([ -f "$SPLIT_DIR/chnroute.txt" ] && wc -l < "$SPLIT_DIR/chnroute.txt" | tr -d ' ' || echo 0)"
+  echo "split_gfw_count=$([ -f "$SPLIT_DIR/gfwlist.domains" ] && wc -l < "$SPLIT_DIR/gfwlist.domains" | tr -d ' ' || echo 0)"
+  echo "split_cache_dir=$SPLIT_DIR"; }
 
 # ---- 精简内核按需拉取（RuiNyanRouter-Extras Releases） ----
 CORE_VERSION_DEFAULT="v1.19.36"
@@ -647,7 +873,8 @@ case "${1:-status}" in
         *) [ "$kb" -lt 10240 ] && echo "form=slim" || echo "form=full" ;; esac
     else echo "size_kb=0"; echo "form=none"; fi
     echo "running=$([ -n "$p" ] && echo 1 || echo 0)"; echo "pid=${p:-none}"
-    echo "mode=$(cfg_get mode rule)"; echo "allow_lan=$(cfg_get allow_lan 0)"
+    echo "mode=$(kernel_mode_get)"; echo "allow_lan=$(cfg_get allow_lan 0)"
+    split_status
     _sub="$(cfg_get subscription '')"; echo "subscription=${_sub:-none}"
     echo "core=$(cfg_get core none)"; echo "core_version=$(cfg_get core_version none)"
     echo "core_arch=$(cfg_get core_arch none)"; echo "core_dir=$(cfg_get core_dir /data/clash-bin)"
@@ -669,6 +896,7 @@ case "${1:-status}" in
           echo "订阅已存本地配置 600：$(mask_url "$3")（全文不回显、不入仓）";;
         *) echo "订阅要是 http(s) 链接。" >&2; exit 2;; esac ;;
       mode) do_mode "${3:-}" ;;
+      split-mode) do_split_mode "${3:-}" ;;
       bin) cfg_set bin "${3:-}"; echo "内核路径已设（自备二进制，来源校验自己核）。" ;;
       core) case "${3:-}" in
           mihomo-slim|sing-box-slim) cfg_set core "${3:-}"; echo "内核选 ${3:-}（install-core --confirm 拉取，订阅+单节点交互统一）。" ;;
@@ -679,7 +907,7 @@ case "${1:-status}" in
           on) cfg_set allow_lan 1; echo "代理口将绑局域网（allow-lan，重启/更新订阅后生效）。注意只靠防火墙挡公网，别做端口转发暴露它。" ;;
           off) cfg_set allow_lan 0; echo "代理口只绑回环（重启/更新订阅后生效）。" ;;
           *) echo "allow-lan 只认 on/off" >&2; exit 2;; esac ;;
-      *) echo "set 只认 subscription/mode/bin/allow-lan/core/core-version" >&2; exit 2;; esac ;;
+      *) echo "set 只认 subscription/mode/split-mode/bin/allow-lan/core/core-version" >&2; exit 2;; esac ;;
   install-core) shift; do_install_core "$@" ;;
   uninstall-core) shift; do_uninstall_core "$@" ;;
   update-subscription) do_update_sub ;;
@@ -752,7 +980,23 @@ case "${1:-status}" in
   logs) n="${2:-50}"; case "$n" in ''|*[!0-9]*) n=50;; esac
     if [ -f "$LOG_FILE" ]; then tail -n "$n" "$LOG_FILE"
     else echo "还没有内核日志（没启动过）。"; fi ;;
-  tick) tick_gate && do_update_sub ;;
+  split-gen) split_gen ;;
+  split-update) if split_gen; then [ "$(state_get split_applied 0)" = 1 ] && split_apply; else exit 1; fi ;;
+  split-apply) [ "${2:-}" = "--confirm" ] || { echo "split-apply 要 --confirm（真启用 ipset 分流，改防火墙+dnsmasq）。" >&2; exit 2; }
+    split_apply ;;
+  split-clear) split_clear ;;
+  split-status) split_status ;;
+  tick) if tick_gate; then
+      do_update_sub
+      # ipset 规则定时更新：hybrid 定时开关（enable）管，间隔 split_update_hours（默认24）
+      if [ "$(split_mode_get)" = ipset ]; then
+        _hrs="$(cfg_get split_update_hours 24)"; case "$_hrs" in ''|*[!0-9]*) _hrs=24;; esac
+        _last="$(state_get split_rules_epoch 0)"; case "$_last" in ''|*[!0-9]*) _last=0;; esac
+        if [ $(( $(now_epoch) - _last )) -ge $(( _hrs * 3600 )) ]; then
+          split_gen && [ "$(state_get split_applied 0)" = 1 ] && split_apply
+        fi
+      fi
+    fi ;;
   help|-h|--help) usage ;;
   *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac

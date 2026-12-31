@@ -304,16 +304,20 @@ home_host_json_cached() { # 地址展示缓存300秒先回旧值后台刷新（c
     printf '%s' "$_now" > "$_ts" 2>/dev/null
     printf '%s' "$_out"
 }
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card single-proxy extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
+# 顺序与前端 PAGE_TOOLS 同步（2027-01-01 排序审计）：按页拼接，合并隐藏项紧跟主卡
+# （device-watch/device-control/wol 在设备列表卡工具栏、log-center/cert-manager/
+# traffic-insight/update-sentinel/config-backup 并入主卡、notify-center 在提醒通道卡）；
+# opkg/fail2ban 此前漏登记（opkg 操作被判未知工具、fail2ban 工具页不露卡），一并补齐。
+TOOL_IDS="device-watch device-control wol topology parental-control presence mac-filter lan-sentinel wifi-qr connections traffic-stats traffic-insight net-monitor net-diag channel-scan ddns dns-record port-forward guest-ssid wifi-schedule dns-filter boost qos store-accel udp-relay exposure-audit vpn-client guest-portal wan-import clash-card single-proxy extras file-manager file-share backup-manager config-backup storage-clean usb-share git-sync cloud-sync config-rollback migrate pxe genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest opkg cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt firmware-api router-ssh firmware-update update-sentinel firmware-ssh-check notify-center"
 page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70个
     case "$1" in
-        devices) echo "extras device-watch topology wol device-control parental-control mac-filter" ;;
-        network) echo "extras wifi-qr channel-scan guest-ssid wifi-schedule guest-portal wan-import ddns dns-filter store-accel boost qos net-monitor traffic-stats connections exposure-audit port-forward udp-relay vpn-client" ;;
+        devices) echo "extras device-watch device-control wol topology parental-control presence mac-filter lan-sentinel" ;;
+        network) echo "extras wifi-qr connections traffic-stats traffic-insight net-monitor net-diag channel-scan ddns dns-record port-forward guest-ssid wifi-schedule dns-filter boost qos store-accel udp-relay exposure-audit vpn-client guest-portal wan-import" ;;
         proxy) echo "extras clash-card single-proxy" ;;
-        extras) echo "extras opkg" ;;
-        files) echo "extras file-manager storage-clean backup-manager file-share usb-share pxe config-backup git-sync cloud-sync config-rollback migrate" ;;
-        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch notify-center service-watchdog lan-sentinel presence update-sentinel traffic-insight family-home acme cert-manager fail2ban dns-record speedtest log-viewer log-center firmware-plus ssh-client shell-shortcuts autostart task-manager cron-manager custom-scripts scheduled-reboot led-control mqtt temp-alert power-notify firmware-ssh-check" ;;
-        config) echo "extras firmware-api firmware-update router-ssh" ;;
+        extras) echo "extras" ;;
+        files) echo "extras file-manager file-share backup-manager config-backup storage-clean usb-share git-sync cloud-sync config-rollback migrate pxe" ;;
+        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest opkg cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt" ;;
+        config) echo "extras firmware-api router-ssh firmware-update update-sentinel firmware-ssh-check notify-center" ;;
         *) echo "$TOOL_IDS" ;;
     esac
 }
@@ -332,7 +336,7 @@ tool_kind() { # 三类审计（2026-12-31）：manual=纯手动点按钮执行�
     # switch=真常驻服务（代理内核/中继/broker/快传），启用才拉起守护，保留开关；
     # special=单独状态。新增工具按此归类，别默认塞进 switch。
     case "$1" in
-        wol|wifi-qr|topology|log-viewer|connections|cron-manager|file-manager|migrate|storage-clean|task-manager|family-home) echo manual ;;
+        wol|wifi-qr|net-diag|topology|log-viewer|connections|cron-manager|file-manager|migrate|storage-clean|task-manager|family-home) echo manual ;;
         clash-card|single-proxy|udp-relay|mqtt|file-share) echo switch ;;
         router-ssh|web-ui) echo special ;;
         *) echo hybrid ;;
@@ -1016,9 +1020,9 @@ case "$action" in
                 need_post
                 tid="$(param tool)"; top="$(param op)"
                 a1="$(param arg1)"; a2="$(param arg2)"; a3="$(param arg3)"
-                a4="$(param arg4)"; a5="$(param arg5)"
+                a4="$(param arg4)"; a5="$(param arg5)"; a6="$(param arg6)"
                 case " $TOOL_IDS " in *" $tid "*) ;; *) fail 400 "未知工具" ;; esac
-                for _a in "$a1" "$a2" "$a3" "$a4" "$a5"; do
+                for _a in "$a1" "$a2" "$a3" "$a4" "$a5" "$a6"; do
                     _max=512
                     [ "$tid:$top" = "ssh-client:key-import" ] && [ "$_a" = "$a2" ] && _max=8192
                     [ "${#_a}" -le "$_max" ] || fail 400 "参数太长"
@@ -1034,8 +1038,8 @@ case "$action" in
                     guest-portal:enable|guest-portal:disable|guest-portal:apply|\
                     pxe:enable|pxe:disable|pxe:apply|\
                     guest-ssid:enable|guest-ssid:disable|guest-ssid:apply|guest-ssid:on|guest-ssid:off|\
-                    custom-scripts:enable|custom-scripts:disable|custom-scripts:run|custom-scripts:remove|\
-                    udp-relay:enable|udp-relay:disable|udp-relay:stop|udp-relay:restart|udp-relay:token-rotate|udp-relay:autostart-on|udp-relay:autostart-off|\
+                    custom-scripts:enable|custom-scripts:disable|custom-scripts:run|custom-scripts:remove|net-diag:dhcp-scan|\
+                    udp-relay:enable|udp-relay:disable|udp-relay:stop|udp-relay:restart|udp-relay:token-rotate|udp-relay:autostart-on|udp-relay:autostart-off|udp-relay:rule-remove|udp-relay:rule-disable|\
                     port-forward:enable|port-forward:disable|port-forward:add|port-forward:apply|\
                     scheduled-reboot:enable|scheduled-reboot:reboot-now|\
                     dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
@@ -1045,7 +1049,7 @@ case "$action" in
                     parental-control:enable|parental-control:disable|mac-filter:enable|mac-filter:disable|\
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
-                    clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
+                    clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|clash-card:split-apply|\
                     single-proxy:enable|single-proxy:start|single-proxy:remove-node|\
                     extras:install|extras:uninstall|extras:use-start|extras:use-stop|extras:use-run|\
                     device-control:limit|device-control:unblock|\
@@ -1090,6 +1094,9 @@ case "$action" in
                     firmware-ssh-check:enable|firmware-ssh-check:disable|firmware-ssh-check:check|firmware-ssh-check:record) set -- "$top" ;;
                     wifi-qr:generate) set -- html ;;
                     channel-scan:enable|channel-scan:disable|channel-scan:scan) set -- "$top" ;;
+                    net-diag:dns-check|net-diag:dns-speed) set -- "$top" "$a1" ;;
+                    net-diag:multi-egress|net-diag:dhcp-scan|net-diag:ipv6-info|net-diag:wifi-scan|net-diag:nat|net-diag:pppoe) set -- "$top" ;;
+                    net-diag:set-egress) set -- set egress-urls "$a1" ;;
                     traffic-stats:enable|traffic-stats:disable|traffic-stats:sample|traffic-stats:daily|traffic-stats:devices) set -- "$top" ;;
                     traffic-stats:setup-dry) set -- setup --dry-run ;;
                     traffic-stats:setup-confirm) set -- setup --confirm ;;
@@ -1146,6 +1153,12 @@ case "$action" in
                     udp-relay:set-addr) set -- set addr "$a1" ;;
                     udp-relay:set-target) set -- set target "${a1:-off}" ;;
                     udp-relay:set-allow) set -- set allow "${a1:-off}" ;;
+                    udp-relay:rules) set -- rules ;;
+                    udp-relay:rule-add) set -- rule-add "$a1" "$a2" "${a3:-off}" "${a4:-off}" "${a5:-per-connection}" "${a6:-0}" ;;
+                    udp-relay:rule-edit) set -- rule-edit "$a1" "$a2" "$a3" "${a4:-off}" "${a5:-off}" "${a6:-per-connection}" ;;
+                    udp-relay:rule-remove) set -- rule-remove "$a1" ;;
+                    udp-relay:rule-enable) set -- rule-enable "$a1" ;;
+                    udp-relay:rule-disable) set -- rule-disable "$a1" ;;
                     udp-relay:token-rotate) set -- token-rotate --confirm ;;
                     udp-relay:autostart-on) set -- autostart on --confirm ;;
                     udp-relay:autostart-off) set -- autostart off --confirm ;;
@@ -1209,6 +1222,12 @@ case "$action" in
                     clash-card:enable|clash-card:disable|clash-card:stop|clash-card:proxies|clash-card:nodes|clash-card:logs) set -- "$top" ;;
                     clash-card:set-subscription) set -- set subscription "$a1" ;;
                     clash-card:set-mode) set -- set mode "$a1" ;;
+                    clash-card:set-split-mode) set -- set split-mode "$a1" ;;
+                    clash-card:split-gen) set -- split-gen ;;
+                    clash-card:split-update) set -- split-update ;;
+                    clash-card:split-apply) set -- split-apply --confirm ;;
+                    clash-card:split-clear) set -- split-clear ;;
+                    clash-card:split-status) set -- split-status ;;
                     clash-card:update-subscription) set -- update-subscription ;;
                     clash-card:clear-subscription) set -- clear-subscription --confirm ;;
                     clash-card:start) set -- start --confirm ;;

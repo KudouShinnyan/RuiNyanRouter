@@ -16,6 +16,7 @@
 | hosts 编辑 | 网页配置页编辑，/data 持久 hosts 挂 dnsmasq addn-hosts（UCI 追加列表），保存前差异确认、校验+备份+回滚、关键域名保护；真机挂载重启待验 |
 | 提醒通道配置 | 网页配置页分组卡片 Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook，配置 600、掩码回显、测试发送，统一入口 notify.sh；真机真发待验 |
 | WiFi 信道扫描/优化建议 | `tools/channel-scan/`，只建议不自动改，真机待验 |
+| 网络诊断 | `tools/net-diag/`，纯手动无启用开关：DNS 劫持/泄露检查与测速、多出口对比（接口可配置）、DHCP 私接扫描（拼包+tcpdump 抓 OFFER，尽力实现没工具明说）、IPv6 有效期、WiFi 热点扫描、子网计算前端算；NAT/PPPoE 转调 Extras net-diag 二进制，没装明说去软件包装。灵感来源 Yumeyo23/NetInfoCheckerX（作者已允许复刻），真机待验 |
 | 每设备流量统计 | `tools/traffic-stats/`，接口计数+日统计，可选 iptables 记账链（硬件加速可能绕过），真机待验 |
 | 定时宽带测速 | `tools/speedtest/`，下载+延迟，iperf3 可选，真机待验 |
 | 来电/重启提醒 | `tools/power-notify/`，boot_id+心跳估停机时长，真机待验 |

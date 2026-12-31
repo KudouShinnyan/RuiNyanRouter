@@ -51,7 +51,7 @@ EOF
 }
 case "${1:-status}" in
   status) echo "tool=$TOOL"; echo "enabled=$(cfg enabled 0)"
-    echo "active_ip=$(st active_ip '')"; echo "expires=$(st expires 0)"
+    echo "active_ip=$(st active_ip '')"; echo "expires=$(st expires 0)"; _e=$(st expires 0); [ -n "$(st active_ip '')" ] && [ "$_e" -gt "$(date +%s)" ] 2>/dev/null && echo "active=1" || echo "active=0"
     echo "now=$(date +%s)"; echo "tc=$(command -v "$TC_BIN" >/dev/null 2>&1&&echo yes||echo no)"
     echo "total_kbps=$(cfg total_kbps 1000000) other_kbps=$(cfg other_kbps 20000)";;
   enable) kv_set "$CONF" enabled 1; echo "一键加速已启用（start 须确认）。";;

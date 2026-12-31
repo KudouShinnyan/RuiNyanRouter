@@ -9,7 +9,7 @@ CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}"
 CONF="$CONFIG_DIR/$TOOL.conf"
 EXTRAS_DIR="${EXTRAS_DIR:-/data/extras}"
-COMPONENTS="clash-mihomo sing-box adguardhome xray hysteria mosdns smartdns frp cloudflared easytier zerotier aria2 qbittorrent-nox transmission openlist filebrowser syncthing webdav shadowsocks-rust iperf3 tcpdump ttyd socat gost udpxy minidlna wireguard-tools mihoyo-helper wos-redeem subscribe-watch stock-watch router-diag smartmontools hdparm opkg udp-relay"
+COMPONENTS="clash-mihomo sing-box adguardhome xray hysteria mosdns smartdns frp cloudflared easytier zerotier aria2 qbittorrent-nox transmission openlist filebrowser syncthing webdav shadowsocks-rust iperf3 tcpdump ttyd socat gost udpxy minidlna wireguard-tools mihoyo-helper wos-redeem subscribe-watch stock-watch router-diag net-diag smartmontools hdparm opkg udp-relay"
 
 kv_get() {
     if [ -f "$1" ]; then
@@ -284,7 +284,7 @@ pkg_bin() { # <comp> -> 可执行路径
 }
 do_use() { action="$1"; comp="${2:-}"
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
-    case "$comp" in clash-mihomo|sing-box|xray|hysteria|shadowsocks-rust|gost|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay)
+    case "$comp" in clash-mihomo|sing-box|xray|hysteria|shadowsocks-rust|gost|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay|net-diag)
         [ "$action" = "use-status" ] || { echo "$comp 有专属卡（代理/工具/网络页），不在这里裸跑二进制，去专属卡操作。" >&2; return 1; } ;; esac
     [ -n "$(cfg_get "installed_$comp" '')" ] || { echo "$comp 还没装，先在软件包里装。" >&2; return 1; }
     mkdir -p "$STATE_DIR/extras" 2>/dev/null || true

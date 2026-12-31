@@ -3,6 +3,7 @@
 # 不碰真机、不联网。README 示例命令原样跑一遍。
 set -u
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT" || exit 1  # 后面大量相对路径检查，cwd 不在仓根会假 FAIL
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0
@@ -316,8 +317,9 @@ grep -q 'hasAll=it.id==="mihoyo-helper-group"' tools/web-ui/www/index.html \
     && grep -q 'data-all-op' tools/web-ui/www/index.html \
     && grep -q 'op+"-all"' tools/web-ui/www/index.html \
     && ok "web 米哈游全部tab共同操作寒霜无全部" || bad "web 米哈游全部tab共同操作寒霜无全部"
-grep -q 'extras:\["extras","opkg"\]' tools/web-ui/www/index.html \
-    && ok "web opkg移软件包页排序审计" || bad "web opkg移软件包页排序审计"
+grep -q 'extras:\["extras"\]' tools/web-ui/www/index.html \
+    && grep -q '"log-viewer","task-manager","speedtest","opkg"' tools/web-ui/www/index.html \
+    && ok "web opkg使用卡回工具页/软件包页只留装卸列表" || bad "web opkg使用卡回工具页"
 grep -q 'ouiLookup' tools/web-ui/www/index.html \
     && grep -q 'wireshark.org/download/automated/data/manuf.gz' tools/web-ui/www/index.html \
     && grep -q 'rr-oui' tools/web-ui/www/index.html \
@@ -1677,6 +1679,40 @@ if sh "$ROOT/tools/udp-relay/udp-relay.sh" migrate >/dev/null 2>&1; then
     bad "udp-relay migrate 须确认"; else ok "udp-relay migrate 须确认"; fi
 if sh "$ROOT/tools/udp-relay/udp-relay.sh" autostart on >/dev/null 2>&1; then
     bad "udp-relay autostart 须确认"; else ok "udp-relay autostart 须确认"; fi
+# udp-relay 规则列表：预置 DC 语音/添加/撞址拒绝/逐条启停/编辑/删除
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rules)"
+case "$out" in *"rule|dc-voice|Discord 语音|127.0.0.1:1057|||per-connection|"*)
+    ok "udp-relay 预置DC语音规则（旧配置迁移）" ;; *) bad "udp-relay 预置DC语音规则" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-add DNS固定 127.0.0.1:1058 8.8.8.8:53 off fixed 0)"
+case "$out" in *"规则已添加"*) ok "udp-relay rule-add" ;; *) bad "udp-relay rule-add" ;; esac
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-add 撞址 127.0.0.1:1057 off off per-connection 0 >/dev/null 2>&1; then
+    bad "udp-relay 规则撞址拒绝"; else ok "udp-relay 规则撞址拒绝"; fi
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-add 公网 8.8.8.8:1059 off off per-connection 0 >/dev/null 2>&1; then
+    bad "udp-relay 规则公网监听拒绝"; else ok "udp-relay 规则公网监听拒绝"; fi
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-enable r1)"
+case "$out" in *"已启"*) ok "udp-relay rule-enable 单条启动" ;; *) bad "udp-relay rule-enable 单条启动" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
+case "$out" in *"rules=2"*"rules_running=1"*) ok "udp-relay status 规则计数" ;; *) bad "udp-relay status 规则计数" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-edit r1 DNS固定 127.0.0.1:1058 1.1.1.1:53 off fixed)"
+case "$out" in *"规则已更新"*) ok "udp-relay rule-edit" ;; *) bad "udp-relay rule-edit" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rules)"
+case "$out" in *"rule|r1|DNS固定|127.0.0.1:1058|1.1.1.1:53||fixed|1|1|"*)
+    ok "udp-relay 编辑后单条重启仍在跑" ;; *) bad "udp-relay 编辑后单条重启仍在跑" ;; esac
+sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-disable r1 >/dev/null
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
+case "$out" in *"rules_running=0"*) ok "udp-relay rule-disable 单条停止" ;; *) bad "udp-relay rule-disable 单条停止" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" rule-remove r1)"
+case "$out" in *"规则已删除：DNS固定（r1）"*) ok "udp-relay rule-remove" ;; *) bad "udp-relay rule-remove" ;; esac
+grep -q 'udp-relay:rule-add' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && grep -q 'udp-relay:rules' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && grep -q 'data-relay-rules' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'relay-rules-modal' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'relay-rule-form-modal' "$ROOT/tools/web-ui/www/index.html" \
+    && ok "udp-relay 规则列表 api白名单+前端对话框" || bad "udp-relay 规则列表 api/前端"
+for _lang in en ja zh-TW; do
+    grep -q '"relayRules"' "$ROOT/tools/web-ui/www/lang/$_lang.json" || bad "udp-relay 规则四语 $_lang"
+done
+ok "udp-relay 规则四语词条"
 
 # port-forward：规则表/敏感端口/冲突/dry-run/默认关不apply
 out="$(sh "$ROOT/tools/port-forward/port-forward.sh" add web 18080 192.168.1.10 80 tcp)"
@@ -2069,22 +2105,48 @@ unset UCI_BIN WIFI_RELOAD_CMD FAKE_UCI2_STATE FAKE_UCI2_LOG OPENWRT_RELEASE_FILE
 
 # 终端独立入口 + 每卡只留一个保存设置
 grep -q 'id="terminal-entry"' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q 'id="terminal-entry-home"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'id="terminal-entry-home"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'openTerminalEntry' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'data-tool-card="terminal-entry"' "$ROOT/tools/web-ui/www/index.html" \
-    && ok "web 终端独立入口工具页+首页" || bad "web 终端独立入口工具页+首页"
+    && ok "web 终端入口只留工具页一处" || bad "web 终端入口只留工具页一处"
 grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'confirm(dict.terminalConfirm)' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/en.json" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端入口未开启走确认+四语" || bad "web 终端入口未开启走确认+四语"
-[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "3" ] \
+[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "4" ] \
+    && grep -q 'relay-rule-form-save").textContent=dict.saveSetting' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'player-form-save").textContent=dict.saveSetting' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'data-save-all' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 每卡最多一个保存设置按钮" || bad "web 每卡最多一个保存设置按钮"
+
+# 重复整合+开/关单切换（2027-01-01）：一个对象一个列表/一张卡，后端 op 不删
+grep -q 'MERGED_HIDDEN' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'devices:\["topology","parental-control","presence","mac-filter","lan-sentinel"\]' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'devToolbar' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'data-wake' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '"device-watch":{ops' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '"log-center":{fields' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"log-center"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="notify-timer"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'device-watch:check' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && grep -q 'log-center:list' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && ok "web 重复卡整合/设备列表工具栏/后端op保留" || bad "web 重复卡整合"
+grep -q '"@toggle","newNotify"' "$ROOT/tools/web-ui/www/index.html" || grep -q 'dict.newNotify' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"@toggle","bmAutoClean","auto_clean","auto-on","auto-off"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"@toggle","relayAutostart","autostart"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"@toggle","signinToggle","signin","signin-enable","signin-disable"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'id="mail-toggle"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q 'id="mail-enable"' "$ROOT/tools/web-ui/www/index.html" \
+    && ! grep -q '\["signin-enable","signinEnable"\],\["signin-disable"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'aria-pressed' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q '"newNotify"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"newNotify"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"newNotify"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "web 开关双按钮整合单切换/状态融进文案/四语" || bad "web 开关双按钮整合单切换"
 grep -q '| 工具 | 说明 |' "$ROOT/README.md" \
     && grep -q 'stoppedState' "$ROOT/tools/web-ui/www/index.html" \
     && ok "README无状态列卡片只留运行状态" || bad "README无状态列卡片只留运行状态"
@@ -2126,8 +2188,16 @@ echo "$1 $2 $3" >> "$CL_API_LOG"
 case "$2" in /version) echo '{"version":"test"}';; /proxies) echo '{"proxies":{"PROXY":{"now":"node-a"}}}';; *) echo '{}';; esac
 EOS
 chmod +x "$CL_T/api.sh"
+cat > "$CL_T/split-fetch.sh" <<'EOS'
+#!/bin/sh
+case "$1" in *chnroutes*) printf '1.0.1.0/24\n1.0.2.0/23\n# c\nbad\n' ;;
+*) printf '[AutoProxy]\n||example.com\n@@||allowed.example.com\n|https://foo.example.net/x\n' | base64 ;;
+esac
+EOS
+chmod +x "$CL_T/split-fetch.sh"
 clash_run(){ CLASH_BIN="$CL_T/clash-bin/mihomo" CLASH_FETCH_CMD="$CL_T/fetch.sh" \
   CLASH_API_CMD="$CL_T/api.sh" CL_API_LOG="$CL_T/api.log" \
+  RUINYAN_SPLIT_DIR="$CL_T/split-ram" CLASH_SPLIT_FETCH_CMD="$CL_T/split-fetch.sh" \
   RUINYAN_ROUTER_CONFIG="$CL_T/cfg" RUINYAN_ROUTER_STATE="$CL_T/state" \
   RUINYAN_ROUTER_LOG="$CL_T/log" sh "$ROOT/tools/clash-card/clash-card.sh" "$@"; }
 out="$(clash_run status)"
@@ -2189,6 +2259,39 @@ grep -q 'clash-card' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q '"tool-clash-card"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'clash-card' "$ROOT/README.md" && grep -q 'clash-card' "$ROOT/docs/tools-status.md" \
   && ok "clash 网页卡+四语+README 同步" || bad "clash 网页卡+四语+README 同步"
+# clash 分流模式：默认全代理/ipset生成不启用/切回撤/前端下拉+api白名单+四语
+out="$(clash_run status)"
+echo "$out" | grep -q '^split_mode=global' && echo "$out" | grep -q '^mode=global' \
+  && ok "clash 分流默认全代理" || bad "clash 分流默认全代理"
+clash_run set split-mode ipset >/dev/null \
+  && grep -q '^redir-port: 7892' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q '^mode: global' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'ipset=/example.com/rr_gfw' "$CL_T/split-ram/dnsmasq-ipset.conf" \
+  && grep -q 'nftset=/example.com/4#inet#rr_split#rr_gfw' "$CL_T/split-ram/dnsmasq-nftset.conf" \
+  && grep -q 'add rr_chn 1.0.1.0/24' "$CL_T/split-ram/ipset.restore" \
+  && grep -q 'RR_SPLIT' "$CL_T/split-ram/iptables-apply.sh" \
+  && grep -q 'table inet rr_split' "$CL_T/split-ram/nft-apply.nft" \
+  && clash_run split-status | grep -q '^split_applied=0' \
+  && clash_run split-status | grep -q '^split_chn_count=2' \
+  && ok "clash ipset分流生成 dnsmasq/ipset/iptables/nft 只生成不启用" || bad "clash ipset分流生成"
+clash_run split-apply >/dev/null 2>&1; [ $? -ne 0 ] \
+  && clash_run set split-mode rule >/dev/null \
+  && grep -q '^mode: rule' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q '^redir-port' "$CL_T/state/clash-card/config.yaml" \
+  && clash_run set split-mode global >/dev/null \
+  && clash_run split-clear | grep -q '没启用' \
+  && ok "clash split-apply须确认/切订阅规则撤redir/切回全代理" || bad "clash 分流切换撤规则"
+grep -q '\[\["global","splitGlobal"\],\["ipset","splitIpset"\],\["rule","splitRule"\]\]' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'SPLIT_MODE_DEFAULT="global"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'SPLIT_MODE_DEFAULT="global"' "$ROOT/tools/clash-card/clash-card.sh" \
+  && grep -q 'set-split-mode' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'clash-card:set-split-mode' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'clash-card:split-apply' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"fieldSplitMode"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"fieldSplitMode"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"fieldSplitMode"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'ipset轻量分流' "$ROOT/tools/clash-card/README.md" \
+  && ok "clash 分流下拉默认全代理+api白名单+四语+README" || bad "clash 分流前端/api/四语"
 ! grep -rq 'PLACEHOLDER1234' "$ROOT/tools/clash-card" "$ROOT/README.md" \
   && grep -q '订阅不入仓' "$ROOT/tools/clash-card/README.md" \
   && ok "clash 订阅不入仓（仓内只有占位）" || bad "clash 订阅不入仓（仓内只有占位）"
@@ -2333,7 +2436,7 @@ grep -q 'TOP_PAGES=\["home","devices","network","proxy","extras","files","tools"
   && grep -q 'groupWan' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'field-row' "$ROOT/tools/web-ui/www/index.html" \
   && ok "无网页界面重复卡+配置表单预填现有值" || bad "无网页界面重复卡+配置表单预填现有值"
-grep -q '"mode","fieldClashMode","select"' "$ROOT/tools/web-ui/www/index.html" \
+grep -q '"splitmode","fieldSplitMode","select",SPLIT_MODE_DEFAULT' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'data-show-field' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'syncFieldShow' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"@act"' "$ROOT/tools/web-ui/www/index.html" \
@@ -2521,7 +2624,9 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'acme:issue' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'fail2ban:scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && grep -q '"acme","cert-manager","dns-record","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"acme","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"cert-manager"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"ddns","dns-record"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'smartmontools hdparm' "$ROOT/tools/extras/extras.sh" \
   && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
@@ -2550,9 +2655,49 @@ assert '<details class="notify-group card" id="notify-details"><summary>' in s
 assert 'notifyExpand' in s and 'notify-enabled-count' in s
 assert s.index('id="cards-config"') < s.index('id="notify-details"') < s.index('id="rr-uninstall"') < s.index('data-i18n="aboutTitle"')
 assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc-enabled"') < s.index('id="wh-enabled"')
-assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","topology","wol"' in s
+assert 'tools:["genshin-helper"' in s and 'devices:["topology","parental-control","presence","mac-filter","lan-sentinel"]' in s
 assert '"qbittorrent-nox":"files"' in s and 'PKG_DEDICATED' in s and 'PKG_ONESHOT' in s and 'use-run' in s
 assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
+PYEOF
+# 排序审计同步（2027-01-01）：前端 PAGE_TOOLS 与 api page_tool_ids/TOOL_IDS
+# 两边顺序锁死——api 每页=extras(数据)+前端顺序，合并隐藏项紧跟主卡/工具栏；
+# opkg 须在 TOOL_IDS（否则操作判未知工具）、fail2ban 须在 tools 页（否则不露卡）。
+python3 - "$ROOT/tools/web-ui/www/index.html" "$ROOT/tools/web-ui/www/cgi-bin/api.sh" <<'PYEOF' && ok "各页排序审计 前端/api顺序同步+opkg/fail2ban补登记" || bad "排序同步"
+import re,sys
+html,api=open(sys.argv[1]).read(),open(sys.argv[2]).read()
+m=re.search(r'const PAGE_TOOLS=\{(.*?)\};',html,re.S)
+pages={pm.group(1):re.findall(r'"([\w-]+)"',pm.group(2)) for pm in re.finditer(r'(\w+):\[([^\]]*)\]',m.group(1))}
+expected={
+ "devices":["topology","parental-control","presence","mac-filter","lan-sentinel"],
+ "network":["wifi-qr","connections","traffic-stats","net-monitor","net-diag","channel-scan","ddns","dns-record","port-forward","guest-ssid","wifi-schedule","dns-filter","boost","qos","store-accel","udp-relay","exposure-audit","vpn-client","guest-portal","wan-import"],
+ "proxy":["clash-card","single-proxy"],
+ "extras":["extras"],
+ "files":["file-manager","file-share","backup-manager","storage-clean","usb-share","git-sync","cloud-sync","config-rollback","migrate","pxe"],
+ "tools":["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","log-viewer","task-manager","speedtest","opkg","cron-manager","autostart","ssh-client","shell-shortcuts","family-home","service-watchdog","temp-alert","power-notify","scheduled-reboot","led-control","custom-scripts","acme","fail2ban","firmware-plus","mqtt"],
+ "config":["firmware-api","router-ssh","firmware-update","firmware-ssh-check"]}
+assert pages==expected, pages
+hidden={"device-watch","device-control","wol","log-center","cert-manager",
+ "traffic-insight","update-sentinel","notify-center","config-backup"}
+fn=re.search(r'page_tool_ids\(\) \{.*?^\}',api,re.S|re.M).group(0)
+api_pages={pm.group(1):pm.group(2).split() for pm in re.finditer(r'(\w+)\) echo "([^"]*)"',fn)}
+for page,ids in expected.items():
+    a=api_pages[page]
+    assert a[0]=="extras", (page,a)
+    assert [i for i in a if i not in hidden and i!="extras"]==[i for i in ids if i!="extras"], (page,a)
+# 合并隐藏项在对应页、且紧跟主卡（设备三件套在工具栏区、notify 在提醒通道区垫后）
+assert api_pages["devices"][1:4]==["device-watch","device-control","wol"]
+for main,sub,page in [("traffic-stats","traffic-insight","network"),
+ ("backup-manager","config-backup","files"),("log-viewer","log-center","tools"),
+ ("acme","cert-manager","tools"),("firmware-update","update-sentinel","config")]:
+    a=api_pages[page]; assert a[a.index(main)+1]==sub,(page,main,sub)
+assert api_pages["config"][-1]=="notify-center"
+tool_ids=re.search(r'TOOL_IDS="([^"]*)"',api).group(1).split()
+assert len(tool_ids)==len(set(tool_ids))
+assert set(tool_ids)==set(sum(expected.values(),[]))|hidden
+assert "opkg" in tool_ids and "fail2ban" in api_pages["tools"]
+# 已启用靠前机制不动：on/off 分组+未启用折叠仍在
+assert 'const on=shown.filter(it=>it.enabled||it.kind==="manual"||it.kind==="hybrid"' in html
+assert 'data-lazy-fold' in html
 PYEOF
 # opkg 服务 + 统一自启 + 任务管理器
 SVC_T="$(mktemp -d)"; mkdir -p "$SVC_T/cfg/extras/opkg/root/etc/init.d" "$SVC_T/cfg/extras/opkg/root/etc/config" "$SVC_T/cfg/extras/opkg/root/usr/bin"
@@ -2621,7 +2766,7 @@ sh "$ROOT/tools/wan-import/wan-import.sh" apply --dry-run | grep -q 'password=\*
 sh "$ROOT/tools/store-accel/store-accel.sh" status | grep -q 'apps.apple.com' && b4=1 || b4=0
 [ "$b1" = 1 ] && [ "$b2" != 0 ] && [ "$b3" = 1 ] && [ "$b4" = 1 ] \
   && printf '%s' "$out" | grep -q 'password=testpass' \
-  && grep -q '"store-accel","boost","qos"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"boost","qos","store-accel"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"tool-boost"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-wan-import"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q 'boost:enable' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
@@ -2851,8 +2996,155 @@ printf '%s' "$out" | grep -q 'mirror=official' \
   && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/zh-TW.json \
   && ok "opkg 镜像源列表默认官方切换生成配置" || bad "opkg 镜像源"
 rm -rf "$MIR_T"
-echo "selftest: $PASS passed, $FAIL failed"
-[ "$FAIL" = "0" ]
+
+# --- net-diag 网络诊断（manual 纯手动，无启用开关）---
+ND_T="$(mktemp -d)"; mkdir -p "$ND_T/cfg" "$ND_T/bin"
+printf 'nameserver 192.168.31.1\n' > "$ND_T/resolv.conf"
+cat > "$ND_T/bin/nslookup" <<'NDEOF'
+#!/bin/sh
+case "$1" in
+  *.invalid)
+    if [ -n "${2:-}" ]; then echo "** server can't find $1: NXDOMAIN"
+    else printf 'Server: 192.168.31.1\nAddress: 192.168.31.1#53\n\nName: %s\nAddress: 6.6.6.6\n' "$1"; fi ;;
+  *) printf 'Server: x\nAddress: 192.168.31.1#53\n\nName: %s\nAddress: 1.2.3.4\n' "$1" ;;
+esac
+NDEOF
+cat > "$ND_T/bin/curl" <<'NDEOF'
+#!/bin/sh
+echo 203.0.113.7
+NDEOF
+cat > "$ND_T/bin/ip" <<'NDEOF'
+#!/bin/sh
+case "$*" in
+  "-6 addr show") cat <<'IPOUT'
+2: br-lan: <BROADCAST,MULTICAST,UP> mtu 1500 state UP
+    inet6 2408:1234::1/64 scope global dynamic mngtmpaddr
+       valid_lft 3600sec preferred_lft 1800sec
+    inet6 fe80::1/64 scope link
+       valid_lft forever preferred_lft forever
+IPOUT
+    ;;
+  "-6 route show default") echo "default via fe80::1 dev br-lan proto ra metric 1024" ;;
+esac
+NDEOF
+cat > "$ND_T/bin/net-diag-bin" <<'NDEOF'
+#!/bin/sh
+echo "fake-net-diag $*"
+NDEOF
+chmod +x "$ND_T/bin/"*
+ND_ENV="RUINYAN_ROUTER_CONFIG=$ND_T/cfg RESOLV_CONF=$ND_T/resolv.conf NSLOOKUP_BIN=$ND_T/bin/nslookup CURL_BIN=$ND_T/bin/curl IP_BIN=$ND_T/bin/ip"
+[ -f tools/net-diag/net-diag.sh ] && sh -n tools/net-diag/net-diag.sh \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh status | grep -q '^kind=manual' \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh help | grep -q 'dns-check' \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh help | grep -q 'dhcp-scan' \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh help | grep -q 'pppoe' \
+  && ! env $ND_ENV sh tools/net-diag/net-diag.sh enable >/dev/null 2>&1 \
+  && ok "net-diag 脚本存在/status manual/子命令齐/无 enable 开关" || bad "net-diag 基本"
+out="$(env $ND_ENV sh tools/net-diag/net-diag.sh dns-check www.baidu.com)"
+printf '%s' "$out" | grep -q '没看出劫持' \
+  && printf '%s' "$out" | grep -q '不存在域名被系统 DNS 返回了 IP' \
+  && printf '%s' "$out" | grep -q '私网地址' \
+  && ok "net-diag dns-check 对比/不存在域名劫持/出口提示" || bad "net-diag dns-check"
+out="$(env $ND_ENV sh tools/net-diag/net-diag.sh dns-speed www.baidu.com 223.5.5.5 8.8.8.8)"
+printf '%s' "$out" | grep -q '最快：' \
+  && ok "net-diag dns-speed 计时选最快" || bad "net-diag dns-speed"
+out="$(env $ND_ENV sh tools/net-diag/net-diag.sh multi-egress)"
+printf '%s' "$out" | grep -q '出口一致' \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh set egress-urls https://example.com/ip >/dev/null \
+  && env $ND_ENV sh tools/net-diag/net-diag.sh status | grep -q '^egress_urls=https://example.com/ip' \
+  && ok "net-diag multi-egress 对比/接口可配置" || bad "net-diag multi-egress"
+cat > "$ND_T/dhcp.txt" <<'NDEOF'
+IP 192.168.31.1.bootps > 255.255.255.255.bootpc: BOOTP/DHCP, Reply, length 300
+    Your-IP 192.168.31.50
+    DHCP-Message Option 53, length 1: Offer
+    Server-ID Option 54, length 4: 192.168.31.1
+IP 192.168.31.2.bootps > 255.255.255.255.bootpc: BOOTP/DHCP, Reply, length 300
+    Your-IP 192.168.31.60
+    DHCP-Message Option 53, length 1: Offer
+    Server-ID Option 54, length 4: 192.168.31.2
+NDEOF
+out="$(env $ND_ENV DHCP_CAPTURE_FILE="$ND_T/dhcp.txt" sh tools/net-diag/net-diag.sh dhcp-scan)"
+printf '%s' "$out" | grep -q '192.168.31.1 -> 192.168.31.50' \
+  && printf '%s' "$out" | grep -q '疑似有私接' \
+  && ! env $ND_ENV TCPDUMP_BIN=/nonexistent-tcpdump sh tools/net-diag/net-diag.sh dhcp-scan >/dev/null 2>&1 \
+  && ok "net-diag dhcp-scan 解析 OFFER/双服务器疑似私接/没 tcpdump 明说" || bad "net-diag dhcp-scan"
+out="$(env $ND_ENV sh tools/net-diag/net-diag.sh ipv6-info)"
+printf '%s' "$out" | grep -q 'valid_lft=3600sec' \
+  && printf '%s' "$out" | grep -q '全球单播' \
+  && printf '%s' "$out" | grep -q '默认路由' \
+  && ok "net-diag ipv6-info 地址/有效期/默认路由" || bad "net-diag ipv6-info"
+cat > "$ND_T/iw.txt" <<'NDEOF'
+BSS aa:bb:cc:dd:ee:01(on wlan0)
+	freq: 2437
+	signal: -50.00 dBm
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	SSID: HomeWiFi
+	RSN:	 * Version: 1
+BSS aa:bb:cc:dd:ee:02(on wlan0)
+	freq: 2412
+	signal: -80.00 dBm
+	capability: ESS ShortSlotTime (0x0401)
+	SSID: OpenNet
+NDEOF
+cat > "$ND_T/iwinfo.txt" <<'NDEOF'
+Cell 01 - Address: AA:BB:CC:DD:EE:03
+          ESSID: "Neighbor5G"
+          Mode: Master  Channel: 36
+          Signal: -60 dBm  Quality: 50/70
+          Encryption: WPA2 PSK (CCMP)
+NDEOF
+out="$(env $ND_ENV IW_SCAN_FILE="$ND_T/iw.txt" sh tools/net-diag/net-diag.sh wifi-scan)"
+printf '%s' "$out" | grep -q 'HomeWiFi' \
+  && printf '%s' "$out" | grep -q 'WPA2' \
+  && printf '%s' "$out" | grep -q '开放' \
+  && printf '%s' "$out" | grep -q '拥堵' \
+  && env $ND_ENV IWINFO_SCAN_FILE="$ND_T/iwinfo.txt" sh tools/net-diag/net-diag.sh wifi-scan | grep -q 'Neighbor5G' \
+  && ok "net-diag wifi-scan iw/iwinfo 解析+信道拥堵" || bad "net-diag wifi-scan"
+! env $ND_ENV EXTRAS_DIR="$ND_T/no-extras" sh tools/net-diag/net-diag.sh nat >/dev/null 2>&1 \
+  && env $ND_ENV EXTRAS_DIR="$ND_T/no-extras" sh tools/net-diag/net-diag.sh nat 2>&1 | grep -q '去软件包装' \
+  && env $ND_ENV NET_DIAG_BIN="$ND_T/bin/net-diag-bin" sh tools/net-diag/net-diag.sh pppoe | grep -q 'fake-net-diag pppoe' \
+  && ok "net-diag nat/pppoe 没装明说去软件包装/装了转调二进制" || bad "net-diag nat/pppoe"
+grep -q 'net-monitor net-diag channel-scan' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'network) echo "extras wifi-qr connections traffic-stats traffic-insight net-monitor net-diag' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'wol|wifi-qr|net-diag|topology' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'net-diag:dns-check|net-diag:dns-speed' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'net-diag:multi-egress|net-diag:dhcp-scan|net-diag:ipv6-info|net-diag:wifi-scan|net-diag:nat|net-diag:pppoe' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'net-diag:set-egress' tools/web-ui/www/cgi-bin/api.sh \
+  && ok "net-diag api TOOL_IDS/network页/manual归类/白名单各op" || bad "net-diag api 接入"
+grep -q '"net-diag":{fields:\[\["domain","fieldNdDomain"' tools/web-ui/www/index.html \
+  && grep -q '\["prefix","fieldNdPrefix","number","24"\]' tools/web-ui/www/index.html \
+  && grep -q '\["@subnet","ndSubnet"\]' tools/web-ui/www/index.html \
+  && grep -q '"net-diag","channel-scan","ddns"' tools/web-ui/www/index.html \
+  && grep -q '"tool-net-diag"' tools/web-ui/www/index.html \
+  && grep -q '"tool-net-diag"' tools/web-ui/www/lang/en.json \
+  && grep -q '"tool-net-diag"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"tool-net-diag"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q '"ndSubnet"' tools/web-ui/www/lang/en.json \
+  && grep -q '"ndSubnet"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"ndSubnet"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q '"subnetBad"' tools/web-ui/www/lang/en.json \
+  && grep -q '"subnetBad"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"subnetBad"' tools/web-ui/www/lang/zh-TW.json \
+  && ok "net-diag 前端卡片/子网字段/network顺序/i18n四语键" || bad "net-diag 前端/i18n"
+if command -v node >/dev/null 2>&1; then node - tools/web-ui/www/index.html <<'NODEEOF' && ok "net-diag 子网计算纯JS逻辑" || bad "net-diag 子网计算"
+const fs=require('fs');const s=fs.readFileSync(process.argv[2],'utf8');
+eval(s.match(/function subnetCalc[\s\S]*?\n}/)[0]);
+const r=subnetCalc('192.168.31.1','24');
+if(r.network!=='192.168.31.0'||r.broadcast!=='192.168.31.255'||r.first!=='192.168.31.1'||r.last!=='192.168.31.254'||r.mask!=='255.255.255.0'||r.count!==256)process.exit(1);
+if(subnetCalc('10.0.0.5',30).network!=='10.0.0.4')process.exit(1);
+if(subnetCalc('999.1.1.1',24)!==null||subnetCalc('1.2.3.4',33)!==null)process.exit(1);
+NODEEOF
+else grep -q 'function subnetCalc' tools/web-ui/www/index.html && ok "net-diag 子网计算(无node只查函数在)" || bad "net-diag 子网计算"; fi
+grep -q '灵感来源' README.md \
+  && grep -q 'Yumeyo23/NetInfoCheckerX](https://github.com/Yumeyo23/NetInfoCheckerX)' README.md \
+  && grep -q '作者已允许复刻' README.md \
+  && grep -q 'tools/net-diag/' docs/tools-status.md \
+  && grep -q 'router-diag net-diag smartmontools' tools/extras/extras.sh \
+  && ok "net-diag README灵感来源表链接/tools-status/Extras组件清单" || bad "net-diag 文档同步"
+rm -rf "$ND_T"
 
 # firmware-plus 固件交互地基
 [ -f tools/firmware-plus/firmware-plus.sh ] && grep -q "confirm window" tools/firmware-plus/firmware-plus.sh && grep -q firmware-plus tools/web-ui/www/cgi-bin/api.sh && ok "firmware-plus 回滚/注册表/钩子" || bad "firmware-plus"
+
+echo "selftest: $PASS passed, $FAIL failed"
+[ "$FAIL" = "0" ]
