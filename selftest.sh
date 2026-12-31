@@ -1393,6 +1393,36 @@ env RUINYAN_INSTALL_DIR="$TMP/install2" RUINYAN_CRONTAB_FILE="$TMP/crontab" UCI_
 grep -q 'rr-uninstall' "$ROOT/tools/web-ui/www/index.html" && grep -q 'uninstall-router' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
     && ok "uninstall 网页入口" || bad "uninstall 网页入口"
 
+# 恢复出厂：dry-run/无确认拒绝/二次确认/清配置保程序与 Tailscale/SSH 标记不动
+mkdir -p "$TMP/factory/tools/file-share" "$TMP/factory/tools/web-ui" "$TMP/factory/config" \
+         "$TMP/factory/state" "$TMP/factory/custom" "$TMP/factory/backup"
+cp "$ROOT/ruinyan-router.sh" "$TMP/factory/ruinyan-router.sh"
+printf '#!/bin/sh\necho disabled >> "$UNINSTALL_LOG"\n' > "$TMP/factory/tools/file-share/file-share.sh"
+printf '#!/bin/sh\necho "web $1" >> "$UNINSTALL_LOG"\n' > "$TMP/factory/tools/web-ui/web-ui.sh"
+echo "secret=1" > "$TMP/factory/config/notify.conf"
+echo x > "$TMP/factory/state/s"; echo x > "$TMP/factory/custom/c"; echo x > "$TMP/factory/backup/b"
+printf '0 3 * * * /bin/true # system\n* * * * * sh x tick # RuiNyanRouter tool:file-share\n' > "$TMP/crontab2"
+out="$(env RUINYAN_INSTALL_DIR="$TMP/factory" sh "$TMP/factory/ruinyan-router.sh" factory-reset --dry-run)"
+case "$out" in *Tailscale*dry-run*) ok "factory-reset dry-run";; *) bad "factory-reset dry-run";; esac
+if env RUINYAN_INSTALL_DIR="$TMP/factory" sh "$TMP/factory/ruinyan-router.sh" factory-reset >/dev/null 2>&1; then
+    bad "factory-reset 无确认拒绝"; else ok "factory-reset 无确认拒绝"; fi
+if env RUINYAN_INSTALL_DIR="$TMP/factory" sh "$TMP/factory/ruinyan-router.sh" factory-reset --confirm >/dev/null 2>&1; then
+    bad "factory-reset 二次确认"; else ok "factory-reset 二次确认"; fi
+env RUINYAN_INSTALL_DIR="$TMP/factory" RUINYAN_ROUTER_CONFIG="$TMP/factory/config" RUINYAN_CRONTAB_FILE="$TMP/crontab2" \
+    UCI_BIN="$TMP/toolbin/uci" DNSMASQ_INIT=/bin/true RUINYAN_FACTORY_NO_RESTART=1 \
+    sh "$TMP/factory/ruinyan-router.sh" factory-reset --confirm --confirm-delete-config >/dev/null
+[ -f "$TMP/factory/ruinyan-router.sh" ] && [ ! -e "$TMP/factory/config/notify.conf" ] \
+    && [ ! -e "$TMP/factory/state" ] && [ ! -e "$TMP/factory/custom" ] && [ ! -e "$TMP/factory/backup" ] \
+    && ok "factory-reset 清配置保程序" || bad "factory-reset 清配置保程序"
+grep -q "system" "$TMP/crontab2" && ! grep -q "RuiNyanRouter tool" "$TMP/crontab2" \
+    && grep -q "web reset-password" "$UNINSTALL_LOG" && grep -q "web enable" "$UNINSTALL_LOG" \
+    && ok "factory-reset cron+网页回默认" || bad "factory-reset cron+网页回默认"
+grep -q 'rr-factory' "$ROOT/tools/web-ui/www/index.html" && grep -q 'factory-reset' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+    && grep -q '"rrFactoryTitle"' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q '"rrFactoryTitle"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q '"rrFactoryTitle"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "factory-reset 网页入口四语" || bad "factory-reset 网页入口四语"
+
 # guest-portal：gen/redeem/重复兑换拒绝/apply dry-run
 code="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" gen 1 24)"
 [ -n "$code" ] && ok "guest gen" || bad "guest gen"

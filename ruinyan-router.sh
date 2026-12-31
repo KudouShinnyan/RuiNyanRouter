@@ -54,6 +54,11 @@ usage() {
                         默认保留 config/state/custom/备份，--purge 连配置全删
                         （须再加 --confirm-delete-config）。Tailscale 本体与
                         SSH 自动恢复保留不动。
+  factory-reset [--dry-run] --confirm --confirm-delete-config
+                        恢复出厂：停全部工具、摘定时、卸 hosts 挂载，
+                        清空 config/state/custom/备份（程序与已装软件包
+                        保留），网页回默认开/默认密码 ruinyan/端口
+                        18080 并重启。Tailscale 与 SSH 自动恢复不动。
   help                  本说明
 EOF
 }
@@ -111,7 +116,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -154,6 +159,101 @@ do_uninstall() {
         echo "已卸干净：$install_dir 全部删除。"
     fi
     echo "卸载完成。Tailscale 与 SSH 自动恢复保留，如需一并卸走各自的卸载。"
+}
+
+
+do_factory_reset() {
+    confirm=0; purge_confirm=0; dry=0
+    for a in "$@"; do
+        case "$a" in
+            --confirm) confirm=1 ;;
+            --confirm-delete-config) purge_confirm=1 ;;
+            --dry-run) dry=1 ;;
+            *) echo "未知参数：$a（用法: factory-reset [--dry-run] --confirm --confirm-delete-config）" >&2; return 2 ;;
+        esac
+    done
+    install_dir="${RUINYAN_INSTALL_DIR:-$SELF_DIR}"
+    case "$install_dir" in ''|/|/data|/etc|/usr|/tmp)
+        echo "安装目录异常（$install_dir），拒绝恢复出厂。" >&2; return 2 ;; esac
+    if [ ! -f "$install_dir/ruinyan-router.sh" ] && [ ! -d "$install_dir/tools" ]; then
+        echo "$install_dir 不像 RuiNyanRouter 安装目录（没管理器/工具目录），拒绝恢复出厂。" >&2; return 2
+    fi
+    config_dir="${RUINYAN_ROUTER_CONFIG:-$install_dir/config}"
+    case "$config_dir" in ''|/|/data|/etc|/usr|/tmp|"$install_dir")
+        echo "配置目录异常（$config_dir），拒绝恢复出厂。" >&2; return 2 ;; esac
+    crontab_file="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
+    echo "恢复 RuiNyanRouter 出厂设置（$install_dir）："
+    echo "  1. 停全部工具服务（网页界面除外，最后重启回默认）"
+    echo "  2. 摘 crontab 里带 RuiNyanRouter 标记的定时行（系统行保留）"
+    echo "  3. 卸 dnsmasq hosts 挂载（我们的 hosts + DNS 过滤表）并重启 dnsmasq"
+    echo "  4. 清空 config/state/custom/备份（工具配置、提醒通道、hosts、"
+    echo "     登记数据、自定义脚本、备份全删，不可恢复）"
+    echo "  5. 网页界面回默认：开、密码 ruinyan、端口 18080、首次向导重开，并重启"
+    echo "  程序文件与已装软件包保留；Tailscale 本体与 SSH 自动恢复"
+    echo "  （/data/router-ssh）不动，避免断联锁门外。"
+    if [ "$dry" = "1" ]; then echo "[dry-run] 只看计划，没动任何东西。"; return 0; fi
+    if [ "$confirm" != "1" ]; then
+        echo "没带 --confirm，不恢复出厂。确认要清再加 --confirm。" >&2; return 2
+    fi
+    if [ "$purge_confirm" != "1" ]; then
+        echo "清空配置不可恢复，须再加 --confirm-delete-config 二次确认。" >&2; return 2
+    fi
+    # 1. 停工具（不含网页界面与 Tailscale 卡：前者最后重启，后者不动）
+    for t in file-share mqtt device-control guest-portal dns-filter pxe \
+             net-monitor device-watch config-backup power-notify temp-alert \
+             exposure-audit firmware-ssh-check channel-scan ddns speedtest \
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client; do
+        script="$install_dir/tools/$t/$t.sh"
+        [ -f "$script" ] || continue
+        [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
+        sh "$script" disable >/dev/null 2>&1 || true
+    done
+    echo "工具服务已停。"
+    # 2. cron 标记行
+    if [ -f "$crontab_file" ] && grep -qF '# RuiNyanRouter tool:' "$crontab_file" 2>/dev/null; then
+        cron_tmp="$crontab_file.ruinyan-tmp.$$"
+        grep -vF '# RuiNyanRouter tool:' "$crontab_file" > "$cron_tmp" 2>/dev/null || true
+        cat "$cron_tmp" > "$crontab_file" 2>/dev/null && echo "cron 定时行已摘。" || echo "cron 写失败，标记行需手动清。"
+        rm -f "$cron_tmp"
+    else
+        echo "cron 无 RuiNyanRouter 标记行。"
+    fi
+    # 3. hosts 挂载
+    uci_bin="${UCI_BIN:-uci}"; dnsmasq_init="${DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
+    if command -v "$uci_bin" >/dev/null 2>&1; then
+        "$uci_bin" del_list "dhcp.@dnsmasq[0].addnhosts=$config_dir/hosts" 2>/dev/null
+        "$uci_bin" del_list "dhcp.@dnsmasq[0].addnhosts=$config_dir/dns-filter.hosts" 2>/dev/null
+        "$uci_bin" commit dhcp 2>/dev/null
+        [ -x "$dnsmasq_init" ] && "$dnsmasq_init" restart >/dev/null 2>&1
+        echo "hosts 挂载已卸，dnsmasq 已重启。"
+    else
+        echo "没找到 uci，hosts 挂载没卸（文件删了挂载指向空文件不影响解析）。"
+    fi
+    # 4. 清配置（只清我们自己的；Tailscale/SSH 目录不在这里）
+    rm -rf "$config_dir" "$install_dir/state" "$install_dir/custom" \
+           "$install_dir/backup" /tmp/ruinyan-share
+    rm -rf "${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}/web-sessions" \
+           "${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}/web-session"
+    mkdir -p "$config_dir" && chmod 700 "$config_dir" 2>/dev/null
+    echo "配置已清空。"
+    # 5. 网页回默认并重启（测试可 RUINYAN_FACTORY_NO_RESTART=1 跳过重启）
+    web_script=""
+    for cand in "$install_dir/tools/web-ui/web-ui.sh" "$install_dir/web-ui/web-ui.sh"; do
+        [ -f "$cand" ] && { web_script="$cand"; break; }
+    done
+    if [ -n "$web_script" ]; then
+        RUINYAN_ROUTER_CONFIG="$config_dir" sh "$web_script" reset-password >/dev/null 2>&1 || true
+        RUINYAN_ROUTER_CONFIG="$config_dir" sh "$web_script" enable >/dev/null 2>&1 || true
+        if [ "${RUINYAN_FACTORY_NO_RESTART:-0}" != "1" ]; then
+            RUINYAN_ROUTER_CONFIG="$config_dir" sh "$web_script" stop >/dev/null 2>&1 || true
+            RUINYAN_ROUTER_CONFIG="$config_dir" sh "$web_script" start || \
+                echo "网页界面重启失败，SSH 里跑 web-ui.sh start 手动拉起。" >&2
+        fi
+    else
+        echo "没找到网页界面脚本，默认配置没写（程序不完整，重装本体）。" >&2
+    fi
+    echo "恢复出厂完成：用默认密码 ruinyan 登录网页（端口 18080），请马上改密码。"
+    echo "Tailscale 与 SSH 自动恢复未动。"
 }
 
 
@@ -291,6 +391,7 @@ case "${1:-help}" in
     traffic-insight) shift; forward traffic-insight "$@" ;;
     migrate) shift; forward migrate "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
+    factory-reset) shift; do_factory_reset "$@" ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
 esac

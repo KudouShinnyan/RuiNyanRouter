@@ -19,7 +19,7 @@
 |---|---|---|
 | Tailscale 卡片 | 已⁠实⁠装 | `tools/tailscale-card/` 轻量包装层：状态展示（解析 --json）、动作转发、首次引导下载、本机原生/本机 Docker/外部节点三形态识别与异机提示，下载校验回滚锁定逻辑全在 tailscale-start.sh 一份 |
 | SSH 自动恢复 | 已⁠实⁠装 | `tools/router-ssh/`，/etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
-| 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选） |
+| 管理器入口 | 已⁠实⁠装 | `ruinyan-router.sh`，工具列表、各工具命令转发、本体卸载（保留配置可选）、恢复出厂（清配置，Tailscale/SSH 不动） |
 | 网页管理界面 | 已⁠实⁠装<br>默⁠认⁠开 | `tools/web-ui/`，静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/软件包/下载文件/工具/配置）单层导航+搜索筛选，代理/软件包 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
 | 断网监测 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/net-monitor/`，ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
 | 设备上下线提醒 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/device-watch/`，DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook），管理器 `devices` |
@@ -194,3 +194,5 @@ custom），日志走 `/tmp/ruinyan-router/` 轮转护闪存；SSH 自动恢复
 爱发电：afdian.com/a/RuiNyan
 
 卸载本体：`sh ruinyan-router.sh uninstall --dry-run` 先看计划，`--confirm` 执行（默认保留配置，`--purge --confirm --confirm-delete-config` 卸干净）；网页配置页底部也有卸载入口。Tailscale 本体与 SSH 自动恢复保留不动。
+
+恢复出厂设置：`sh ruinyan-router.sh factory-reset --dry-run` 先看计划，`--confirm --confirm-delete-config` 执行：停全部工具、摘定时、卸 hosts 挂载，清空 config/state/custom/备份，程序与已装软件包保留，网页回默认开/默认密码 `ruinyan`/端口 18080 并重启；网页配置页底部也有入口。Tailscale 与 SSH 自动恢复不动。
