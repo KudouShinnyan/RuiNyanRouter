@@ -169,6 +169,8 @@
 </details>
 
 
+持久目录按固件选，脚本会逐个试写探测（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`），tmpfs/ramfs 不算持久、写不进不用；都没有才退 `/tmp` 并明说重启不保留。拉脚本时放探测到的目录（下面以 `/data` 为例，Padavan 换 `/etc/storage`）。
+
 ### 2. curl 拉脚本（路由器 SSH 里）
 
 路由器自带 `wget` 不支持 https，用 `curl`。SSH 登录后整段跑

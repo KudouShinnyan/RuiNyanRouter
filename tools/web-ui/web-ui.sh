@@ -10,7 +10,14 @@
 # 网页共用 config-lib.sh。
 set -u
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
-CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
+ROOT_DIR="$(cd "$SELF_DIR/../.." 2>/dev/null && pwd)"
+# 持久目录按安装位置走：装哪用哪（Padavan /etc/storage、梅林 /jffs 等），
+# /data 旧装法保持不变；写不进的目录不用。
+if [ -z "${RUINYAN_ROUTER_CONFIG:-}" ] && [ ! -w /data ] && [ -w "$ROOT_DIR" ]; then
+    CONFIG_DIR="$ROOT_DIR/config"
+else
+    CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
+fi
 CONFIG="$CONFIG_DIR/web-ui.conf"
 STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
 # 会话在 /data 持久目录（与 api.sh 同口径），重启/停网页不踢登录；
@@ -20,7 +27,7 @@ if [ -n "${RUINYAN_ROUTER_SESSION_STATE:-}" ]; then
 elif [ -n "${RUINYAN_ROUTER_WEB_STATE:-}" ]; then
     SESSION_STATE_DIR="$RUINYAN_ROUTER_WEB_STATE"
 else
-    SESSION_STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}/web"
+    SESSION_STATE_DIR="${RUINYAN_ROUTER_STATE:-$(dirname "$CONFIG_DIR")/state}/web"
 fi
 PID_FILE="$STATE_DIR/web-ui.pid"
 PORT_DEFAULT=18080
