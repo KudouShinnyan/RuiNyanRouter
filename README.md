@@ -219,19 +219,32 @@ sh tools/web-ui/web-ui.sh start   # 默认开，可手动 disable 关闭
 sh tools/web-ui/web-ui.sh status
 ```
 
-enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
-指向路由器局域网 IP 并挂 dnsmasq，脚本输出局域网 IP、
-`http://ruinyan.home:<实际端口>/`、MagicDNS 与 tailnet IP
-完整地址（端口被顺延按实际端口）。浏览器打开任一地址，
-默认密码 `ruinyan`，
-登录后在配置页改密码（验旧密码）；端口被占用时启动自动顺延并明说实际端口，配置页可改端口。忘了密码 SSH 里一键重置回默认：
-`sh tools/web-ui/web-ui.sh reset-password`。配置页还能编辑 hosts
-（预览差异确认、备份回滚、关键域名保护，挂 dnsmasq addn-hosts）
-和提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook，默认关、带测试发送）。
-只绑局域网与 tailnet，与官方界面不同端口。新装/默认密码登录后有首次向导（改密码、只读账号、端口）；可设只读密码给家人看状态（服务端拦写操作）；表单带统一 datatype 校验；接口统一走 `action=api&v=1&resource=…`（旧 action 兼容），见 `docs/api.md`。四语语言包全内置本地、直接本地加载，不从仓库拉取，断网也能切语言。细节见
-`tools/web-ui/README.md`。
+启动后脚本会输出完整地址，浏览器打开任一地址即可：
 
-### 5. 可选：SSH 密钥持久化（输密码就行，不必做）
+- 局域网 IP 地址
+- `http://ruinyan.home:<实际端口>/`（`ruinyan.home` 自动写进
+  自有增量 hosts 指向路由器局域网 IP，并挂 dnsmasq）
+- MagicDNS 与 tailnet IP 地址
+
+默认密码 `ruinyan`，新装登录后有首次向导（改密码、只读账号、
+端口），也可在配置页改密码（验旧密码）和端口。端口被占用时
+启动自动顺延，输出的地址按实际端口。忘了密码可在 SSH 里重置
+回默认：`sh tools/web-ui/web-ui.sh reset-password`。
+
+只绑局域网与 tailnet，与官方界面不同端口。可设只读密码给
+家人看状态（服务端拦写操作）。
+
+配置页还能编辑 hosts（预览差异确认、备份回滚、关键域名保护，
+挂 dnsmasq addn-hosts）和提醒通道（Telegram/QQ 官方 Bot/
+Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/
+PushPlus/Webhook，默认关、带测试发送）。
+
+表单带统一 datatype 校验；接口统一走
+`action=api&v=1&resource=…`（旧 action 兼容），见
+`docs/api.md`。四语语言包全内置本地、直接本地加载，不从仓库
+拉取，断网也能切语言。细节见 `tools/web-ui/README.md`。
+
+### 5. 可选：SSH 密钥持久化（输密码也行）
 
 装完后再考虑。这类机型 `/etc` 重启常不持久（authorized_keys、主机密钥会被冲），想免密公钥登录才配本仓 `tools/router-ssh/` 开机恢复（先看 `tools/router-ssh/README.md`，含未验证项）：
 
