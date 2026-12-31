@@ -70,6 +70,13 @@ valid_target() { # host:port,host 为 IP 或域名
 relay_env() { # 输出传给二进制的环境赋值(固定目标/白名单;旧二进制忽略不影响语音)
     printf 'RELAY_TARGET=%s RELAY_ALLOW=%s' "$(relay_target)" "$(relay_allow)"
 }
+# 脱离父进程会话启动：网页 CGI/SSH 退出时 SIGHUP 不能带走中继。
+# busybox 未必有 nohup，优先 setsid，其次 nohup，都没有才裸 &（stdin 已断、输出已重定向）。
+detach_prefix() {
+    if command -v setsid >/dev/null 2>&1; then printf 'setsid\n'
+    elif command -v nohup >/dev/null 2>&1; then printf 'nohup\n'
+    else printf '\n'; fi
+}
 relay_pid() {
     b="$(relay_bin)"
     # /proc 扫 cmdline 认二进制路径，不靠 pid 文件（已有部署没 pid 文件）
@@ -122,7 +129,10 @@ for p in /proc/[0-9]*; do
     cmd="\$(tr '\\0' ' ' < "\$p/cmdline" 2>/dev/null)"
     case " \$cmd " in *" $b "*|*" $b") exit 0 ;; esac
 done
-RELAY_TOKEN="\$(cat "$(token_file)" 2>/dev/null)" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
+DETACH=""
+command -v setsid >/dev/null 2>&1 && DETACH="setsid"
+[ -z "\$DETACH" ] && command -v nohup >/dev/null 2>&1 && DETACH="nohup"
+RELAY_TOKEN="\$(cat "$(token_file)" 2>/dev/null)" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" \$DETACH "$b" "$(relay_addr)" </dev/null >> "$dir/relay.log" 2>&1 &
 EOF
     chmod 700 "$dir/start.sh"
 }
@@ -152,7 +162,8 @@ do_start() {
     if [ -n "$pid" ]; then echo "UDP 中继已在跑（pid $pid，$(relay_addr)），不重复启。"; return 0; fi
     ensure_token || return 1
     dir="$(dirname "$b")"; mkdir -p "$dir"
-    RELAY_TOKEN="$(cat "$(token_file)")" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
+    # shellcheck disable=SC2086
+    RELAY_TOKEN="$(cat "$(token_file)")" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" $(detach_prefix) "$b" "$(relay_addr)" </dev/null >> "$dir/relay.log" 2>&1 &
     sleep 1
     pid="$(relay_pid)"
     if [ -n "$pid" ]; then

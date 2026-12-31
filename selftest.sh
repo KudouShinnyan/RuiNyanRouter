@@ -1624,6 +1624,7 @@ out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" start)"
 case "$out" in *"已启"*) ok "udp-relay start" ;; *) bad "udp-relay start" ;; esac
 out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
 case "$out" in *"running=1"*) ok "udp-relay status running" ;; *) bad "udp-relay status running" ;; esac
+grep -q 'detach_prefix' "$ROOT/tools/udp-relay/udp-relay.sh" && grep -q 'command -v setsid' "$ROOT/tools/udp-relay/udp-relay.sh" && grep -q 'command -v nohup' "$ROOT/tools/udp-relay/udp-relay.sh" && ok "udp-relay 脱离会话启动 setsid/nohup兜底" || bad "udp-relay 脱离会话启动 setsid/nohup兜底"
 [ "$(stat -c %a "$TMP/relay-bin/token")" = "600" ] && ok "udp-relay token 600" || bad "udp-relay token 600"
 case "$out" in *"$(cat "$TMP/relay-bin/token")"*) bad "udp-relay status 不回显token" ;; *) ok "udp-relay status 不回显token" ;; esac
 sh "$ROOT/tools/udp-relay/udp-relay.sh" stop >/dev/null
