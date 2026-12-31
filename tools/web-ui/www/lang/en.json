@@ -904,5 +904,12 @@
  "wizardReadonly": "Give family a read-only password? View only, no changes. Skip if not needed.",
  "wizardSkip": "Skip this step",
  "wizardStep": "Step {n} / 4",
- "wizardTitle": "First-run wizard"
+ "wizardTitle": "First-run wizard",
+ "hybridTool": "Manual use",
+ "timerOn": "Timer on",
+ "timerOff": "Timer off",
+ "enableTimer": "Enable timer",
+ "disableTimer": "Disable timer",
+ "enableAuto": "Enable auto",
+ "disableAuto": "Disable auto"
 }

@@ -297,7 +297,7 @@ case "$out" in *'"name":"Raspberry Pi 设备"'*'"source":"arp"'*) ok "web ARP �
 case "$out" in *'"name":"*"'*) bad "web 设备名不出现星号" ;; *) ok "web 设备名不出现星号" ;; esac
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
 case "$out" in *'"router_ssh"'*) ok "web 工具页接口" ;; *) bad "web 工具页接口" ;; esac
-# 工具页全部工具露面：未启用只给启用、已启用给状态+操作、手动工具直给操作
+# 工具三类：manual 纯手动直给操作、hybrid 手动直达+定时开关、switch 真常驻未启用只给启用
 for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats \
     device-control ddns dns-filter speedtest topology file-share guest-portal \
@@ -305,12 +305,20 @@ for _tid in net-monitor device-watch wol config-backup power-notify temp-alert \
     case "$out" in *"\"id\":\"$_tid\""*) ;; *) bad "web 工具页含 $_tid" ;; esac
 done
 ok "web 工具页全部 30 个工具露面（含 Tailscale 卡）"
-case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":false'*)
-    ok "web 未启用工具 enabled=false" ;; *) bad "web 未启用工具 enabled=false" ;; esac
+case "$out" in *'"id":"net-monitor","kind":"hybrid","present":true,"enabled":false'*)
+    ok "web 混合工具定时关 enabled=false" ;; *) bad "web 混合工具定时关 enabled=false" ;; esac
+case "$out" in *'"id":"task-manager","kind":"manual"'*) _k1=1;; *) _k1=0;; esac
+case "$out" in *'"id":"clash-card","kind":"switch"'*) _k2=1;; *) _k2=0;; esac
+[ "$_k1$_k2" = 11 ] && ok "web 三类分类 task-manager手动 clash常驻" || bad "web 三类分类 task-manager手动 clash常驻"
 case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
     ok "web 手动工具无需启用" ;; *) bad "web 手动工具无需启用" ;; esac
+grep -q 'it.kind==="hybrid"' tools/web-ui/www/index.html \
+    && grep -q 'enableTimer' tools/web-ui/www/index.html \
+    && ok "web 前端混合类直达+定时开关" || bad "web 前端混合类直达+定时开关"
 out="$(printf 'tool=net-monitor&op=check' | cgi POST 'action=tool' 25 "ruinyan_session=$token")"
-case "$out" in *'400'*'先启用'*) ok "web 未启用拒绝操作" ;; *) bad "web 未启用拒绝操作" ;; esac
+case "$out" in *'先启用'*) bad "web 混合工具未开定时手动可跑" ;; *) ok "web 混合工具未开定时手动可跑" ;; esac
+out="$(printf 'tool=mqtt&op=start' | cgi POST 'action=tool' 25 "ruinyan_session=$token")"
+case "$out" in *'400'*'先启用'*) ok "web 真常驻未启用拒绝操作" ;; *) bad "web 真常驻未启用拒绝操作" ;; esac
 out="$(printf 'tool=guest-portal&op=enable' | cgi POST 'action=tool' 27 "ruinyan_session=$token")"
 case "$out" in *'400'*'要确认'*) ok "web 实验工具启用须确认" ;; *) bad "web 实验工具启用须确认" ;; esac
 out="$(printf 'tool=net-monitor&op=enable' | cgi POST 'action=tool' 26 "ruinyan_session=$token")"
@@ -319,8 +327,8 @@ grep -q 'RuiNyanRouter tool:net-monitor' "$TMP/crontab" \
     && grep -q '^*/5 \* \* \* \* system-job$' "$TMP/crontab" \
     && ok "web cron 只加标记行保留系统行" || bad "web cron 只加标记行保留系统行"
 out="$(cgi GET 'action=tools' 0 "ruinyan_session=$token")"
-case "$out" in *'"id":"net-monitor","kind":"switch","present":true,"enabled":true,"cron":true'*)
-    ok "web 已启用显示状态与定时" ;; *) bad "web 已启用显示状态与定时" ;; esac
+case "$out" in *'"id":"net-monitor","kind":"hybrid","present":true,"enabled":true,"cron":true'*)
+    ok "web 混合工具开定时显示状态与cron" ;; *) bad "web 混合工具开定时显示状态与cron" ;; esac
 out="$(printf 'tool=device-watch&op=enable' | cgi POST 'action=tool' 27 "ruinyan_session=$token")"
 out="$(printf 'tool=device-watch&op=list' | cgi POST 'action=tool' 25 "ruinyan_session=$token")"
 case "$out" in *'"ok":true'*) ok "web 已启用工具可操作" ;; *) bad "web 已启用工具可操作" ;; esac

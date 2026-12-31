@@ -9,7 +9,7 @@ CONF="$CONFIG_DIR/$TOOL.conf"
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
-need_on() { is_enabled || { echo "$TOOL 没启用，先 enable（默认关）。" >&2; exit 1; }; }
+# 手动工具无启用门卫：点按钮当场执行，危险操作靠 --confirm
 
 LOG_DIRS="${LOG_CENTER_DIRS:-/tmp/ruinyan-router $ROOT/state $CONFIG_DIR}"
 redact() { sed -E 's/((token|password|passwd|secret|authorization|cookie|key)[=: ]+)[^ ,;"]+/\1***/Ig' | cut -c1-500; }
@@ -23,13 +23,13 @@ case "$cmd" in
  status) echo "tool=$TOOL"; echo "enabled=$(kv_get "$CONF" enabled 0)"; echo "dirs=$LOG_DIRS" ;;
  enable) kv_set "$CONF" enabled 1; echo "日志中心已启用。" ;;
  disable) kv_set "$CONF" enabled 0; echo "日志中心已关闭。" ;;
- list) need_on; echo "system 系统日志"
+ list) echo "system 系统日志"
    for d in $LOG_DIRS; do for f in "$d"/*.log; do [ -f "$f" ] && echo "$(basename "$f") $(wc -c < "$f")B $f"; done; done ;;
- show) need_on; kw="${1:-}"; n="${2:-100}"; case "$n" in ''|*[!0-9]*) n=100;; esac; [ "$n" -gt 500 ] && n=500
+ show) kw="${1:-}"; n="${2:-100}"; case "$n" in ''|*[!0-9]*) n=100;; esac; [ "$n" -gt 500 ] && n=500
    if [ -n "$kw" ]; then collect | grep -i -F "$kw" | tail -n "$n" | redact
    else collect | tail -n "$n" | redact; fi ;;
- level) need_on; lv="${1:-error}"; collect | grep -i -E "$lv" | tail -n 200 | redact ;;
- export) need_on; echo "# RuiNyanRouter 日志导出 $(date '+%Y-%m-%d %H:%M:%S')（已打码）"; collect | redact ;;
+ level) lv="${1:-error}"; collect | grep -i -E "$lv" | tail -n 200 | redact ;;
+ export) echo "# RuiNyanRouter 日志导出 $(date '+%Y-%m-%d %H:%M:%S')（已打码）"; collect | redact ;;
  tick) # 持久日志小量轮转：每5分钟落一份状态+系统日志尾巴到闪存，重启后可查重启前最后动作
    is_enabled || exit 0
    _pf="$ROOT/state/persist.log"; mkdir -p "$ROOT/state"

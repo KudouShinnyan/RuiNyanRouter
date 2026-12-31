@@ -9,7 +9,7 @@ CONF="$CONFIG_DIR/$TOOL.conf"
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
-need_on() { is_enabled || { echo "$TOOL 没启用，先 enable（默认关）。" >&2; exit 1; }; }
+# 手动工具无启用门卫：点按钮当场执行，危险操作靠 --confirm
 
 PROC="${PROC_DIR:-/proc}"
 rows() {
@@ -37,9 +37,9 @@ case "$cmd" in
    is_enabled && echo "connections=$(rows | wc -l)" ;;
  enable) kv_set "$CONF" enabled 1; echo "连接查看已启用。" ;;
  disable) kv_set "$CONF" enabled 0; echo "连接查看已关闭。" ;;
- list) need_on; kw="${1:-}"; echo "协议\t源\t目的\t状态"
+ list) kw="${1:-}"; echo "协议\t源\t目的\t状态"
    if [ -n "$kw" ]; then rows | grep -F "$kw" | head -100; else rows | head -100; fi ;;
- summary) need_on; r="$(rows)"; echo "total=$(printf '%s\n' "$r" | grep -c .)"
+ summary) r="$(rows)"; echo "total=$(printf '%s\n' "$r" | grep -c .)"
    echo "-- 按协议"; printf '%s\n' "$r" | cut -f1 | sort | uniq -c | sort -rn
    echo "-- 源排行"; printf '%s\n' "$r" | cut -f2 | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
    echo "-- 目的排行"; printf '%s\n' "$r" | cut -f3 | sort | uniq -c | sort -rn | head -10 ;;

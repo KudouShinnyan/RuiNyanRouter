@@ -898,5 +898,12 @@
  "wizardReadonly": "家族用の読み取り専用パスワードを設定しますか？不要ならスキップ。",
  "wizardSkip": "スキップ",
  "wizardStep": "ステップ {n} / 4",
- "wizardTitle": "初回セットアップ"
+ "wizardTitle": "初回セットアップ",
+ "hybridTool": "手動可",
+ "timerOn": "定期ON",
+ "timerOff": "定期OFF",
+ "enableTimer": "定期を有効化",
+ "disableTimer": "定期を無効化",
+ "enableAuto": "自動を有効化",
+ "disableAuto": "自動を無効化"
 }

@@ -79,8 +79,8 @@ case "${1:-status}" in
     status) echo "tool=$TOOL"; echo "enabled=$(kv_get "$CONF" enabled 0)"; echo "processes=$(ls -d "$PROC"/[0-9]* 2>/dev/null | wc -l)" ;;
     enable) kv_set "$CONF" enabled 1; echo "enabled=1" ;;
     disable) kv_set "$CONF" enabled 0; echo "enabled=0" ;;
-    list) is_enabled || { echo "任务管理器默认关，先 enable。" >&2; exit 1; }; do_list "${2:-}" "${3:-cpu}" ;;
-    search) is_enabled || { echo "任务管理器默认关，先 enable。" >&2; exit 1; }; do_list "${2:?用法: search <词>}" "${3:-cpu}" ;;
-    kill) is_enabled || { echo "任务管理器默认关，先 enable。" >&2; exit 1; }; do_kill "${2:-}" "${3:-}" ;;
+    list) do_list "${2:-}" "${3:-cpu}" ;;
+    search) do_list "${2:?用法: search <词>}" "${3:-cpu}" ;;
+    kill) do_kill "${2:-}" "${3:-}" ;;
     *) echo "用法: task-manager.sh status|enable|disable|list [词] [cpu|mem|pid|time]|search <词>|kill <PID> --confirm" >&2; exit 2 ;;
 esac

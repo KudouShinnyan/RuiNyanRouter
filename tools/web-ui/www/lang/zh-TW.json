@@ -898,5 +898,12 @@
  "wizardReadonly": "要不要給家人一個唯讀密碼？只能看狀態、改不了設定，不需要就跳過。",
  "wizardSkip": "跳過這步",
  "wizardStep": "第 {n} / 4 步",
- "wizardTitle": "首次設定嚮導"
+ "wizardTitle": "首次設定嚮導",
+ "hybridTool": "手動可用",
+ "timerOn": "定時開",
+ "timerOff": "定時關",
+ "enableTimer": "開啟定時",
+ "disableTimer": "關閉定時",
+ "enableAuto": "開啟自動",
+ "disableAuto": "關閉自動"
 }

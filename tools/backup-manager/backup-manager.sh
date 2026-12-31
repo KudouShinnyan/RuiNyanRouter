@@ -15,7 +15,7 @@ DATA_ROOT="${BACKUP_MANAGER_DATA_ROOT:-$ROOT}"
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
-need_on() { is_enabled || { echo "$TOOL 没启用，先 enable（默认关）。" >&2; exit 1; }; }
+# 手动工具无启用门卫：点按钮当场执行，危险操作靠 --confirm
 keep_n() { k="$(kv_get "$CONF" keep 5)"; case "$k" in ''|*[!0-9]*|0) k=5;; esac; echo "$k"; }
 
 # 全部备份条目（新到旧）：backup-pre-* 目录 + backup/*.tar.gz
@@ -57,7 +57,6 @@ cmd_list() {
 }
 
 cmd_delete() { # delete <名字> --confirm
-  need_on
   [ "${2:-}" = "--confirm" ] || { echo "删除要确认：delete <名字> --confirm（先 list 看）" >&2; exit 1; }
   p="$(resolve "${1:-}")" || { echo "没这份备份或名字不对：${1:-}（只认 backup-pre-* / backup/*.tar.gz）" >&2; exit 1; }
   sz="$(size_kb "$p")"
@@ -66,7 +65,6 @@ cmd_delete() { # delete <名字> --confirm
 }
 
 cmd_prune() { # prune [--confirm]：只留最新 keep 份，其余删
-  need_on
   k="$(keep_n)"
   old="$(entries | tail -n "+$((k+1))")"
   if [ -z "$old" ]; then echo "共 $(entries | wc -l) 份，没超过保留 $k 份，不用清。"; return 0; fi
@@ -78,7 +76,6 @@ cmd_prune() { # prune [--confirm]：只留最新 keep 份，其余删
 }
 
 cmd_restore() { # restore <名字> [--dry-run|--confirm]
-  need_on
   name="${1:-}"; mode="${2:---dry-run}"
   p="$(resolve "$name")" || { echo "没这份备份或名字不对：$name" >&2; exit 1; }
   case "$mode" in --dry-run|--confirm) ;; *) echo "restore 只认 --dry-run / --confirm" >&2; exit 2;; esac
@@ -132,7 +129,6 @@ cmd_restore() { # restore <名字> [--dry-run|--confirm]
 }
 
 cmd_create() { # create [名字]：手动备份，复用 config-backup 打包（不重复实现）
-  need_on
   cb="$SELF_DIR/../config-backup/config-backup.sh"
   [ -f "$cb" ] || { echo "找不到 config-backup，手动备份不可用" >&2; exit 1; }
   RUINYAN_BACKUP_DIR="$DATA_ROOT/backup" sh "$cb" backup "${1:-}"
@@ -148,7 +144,7 @@ case "$cmd" in
     df -h /data 2>/dev/null | tail -1 ;;
   enable) kv_set "$CONF" enabled 1; echo "备份管理已启用。自动清理默认关，auto-on 才开。" ;;
   disable) kv_set "$CONF" enabled 0; echo "备份管理已关闭。" ;;
-  list) need_on; cmd_list ;;
+  list) cmd_list ;;
   create) cmd_create "${1:-}" ;;
   delete) cmd_delete "$@" ;;
   restore) cmd_restore "$@" ;;

@@ -327,11 +327,15 @@ tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
         [ -f "$_base/tools/$_id/$_name" ] && { printf '%s\n' "$_base/tools/$_id/$_name"; return; }
     done
 }
-tool_kind() { # switch=有启停开关 manual=手动工具无常驻 special=单独状态
+tool_kind() { # 三类审计（2026-12-31）：manual=纯手动点按钮执行、无常驻无定时，不设启用开关；
+    # hybrid=手动操作直接可用，启用开关只管定时 tick/自动生效/开机恢复，不挡手动；
+    # switch=真常驻服务（代理内核/中继/broker/快传），启用才拉起守护，保留开关；
+    # special=单独状态。新增工具按此归类，别默认塞进 switch。
     case "$1" in
-        wol|wifi-qr|topology|channel-scan|log-viewer|speedtest|exposure-audit|firmware-ssh-check|firmware-update) echo manual ;;
+        wol|wifi-qr|topology|log-viewer|connections|cron-manager|file-manager|migrate|storage-clean|task-manager|family-home) echo manual ;;
+        clash-card|single-proxy|udp-relay|mqtt|file-share) echo switch ;;
         router-ssh|web-ui) echo special ;;
-        *) echo switch ;;
+        *) echo hybrid ;;
     esac
 }
 tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
@@ -466,10 +470,7 @@ tools_items_json() { # $1=工具 id 列表（空=全部）
     for _id in $_ids; do
         case "$_id" in router-ssh|web-ui) continue ;; esac
         _script="$(tool_script "$_id")"; [ -n "$_script" ] || continue
-        _kind="$(tool_kind "$_id")"
-        _en=0; [ "$_kind" = "manual" ] && _en=1; tool_enabled "$_id" && _en=1
-        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|single-proxy|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _en=1;; esac
-        [ "$_en" = "1" ] && _warm="$_warm $_id"
+        _warm="$_warm $_id" # manual/hybrid 手动直达、switch 也给只读 status，详情全给
     done
     _n=0
     for _id in $_warm; do
@@ -492,12 +493,9 @@ tools_items_json() { # $1=工具 id 列表（空=全部）
                 _enabled=true
                 _detail="port=$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)" ;;
             *)
-                if [ "$_kind" = "manual" ]; then _enabled=true
+                if [ "$_kind" = "manual" ]; then _enabled=true # hybrid 的 enabled=定时/自动开关状态，不挡手动
                 elif tool_enabled "$_id"; then _enabled=true; fi
-                # firmware-api 未启用也给 detail：API/兼容标注与模式
-                # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|single-proxy|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
-                if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
+                if [ "$_present" = "true" ]; then # status 只读探测，详情不被开关藏
                     _detail="$(tool_detail_cached "$_id")"
                 fi
                 if [ "$_id" = "wifi-qr" ]; then
@@ -1057,7 +1055,7 @@ case "$action" in
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
-                # 开关类工具未启用只许 enable，其余操作先启用；
+                # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
                 # 例外 firmware-api 的 check/set-mode 只是探测/切模式，
                 # 未启用也放行，标注才看得见、切得动（tick 仍受开关管）；
                 # extras 的开关只管 RAM 包开机恢复，查更新/装卸/启停

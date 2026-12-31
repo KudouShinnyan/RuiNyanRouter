@@ -10,7 +10,7 @@ CONF="$CONFIG_DIR/$TOOL.conf"
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
-need_on() { is_enabled || { echo "$TOOL 没启用，先 enable（默认关）。" >&2; exit 1; }; }
+# 手动工具无启用门卫：点按钮当场执行，危险操作靠 --confirm
 
 ROOTS="${FILE_MANAGER_ROOTS:-/data /tmp /mnt /media}"
 canon() { # 词法规范化绝对路径（不跟随不存在的尾巴）
@@ -31,32 +31,32 @@ case "$cmd" in
  status) echo "tool=$TOOL"; echo "enabled=$(kv_get "$CONF" enabled 0)"; echo "roots=$ROOTS" ;;
  enable) kv_set "$CONF" enabled 1; echo "文件管理器已启用。" ;;
  disable) kv_set "$CONF" enabled 0; echo "文件管理器已关闭。" ;;
- list) need_on; p="$(check_path "${1:-/data}")" || exit 1; [ -d "$p" ] || { echo "不是目录：$p" >&2; exit 1; }
+ list) p="$(check_path "${1:-/data}")" || exit 1; [ -d "$p" ] || { echo "不是目录：$p" >&2; exit 1; }
    echo "path=$p"; ls -la "$p" 2>/dev/null | head -100
    echo "usage=$(du -sh "$p" 2>/dev/null | cut -f1)" ;;
- usage) need_on; p="$(check_path "${1:-/data}")" || exit 1; du -sh "$p"/* 2>/dev/null | sort -rh | head -30; df -h "$p" 2>/dev/null | tail -1 ;;
- download) need_on; p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
+ usage) p="$(check_path "${1:-/data}")" || exit 1; du -sh "$p"/* 2>/dev/null | sort -rh | head -30; df -h "$p" 2>/dev/null | tail -1 ;;
+ download) p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
    [ -f "$p" ] || { echo "不是文件：$p" >&2; exit 1; }
    sz="$(wc -c < "$p")"; [ "$sz" -le 2097152 ] || { echo "文件 ${sz}B 超 2MB，网页下载上限；用 SSH/SCP 传。" >&2; exit 1; }
    echo "name=$(basename "$p")"; echo "size=$sz"; echo "base64:"; base64 "$p" 2>/dev/null || openssl base64 -in "$p" ;;
- upload) need_on; p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
+ upload) p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
    [ "${2:-}" = "--confirm" ] || { echo "上传要确认：upload <路径> --confirm（base64 走 stdin）" >&2; exit 1; }
    mkdir -p "$(dirname "$p")"; tmp="$p.tmp.$$"
    if base64 -d > "$tmp" 2>/dev/null || openssl base64 -d -out "$tmp" 2>/dev/null; then mv "$tmp" "$p"; echo "已上传 $p（$(wc -c < "$p")B）"
    else rm -f "$tmp"; echo "base64 解码失败" >&2; exit 1; fi ;;
- upload-base64) need_on; p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
+ upload-base64) p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
    mkdir -p "$(dirname "$p")"; tmp="$p.tmp.$$"
    printf '%s' "$2" | { base64 -d > "$tmp" 2>/dev/null || openssl base64 -d -out "$tmp" 2>/dev/null; } \
      && mv "$tmp" "$p" && echo "已上传 $p（$(wc -c < "$p")B）" || { rm -f "$tmp"; echo "base64 解码失败" >&2; exit 1; } ;;
- rename) need_on; p="$(check_path "$1")" || exit 1; q="$(check_path "$2")" || exit 1
+ rename) p="$(check_path "$1")" || exit 1; q="$(check_path "$2")" || exit 1
    sensitive "$p" && exit 1; sensitive "$q" && exit 1
    [ "${3:-}" = "--confirm" ] || { echo "改名要确认：rename <旧> <新> --confirm" >&2; exit 1; }
    [ -e "$q" ] && { echo "目标已存在：$q" >&2; exit 1; }
    mv "$p" "$q" && echo "已改名 $p -> $q" ;;
- delete) need_on; p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
+ delete) p="$(check_path "$1")" || exit 1; sensitive "$p" && exit 1
    for r in $ROOTS; do [ "$p" = "$r" ] && { echo "根目录不删" >&2; exit 1; }; done
    [ "${2:-}" = "--confirm" ] || { echo "删除要确认：delete <路径> --confirm" >&2; exit 1; }
    rm -rf "$p" && echo "已删除 $p" ;;
- mkdir) need_on; p="$(check_path "$1")" || exit 1; mkdir -p "$p" && echo "已建目录 $p" ;;
+ mkdir) p="$(check_path "$1")" || exit 1; mkdir -p "$p" && echo "已建目录 $p" ;;
  *) echo "用法: file-manager.sh status|enable|disable|list [路径]|usage [路径]|download <文件>|upload <路径> --confirm|rename <旧> <新> --confirm|delete <路径> --confirm|mkdir <路径>" >&2; exit 2 ;;
 esac
