@@ -494,7 +494,7 @@ homeTsUnknown:"MagicDNS 名/tailnet IP 同端口（本机没查到，先确认 T
 confirmHomeEnsure:"写入 ruinyan.home 映射并挂 dnsmasq？会重启 dnsmasq。",
 confirmHomeRemove:"移除我们 hosts 里的 ruinyan.home？米家那份不动。会重启 dnsmasq。",
 enableTool:"启用",disableTool:"关闭",enabledState:"已启用",disabledState:"未启用",
-manualTool:"手动工具，无需启用",hybridTool:"手动可用",allTab:"全部",pollAll:"当场巡查全部",redeemAll:"手动兑全部",signinAll:"每日签到全部",resultsAll:"最近结果全部",timerAllOn:"定时全部开",timerAllOff:"定时全部关",allNote:"登记管理、渠道管理、邮件设置在单款选项卡里逐款管；邮件登记一封主题「自动兑换登记」含 cookie，有角色的款自动都登记。",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
+manualTool:"手动工具，无需启用",hybridTool:"手动可用",macVendor:"厂商",ouiDownload:"下载最新 OUI 库",ouiLocal:"本地选择 OUI 库",ouiLoaded:"OUI 库已载入 {n} 条（浏览器本地，不占路由器闪存）",ouiNone:"还没载入 OUI 库，下载或本地选择后显示 MAC 厂商",ouiFail:"OUI 库下载/解析失败，可本地选择 manuf 文件",allTab:"全部",pollAll:"当场巡查全部",redeemAll:"手动兑全部",signinAll:"每日签到全部",resultsAll:"最近结果全部",timerAllOn:"定时全部开",timerAllOff:"定时全部关",allNote:"登记管理、渠道管理、邮件设置在单款选项卡里逐款管；邮件登记一封主题「自动兑换登记」含 cookie，有角色的款自动都登记。",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
 goConfig:"去配置页",checkNow:"当场检查",scanNow:"扫描",listNow:"列表",runNow:"当场运行",
 backupNow:"当场备份",wakeNow:"唤醒",addDevice:"存设备",removeDevice:"删设备",
 generatePage:"生成分享页",viewTopology:"看拓扑",startNow:"启动",stopNow:"停止",
@@ -601,6 +601,45 @@ const pct=(avail,total)=>total?Math.max(0,Math.min(100,Math.round((total-avail)/
 function uptimeText(s){if(s==null)return"—";const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+dict.days+" ":"")+(h?h+dict.hours+" ":"")+m+dict.minutes;}
 function formText(f){return dict[f]||f||dict.unknown;}
+
+// MAC 厂商（OUI）：浏览器前端解析 Wireshark manuf 库存 localStorage，不占路由器闪存。
+// wireshark.org 实测 Access-Control-Allow-Origin:*，浏览器可直下；本地文件兜底。
+let ouiMap=null;
+try{ouiMap=JSON.parse(localStorage.getItem("rr-oui")||"null");}catch(e){}
+function ouiLookup(mac){
+  if(!ouiMap||!mac)return "";
+  const hex=String(mac).replace(/[^0-9a-fA-F]/g,"").toUpperCase();
+  for(const bits of [36,28,24]){
+    const key=hex.slice(0,bits/4);
+    if(ouiMap.map[key])return ouiMap.map[key];
+  }
+  return "";
+}
+function ouiParse(text){
+  const map={};
+  for(const line of text.split("\n")){
+    if(!line||line[0]==="#")continue;
+    const parts=line.split("\t");if(parts.length<2)continue;
+    let prefix=parts[0].trim(),bits=24;
+    const m=prefix.match(/\/(\d+)$/);if(m){bits=+m[1];prefix=prefix.slice(0,m.index);}
+    const hex=prefix.replace(/[^0-9a-fA-F]/g,"").toUpperCase().slice(0,bits/4);
+    const name=(parts[2]||parts[1]||"").trim();
+    if(hex&&name)map[hex]=name;
+  }
+  return map;
+}
+async function ouiLoadBlob(blob){
+  let text;
+  if(blob.type.includes("gzip")||blob.name&&blob.name.endsWith(".gz")){
+    const ds=new DecompressionStream("gzip");
+    text=await new Response(blob.stream().pipeThrough(ds)).text();
+  }else text=await blob.text();
+  const map=ouiParse(text);
+  if(!Object.keys(map).length)throw new Error("empty");
+  ouiMap={map,ts:Date.now()};
+  try{localStorage.setItem("rr-oui",JSON.stringify(ouiMap));}catch(e){}
+  render();
+}
 function deviceName(d){
   if(d.name_kind==="random")return dict.unknownDeviceRandom;
   if(d.name_kind==="vendor")return (d.vendor||"")+" "+dict.deviceSuffix;
@@ -946,11 +985,19 @@ function renderInner(page){
         :d.connection==="wifi"?dict.connWifi:"—";
       return base+(d.signal_dbm!=null?" "+d.signal_dbm+" dBm":"");
     };
-    setHtml(document.getElementById("devices"),devs.length?
-      `<table><tr><th>${esc(dict.name)}</th><th>${esc(dict.connection)}</th><th>IP</th><th>MAC</th><th></th></tr>`+
-      devs.map(d=>`<tr><td>${esc(deviceName(d))} <span class="badge ${d.online?"on":"off"}">${esc(d.online?dict.onlineState:dict.offlineState)}</span> <span class="badge off">${esc(dict[{phone:"typePhone",computer:"typeComputer",tv:"typeTv",game:"typeGame",nas:"typeNas",printer:"typePrinter",router:"typeRouter",iot:"typeIot"}[d.type]||"typeUnknown"]||d.type||"")}</span>${d.static_ip?` <span class="badge">${esc(dict.staticBadge)} ${esc(d.static_ip)}</span>`:""}${d.blocked?` <span class="badge off">${esc(dict.blockedBadge)}</span>`:""}${d.limit_kbps?` <span class="badge">${esc(dict.limitedBadge)} ${d.limit_kbps}kbps</span>`:""}</td><td>${esc(connText(d))}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td><button class="act ghost" data-rename="${esc(d.mac)}" data-cur="${esc(deviceName(d))}">${esc(dict.renameDevice)}</button> <button class="act ghost" data-hide="${esc(d.mac)}" data-hidden="${d.hidden?1:0}">${esc(d.hidden?dict.unhideDevice:dict.hideDevice)}</button> ${d.static_ip&&d.static_ours?`<button class="act ghost" data-unbind="${esc(d.mac)}">${esc(dict.unbindIp)}</button>`:`<button class="act ghost" data-bind="${esc(d.mac)}" data-ip="${esc(d.ip)}">${esc(dict.bindIp)}</button>`} ${d.blocked?`<button class="act ghost" data-unblock="${esc(d.mac)}">${esc(dict.unblockNow)}</button>`:`<button class="act ghost" data-block="${esc(d.mac)}">${esc(dict.blockNow)}</button>`} <button class="act ghost" data-limit="${esc(d.ip)}">${esc(dict.limitNow)}</button></td></tr>`).join("")+"</table>"
+    const ouiBar=`<p><button class="act ghost" id="oui-download">${esc(dict.ouiDownload||"下载最新 OUI 库")}</button> <label class="act ghost" for="oui-file">${esc(dict.ouiLocal||"本地选择 OUI 库")}</label><input type="file" id="oui-file" accept=".gz,.txt,manuf" hidden> <span class="muted">${esc(ouiMap?String(dict.ouiLoaded||"").replace("{n}",Object.keys(ouiMap.map).length):(dict.ouiNone||""))}</span></p>`;
+    setHtml(document.getElementById("devices"),ouiBar+(devs.length?
+      `<table><tr><th>${esc(dict.name)}</th><th>${esc(dict.connection)}</th><th>IP</th><th>MAC</th><th>${esc(dict.macVendor||"厂商")}</th><th></th></tr>`+
+      devs.map(d=>`<tr><td>${esc(deviceName(d))} <span class="badge ${d.online?"on":"off"}">${esc(d.online?dict.onlineState:dict.offlineState)}</span> <span class="badge off">${esc(dict[{phone:"typePhone",computer:"typeComputer",tv:"typeTv",game:"typeGame",nas:"typeNas",printer:"typePrinter",router:"typeRouter",iot:"typeIot"}[d.type]||"typeUnknown"]||d.type||"")}</span>${d.static_ip?` <span class="badge">${esc(dict.staticBadge)} ${esc(d.static_ip)}</span>`:""}${d.blocked?` <span class="badge off">${esc(dict.blockedBadge)}</span>`:""}${d.limit_kbps?` <span class="badge">${esc(dict.limitedBadge)} ${d.limit_kbps}kbps</span>`:""}</td><td>${esc(connText(d))}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td>${esc(ouiLookup(d.mac))}</td><td><button class="act ghost" data-rename="${esc(d.mac)}" data-cur="${esc(deviceName(d))}">${esc(dict.renameDevice)}</button> <button class="act ghost" data-hide="${esc(d.mac)}" data-hidden="${d.hidden?1:0}">${esc(d.hidden?dict.unhideDevice:dict.hideDevice)}</button> ${d.static_ip&&d.static_ours?`<button class="act ghost" data-unbind="${esc(d.mac)}">${esc(dict.unbindIp)}</button>`:`<button class="act ghost" data-bind="${esc(d.mac)}" data-ip="${esc(d.ip)}">${esc(dict.bindIp)}</button>`} ${d.blocked?`<button class="act ghost" data-unblock="${esc(d.mac)}">${esc(dict.unblockNow)}</button>`:`<button class="act ghost" data-block="${esc(d.mac)}">${esc(dict.blockNow)}</button>`} <button class="act ghost" data-limit="${esc(d.ip)}">${esc(dict.limitNow)}</button></td></tr>`).join("")+"</table>"
       +(hiddenCount?`<p><button class="act ghost" id="toggle-hidden-devs">${esc(window._showHiddenDevs?dict.hideHiddenDevices:dict.showHiddenDevices)} (${hiddenCount})</button></p>`:"")
-      :`<p class="muted">${esc(dict.noDevices)}</p>`);
+      :`<p class="muted">${esc(dict.noDevices)}</p>`));
+    const od=document.getElementById("oui-download");
+    if(od)od.onclick=async()=>{od.disabled=true;
+      try{const r=await fetch("https://www.wireshark.org/download/automated/data/manuf.gz");
+        if(!r.ok)throw new Error(r.status);await ouiLoadBlob(await r.blob());}
+      catch(e){alert(dict.ouiFail||"OUI 下载失败");od.disabled=false;}};
+    const of=document.getElementById("oui-file");
+    if(of)of.onchange=async()=>{if(of.files[0]){try{await ouiLoadBlob(of.files[0]);}catch(e){alert(dict.ouiFail||"OUI 解析失败");}}};
     const th=document.getElementById("toggle-hidden-devs");
     if(th)th.onclick=()=>{window._showHiddenDevs=!window._showHiddenDevs;render();};
     document.querySelectorAll("[data-hide]").forEach(btn=>{
@@ -969,8 +1016,8 @@ function renderInner(page){
     });
     const offDevs=(s.offline_devices||[]).filter(d=>!allDevs.some(x=>x.mac===d.mac&&x.online));
     setHtml(document.getElementById("offline-devices"),offDevs.length?
-      `<details><summary><b>${esc(dict.offlineDevices)} (${offDevs.length})</b></summary><table><tr><th>${esc(dict.name)}</th><th>IP</th><th>MAC</th><th>${esc(dict.lastSeen)}</th></tr>`+
-      offDevs.map(d=>`<tr><td>${esc(d.name&&d.name!=="-"?d.name:dict.unknownDevice)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td>${esc(new Date(d.last_seen*1000).toLocaleString())}</td></tr>`).join("")+"</table></details>":"");
+      `<details><summary><b>${esc(dict.offlineDevices)} (${offDevs.length})</b></summary><table><tr><th>${esc(dict.name)}</th><th>IP</th><th>MAC</th><th>${esc(dict.macVendor||"厂商")}</th><th>${esc(dict.lastSeen)}</th></tr>`+
+      offDevs.map(d=>`<tr><td>${esc(d.name&&d.name!=="-"?d.name:dict.unknownDevice)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td>${esc(ouiLookup(d.mac))}</td><td>${esc(new Date(d.last_seen*1000).toLocaleString())}</td></tr>`).join("")+"</table></details>":"");
     const devOp=async(params,confirmText)=>{
       if(confirmText&&!confirm(confirmText))return;
       const r=await post("tool",{tool:"device-control",confirm:"1",...params});

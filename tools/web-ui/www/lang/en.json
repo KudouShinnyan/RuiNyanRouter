@@ -919,5 +919,11 @@
  "resultsAll": "Recent results all",
  "timerAllOn": "Timer all on",
  "timerAllOff": "Timer all off",
- "allNote": "Players, sources and mail settings are per game in its tab; one mail with subject 自动兑换登记 registers every game that has a character."
+ "allNote": "Players, sources and mail settings are per game in its tab; one mail with subject 自动兑换登记 registers every game that has a character.",
+ "macVendor": "Vendor",
+ "ouiDownload": "Download latest OUI database",
+ "ouiLocal": "Load OUI file locally",
+ "ouiLoaded": "OUI database loaded: {n} entries (browser-local, no router flash used)",
+ "ouiNone": "No OUI database yet; download or load one to show MAC vendors",
+ "ouiFail": "OUI download/parse failed; load a manuf file locally"
 }

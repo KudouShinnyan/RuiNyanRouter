@@ -913,5 +913,11 @@
  "resultsAll": "最近結果全部",
  "timerAllOn": "定時全部開",
  "timerAllOff": "定時全部關",
- "allNote": "登記管理、渠道管理、郵件設定在單款選項卡逐款管；郵件登記一封主題「自动兑换登记」含 cookie，有角色的款自動都登記。"
+ "allNote": "登記管理、渠道管理、郵件設定在單款選項卡逐款管；郵件登記一封主題「自动兑换登记」含 cookie，有角色的款自動都登記。",
+ "macVendor": "廠商",
+ "ouiDownload": "下載最新 OUI 庫",
+ "ouiLocal": "本地選擇 OUI 庫",
+ "ouiLoaded": "OUI 庫已載入 {n} 條（瀏覽器本地，不占路由器閃存）",
+ "ouiNone": "還沒載入 OUI 庫，下載或本地選擇後顯示 MAC 廠商",
+ "ouiFail": "OUI 庫下載/解析失敗，可本地選擇 manuf 文件"
 }

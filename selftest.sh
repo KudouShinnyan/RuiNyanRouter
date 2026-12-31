@@ -318,6 +318,10 @@ grep -q 'hasAll=it.id==="mihoyo-helper-group"' tools/web-ui/www/index.html \
     && ok "web 米哈游全部tab共同操作寒霜无全部" || bad "web 米哈游全部tab共同操作寒霜无全部"
 grep -q 'extras:\["extras","opkg"\]' tools/web-ui/www/index.html \
     && ok "web opkg移软件包页排序审计" || bad "web opkg移软件包页排序审计"
+grep -q 'ouiLookup' tools/web-ui/www/index.html \
+    && grep -q 'wireshark.org/download/automated/data/manuf.gz' tools/web-ui/www/index.html \
+    && grep -q 'rr-oui' tools/web-ui/www/index.html \
+    && ok "web MAC厂商OUI浏览器本地库" || bad "web MAC厂商OUI浏览器本地库"
 grep -q 'data-group-tab' tools/web-ui/www/index.html \
     && grep -q '__groupTab' tools/web-ui/www/index.html \
     && ok "web 合并卡选项卡一次只显一分区" || bad "web 合并卡选项卡一次只显一分区"
