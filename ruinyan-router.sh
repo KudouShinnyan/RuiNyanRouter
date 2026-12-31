@@ -92,7 +92,8 @@ do_install() {
     base="${RUINYAN_PERSIST_BASE:-$(probe_persist_dir || echo /tmp)}"
     dest="$base/ruinyan-router"
     if [ "$base" = "/tmp" ]; then
-        echo "没探测到持久目录，只能装到 $dest，重启不保留；装外置存储后重跑 install。"
+        echo "没探测到持久目录，不装到 /tmp（重启就没）；装外置存储后重跑 install。" >&2
+        return 1
     fi
     url_path="KudouShinnyan/RuiNyanRouter/archive/refs/heads/main.tar.gz"
     tarball="/tmp/ruinyan-router-main.tar.gz"

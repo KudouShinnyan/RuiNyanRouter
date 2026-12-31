@@ -165,7 +165,7 @@
 </details>
 
 
-拉脚本统一先放 `/tmp`（所有固件都有，不用管持久目录在哪）；`install` 自己探测持久目录（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`，逐个试写、tmpfs/ramfs 不算持久），把整包装过去，安装日志会写清位置；都没有才装 `/tmp` 并明说重启不保留。
+拉脚本统一先放 `/tmp`（所有固件都有，不用管持久目录在哪）；`install` 自己探测持久目录（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`，逐个试写、tmpfs/ramfs 不算持久），把整包装过去，安装日志会写清位置；都没有就不装到 `/tmp`，明说装外置存储后再跑。
 
 ### 2. curl 拉脚本整包安装（路由器 SSH 里）
 
