@@ -2674,6 +2674,21 @@ grep -q '"max_early_data":2048' "$CL_T/state/clash-card/sing-box.json" \
   && grep -q '"type":"vmess"' "$CL_T/state/clash-card/sing-box.json" \
   && ok "sing-box tls/ws/ed早数据拆分生成" || bad "sing-box tls/ws/ed生成"
 clash_run disable >/dev/null 2>&1; clash_run set core mihomo-slim >/dev/null
+# 日志框跟随: 统一 scrollToolOutToBottom(rAF),新开/新结果滚底,刷新只恢复,翻看不强拽
+grep -q 'function scrollToolOutToBottom' tools/web-ui/www/index.html \
+  && grep -q 'requestAnimationFrame(()=>{out.scrollTop=out.scrollHeight' tools/web-ui/www/index.html \
+  && grep -q 'stickBottom' tools/web-ui/www/index.html \
+  && grep -q 'restoreToolOutScroll();' tools/web-ui/www/index.html \
+  && [ "$(grep -c 'scrollToolOutToBottom();' tools/web-ui/www/index.html)" -ge 3 ] \
+  && ! grep -qE '^  out\.scrollTop=out\.scrollHeight;$' tools/web-ui/www/index.html \
+  && ok "日志框跟随统一滚底/贴底才跟/刷新恢复位置" || bad "日志框跟随"
+# inferValidate 误伤审计: subscription/clip 含 ip 不误判,ip/dip 仍 ipv4,admin 不误判 uint
+grep -q 'n.includes("subscription")' tools/web-ui/www/index.html \
+  && grep -q '(^|_)ip(_|$)' tools/web-ui/www/index.html \
+  && ! grep -q 'n.includes("ip")' tools/web-ui/www/index.html \
+  && ! grep -q 'n.includes("min")' tools/web-ui/www/index.html \
+  && ! grep -q 'n.includes("mac")' tools/web-ui/www/index.html \
+  && ok "inferValidate subscription判url/ip词边界不误伤" || bad "inferValidate 误伤审计"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

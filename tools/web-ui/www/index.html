@@ -567,7 +567,28 @@ function usageCard(title,avail,total){
 // 窗口拉大小时按新位置重锚，卡片排第几还是第几。
 // 拖标题栏可自由移动：拖过后 pos 记下位置，后续刷新/结果回来/拉窗口都不拽回，
 // 只把位置夹回页面内防丢；双击标题栏清 pos 回到跟随；新一次执行 showToolOut 也清 pos 重新跟随。
-let toolOutState={tool:null,text:"",visible:false,pos:null};
+let toolOutState={tool:null,text:"",visible:false,pos:null,stickBottom:true,scrollTop:0};
+// 日志框跟随：贴底（距底<40px）才自动滚到底，用户往上翻看历史不强拽；
+// 新开/新结果强制贴底；刷新重渲染只恢复原滚动位置不重置到顶部。
+// X 浏览器布局未完成时直接设 scrollTop 会被吞，requestAnimationFrame 后再设。
+function scrollToolOutToBottom(){
+  const out=document.getElementById("tool-out");
+  if(!out)return;
+  toolOutState.stickBottom=true;
+  requestAnimationFrame(()=>{out.scrollTop=out.scrollHeight;toolOutState.scrollTop=out.scrollTop;});
+}
+function restoreToolOutScroll(){
+  const out=document.getElementById("tool-out");
+  if(!out)return;
+  requestAnimationFrame(()=>{
+    out.scrollTop=toolOutState.stickBottom?out.scrollHeight:(toolOutState.scrollTop||0);
+  });
+}
+document.getElementById("tool-out").addEventListener("scroll",e=>{
+  const out=e.target;
+  toolOutState.scrollTop=out.scrollTop;
+  toolOutState.stickBottom=(out.scrollHeight-out.scrollTop-out.clientHeight)<40;
+});
 function toolOutTitle(id){
   if(id==="tailscale")return"Tailscale";
   if(id==="terminal-entry")return dict.terminal;
@@ -615,13 +636,15 @@ function placeToolOut(){
   document.getElementById("tool-out-title").textContent=toolOutTitle(toolOutState.tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
   positionToolOut(findToolAnchor());
+  restoreToolOutScroll();
 }
 function showToolOut(tool,text,anchor){
-  toolOutState={tool,text:String(text??""),visible:true,pos:null};
+  toolOutState={tool,text:String(text??""),visible:true,pos:null,stickBottom:true,scrollTop:0};
   loadTermState();renderTerm();
   document.getElementById("tool-out-title").textContent=toolOutTitle(tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
   positionToolOut(anchor||findToolAnchor());
+  scrollToolOutToBottom();
   return document.getElementById("tool-out");
 }
 function setToolOutText(text){
@@ -629,6 +652,8 @@ function setToolOutText(text){
   const out=document.getElementById("tool-out");
   if(out)out.textContent=toolOutState.text;
   if(toolOutState.visible)positionToolOut(findToolAnchor());
+  // 新结果（长任务出结果）：滚到底；刷新重渲染走 placeToolOut 只恢复位置
+  scrollToolOutToBottom();
 }
 document.getElementById("tool-out-close").onclick=()=>{
   toolOutState.visible=false;
@@ -717,11 +742,13 @@ async function openTerminalEntry(){
 document.getElementById("terminal-entry").onclick=openTerminalEntry;
 document.getElementById("terminal-entry-home").onclick=openTerminalEntry;
 function appendToolOut(text){
+  const stick=toolOutState.stickBottom;
   toolOutState.text=(toolOutState.text?toolOutState.text.replace(/\n+$/,"")+"\n":"")+text;
   const out=document.getElementById("tool-out");
   out.textContent=toolOutState.text;
-  out.scrollTop=out.scrollHeight;
   if(toolOutState.visible)positionToolOut(findToolAnchor());
+  // 追加输出：贴底才跟随，用户往上翻看历史不强拽
+  if(stick)scrollToolOutToBottom();else restoreToolOutScroll();
 }
 async function runTermCmd(){
   if(termRunning||!termEnabled)return;
@@ -1027,16 +1054,19 @@ document.addEventListener("blur",e=>{if(e.target.dataset&&e.target.dataset.valid
 function inferValidate(name,type){
   if(type==="password")return "password";
   const n=String(name||"").toLowerCase();
-  if(/(^|_)(port)$/.test(n))return "port";
-  if(n.includes("mac"))return "mac";
-  if(n.includes("cidr")||n.includes("route"))return "cidr";
-  if(n.includes("url")||n.includes("webhook"))return "url";
+  if(/(^|_)(port)$/.test(n)||/(^|[a-z])port$/.test(n)&&/(dport|sport|mport)$/.test(n))return "port";
+  // url 类先判：subscription 含 "ip" 子串，曾被误判 ipv4 标红
+  if(n.includes("subscription")||n.includes("url")||n.includes("webhook"))return "url";
+  if(/(^|_)mac(_|$)/.test(n))return "mac";
+  if(n.includes("cidr")||/(^|_)route(_|$)/.test(n))return "cidr";
   if(n.includes("email")||n==="to"||n==="from")return "email";
-  if(n.includes("ip"))return "ipv4";
+  // ip 改词边界：clip/subscription 这类含 ip 子串的字段不误伤；dip 是目标 IP
+  if(/(^|_)ip(_|$)/.test(n)||n==="dip"||n.includes("ipaddr"))return "ipv4";
   if(n.includes("host")||n.includes("domain"))return "hostname";
-  if(n.includes("time")||n.includes("bedtime"))return "time";
+  if(/(^|_)(time|bedtime)(_|$)/.test(n)||/time$/.test(n))return "time";
   if(n.includes("ssid"))return "ssid";
-  if(n.includes("interval")||n.includes("threshold")||n.includes("keep")||n.includes("limit")||n.includes("min"))return "uint";
+  // min 改词边界：admin 含 min 不误判 uint；mins/minutes/mailinterval 仍认
+  if(n==="mins"||n==="minutes"||n.includes("interval")||n.includes("threshold")||n.includes("limit")||/(^|_)keep(_|$)/.test(n))return "uint";
   return "";
 }
 function applyReadonly(){
