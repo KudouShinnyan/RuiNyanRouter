@@ -827,5 +827,7 @@
  "bmAutoOn": "自動整理オン",
  "bmAutoOff": "自動整理オフ",
  "pkgUseRun": "1回実行",
- "pkgUseDedicated": "専用カードは各ページ"
+ "pkgUseDedicated": "専用カードは各ページ",
+ "showPw": "表示",
+ "hidePw": "非表示"
 }

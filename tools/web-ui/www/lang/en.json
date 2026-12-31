@@ -834,5 +834,7 @@
  "bmAutoOn": "Auto-clean on",
  "bmAutoOff": "Auto-clean off",
  "pkgUseRun": "Run once",
- "pkgUseDedicated": "Dedicated card on its page"
+ "pkgUseDedicated": "Dedicated card on its page",
+ "showPw": "Show",
+ "hidePw": "Hide"
 }

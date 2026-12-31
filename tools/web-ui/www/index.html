@@ -49,6 +49,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 .warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
 label{display:block;margin:8px 0 4px;font-size:14px}
 input[type=text],input[type=password],input[type=url],input[type=search]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+.pw-wrap{display:flex;gap:6px;align-items:center;max-width:480px}.pw-wrap input{flex:1;min-width:0}.pw-toggle{flex:none;padding:7px 10px}
 #hosts-system-details{margin-top:10px}
 #hosts-system-details summary{cursor:pointer;padding:6px 0}
 #pw{width:220px;max-width:100%}
@@ -458,7 +459,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
 "tool-firmware-api":"固件API/兼容","desc-firmware-api":"固件API与兼容模式两种路子探测，auto跟固件自动选，可强制切换。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
-"openTerminal":"打开终端","terminalEntryHint":"日志框终端（默认关，开启须确认，命令有审计）","saveNothing":"先填要改的字段再保存（空字段不会动）。","keepBlank":"留空不改","groupWan":"宽带（WAN）","groupLan":"局域网 / DHCP","groupNetOther":"IPv6 / DMZ / UPnP / 模式","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","fieldWanMode":"WAN dhcp/pppoe/static","fieldWanUser":"PPPoE账号/静态IP","fieldWanPass":"PPPoE密码/掩码","fieldWanGw":"网关（静态IP时）","setWanBtn":"改 WAN 方式","firewallBtn":"防火墙状态","wanPingBtn":"WAN ping 开关","factoryResetBtn":"恢复出厂说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","fieldNodeLink":"节点分享链接 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeName":"手动节点名","fieldNodeType":"类型 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeServer":"服务器","fieldNodePort":"端口","fieldNodeSecret":"密码或UUID（掩码存本地）","fieldNodeExtra":"额外参数 k=v;k=v（如 cipher=aes-128-gcm）","clashAddLink":"加链接节点","clashAddNode":"加手动节点","clashListNodes":"手动节点列表","clashRemoveNode":"删手动节点","clashRenameNode":"改名（新名填节点框）","clashDelay":"测延迟","tool-clash-card":"代理","desc-clash-card":"mihomo / sing-box（默认关）：软件包 按需拉取内核、订阅+单节点统一、模式/节点切换、日志。","fieldSubscription":"订阅链接（掩码存本地）","fieldClashMode":"模式 rule/global/direct","fieldGroup":"策略组","fieldNode":"节点","clashUpdate":"更新订阅","clashStart":"启动内核","clashStop":"停止内核","clashProxies":"节点列表","clashSwitch":"切换节点","clashLogs":"内核日志","clashInstallCore":"安装精简内核","clashUninstallCore":"删除内核（保留配置）","fieldClashCore":"内核 mihomo-slim / sing-box-slim","tool-extras":"软件包","desc-extras":"可选附加组件按需拉取/删除（默认关）：闪存模式重启还在，RAM 模式开机重新下载；镜像优先、sha256 校验，不自动启动。","fieldExtrasComponent":"组件名（list 看清单）","extrasList":"组件清单","toolSearchPh":"搜索工具…","filterAll":"全部","filterEnabled":"已启用/常用","filterDisabled":"未启用","catStatus":"状态/设备","catNetwork":"网络","catWifi":"WiFi","catProxy":"代理与 软件包","catFiles":"下载文件","catAll":"全部","sidebarToggle":"收缩/展开侧栏","catTools":"工具","catSystem":"系统配置","foldDisabled":"未启用（点开）","extrasInstalled":"已装","extrasNotInstalled":"未装","extrasInstall":"安装组件","extrasUninstall":"删除组件","extrasKeepConfig":"保留配置（重装还在）","extrasUninstallKeep":"删除 {name}？只删二进制（闪存/RAM 都一样），保留配置。","extrasUninstallClean":"删干净 {name}？连配置一起删，不可恢复。","extrasFlash":"装闪存","extrasRam":"装RAM","extrasModeFlash":"闪存","extrasModeRam":"RAM","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。",previewNow:"先预览",pushNow:"推送",uploadNow:"上传",snapshotNow:"留快照",exportNow:"导出迁移包",
+"openTerminal":"打开终端","terminalEntryHint":"日志框终端（默认关，开启须确认，命令有审计）","saveNothing":"先填要改的字段再保存（空字段不会动）。","keepBlank":"留空不改","showPw":"显示","hidePw":"隐藏","groupWan":"宽带（WAN）","groupLan":"局域网 / DHCP","groupNetOther":"IPv6 / DMZ / UPnP / 模式","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","fieldWanMode":"WAN dhcp/pppoe/static","fieldWanUser":"PPPoE账号/静态IP","fieldWanPass":"PPPoE密码/掩码","fieldWanGw":"网关（静态IP时）","setWanBtn":"改 WAN 方式","firewallBtn":"防火墙状态","wanPingBtn":"WAN ping 开关","factoryResetBtn":"恢复出厂说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","fieldNodeLink":"节点分享链接 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeName":"手动节点名","fieldNodeType":"类型 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeServer":"服务器","fieldNodePort":"端口","fieldNodeSecret":"密码或UUID（掩码存本地）","fieldNodeExtra":"额外参数 k=v;k=v（如 cipher=aes-128-gcm）","clashAddLink":"加链接节点","clashAddNode":"加手动节点","clashListNodes":"手动节点列表","clashRemoveNode":"删手动节点","clashRenameNode":"改名（新名填节点框）","clashDelay":"测延迟","tool-clash-card":"代理","desc-clash-card":"mihomo / sing-box（默认关）：软件包 按需拉取内核、订阅+单节点统一、模式/节点切换、日志。","fieldSubscription":"订阅链接（掩码存本地）","fieldClashMode":"模式 rule/global/direct","fieldGroup":"策略组","fieldNode":"节点","clashUpdate":"更新订阅","clashStart":"启动内核","clashStop":"停止内核","clashProxies":"节点列表","clashSwitch":"切换节点","clashLogs":"内核日志","clashInstallCore":"安装精简内核","clashUninstallCore":"删除内核（保留配置）","fieldClashCore":"内核 mihomo-slim / sing-box-slim","tool-extras":"软件包","desc-extras":"可选附加组件按需拉取/删除（默认关）：闪存模式重启还在，RAM 模式开机重新下载；镜像优先、sha256 校验，不自动启动。","fieldExtrasComponent":"组件名（list 看清单）","extrasList":"组件清单","toolSearchPh":"搜索工具…","filterAll":"全部","filterEnabled":"已启用/常用","filterDisabled":"未启用","catStatus":"状态/设备","catNetwork":"网络","catWifi":"WiFi","catProxy":"代理与 软件包","catFiles":"下载文件","catAll":"全部","sidebarToggle":"收缩/展开侧栏","catTools":"工具","catSystem":"系统配置","foldDisabled":"未启用（点开）","extrasInstalled":"已装","extrasNotInstalled":"未装","extrasInstall":"安装组件","extrasUninstall":"删除组件","extrasKeepConfig":"保留配置（重装还在）","extrasUninstallKeep":"删除 {name}？只删二进制（闪存/RAM 都一样），保留配置。","extrasUninstallClean":"删干净 {name}？连配置一起删，不可恢复。","extrasFlash":"装闪存","extrasRam":"装RAM","extrasModeFlash":"闪存","extrasModeRam":"RAM","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。",previewNow:"先预览",pushNow:"推送",uploadNow:"上传",snapshotNow:"留快照",exportNow:"导出迁移包",
 fieldRepo:"仓库 owner/repo",fieldToken:"令牌（留空不改）",fieldProvider:"平台",fieldZone:"Zone ID",fieldRecord:"Record ID",
 fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/cron/proxy/extras:名字）",fieldPeople:"名字=MAC（逗号分隔）",fieldClip:"剪贴板内容",fieldLimitMb:"日流量上限 MB（0不限）",
 "tool-git-sync":"Git 仓库同步","desc-git-sync":"curl 走 GitHub/Gitee API 推非敏感配置清单，推前预览，不 force push，令牌只存本机。",
@@ -717,7 +718,51 @@ document.getElementById("term-input").addEventListener("keydown",e=>{
     e.target.value=termHistory[termHistIdx]||"";
   }
 });
+
+// 滚动保持：刷新/预取重渲染时锚定当前卡片，内容没变不重建 DOM，
+// 避免页面突然跳回最上面、正在填的输入被冲掉。
+let _renderedPage=null;
+function setHtml(el,html){if(el&&el._lastHtml!==html){el._lastHtml=html;el.innerHTML=html;}}
+function enhancePasswordFields(root){
+  // 真凭证默认掩码，点「显示」才明文核对（订阅链接/webhook 等含密钥，
+  // 不裸明文）；非凭证字段本就是 text，不进这里。
+  (root||document).querySelectorAll('input[type=password]').forEach(inp=>{
+    if(inp._pwEnhanced)return; inp._pwEnhanced=1;
+    const wrap=document.createElement('span'); wrap.className='pw-wrap';
+    inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='act ghost pw-toggle';
+    btn.textContent=dict.showPw||'显示';
+    btn.onclick=()=>{const show=inp.type==='password';
+      inp.type=show?'text':'password';
+      btn.textContent=show?(dict.hidePw||'隐藏'):(dict.showPw||'显示');};
+    wrap.appendChild(btn);
+  });
+}
 function render(page){
+  page=page||currentPage;
+  const samePage=_renderedPage===page;
+  const y=window.scrollY||0;
+  let anchor=null,anchorOff=0;
+  if(samePage&&y>0){
+    document.querySelectorAll('#page-'+page+' [data-tool-card]').forEach(c=>{
+      const r=c.getBoundingClientRect();
+      if(r.top<=90){anchor=c.dataset.toolCard;anchorOff=r.top;}
+    });
+  }
+  renderInner(page);
+  _renderedPage=page;
+  enhancePasswordFields(document.getElementById('page-'+page)||document);
+  if(samePage&&y>0){
+    let target=y;
+    if(anchor){
+      const c=document.querySelector('#page-'+page+' [data-tool-card="'+anchor+'"]');
+      if(c)target=y+c.getBoundingClientRect().top-anchorOff;
+    }
+    if(Math.abs((window.scrollY||0)-target)>2)window.scrollTo(0,target);
+  }
+}
+function renderInner(page){
   page=page||currentPage;
   if(lastStatus&&(page==="home"||page==="devices")){
     const s=lastStatus,t=s.tailscale||{};
@@ -736,12 +781,12 @@ function render(page){
        <div class="kv"><span>DNS</span><span>${esc((net.dns||[]).join(", ")||"—")}</span></div>
        <div class="kv"><span>${esc(dict.cpuLoad)}</span><span>${esc(net.load||"—")}${net.temp_c!=null?' · '+esc(dict.temperature)+' '+net.temp_c+'°C':''}</span></div>
        ${wifiRows?`<div class="kv"><span><b>${esc(dict.wifiOverview)}</b></span></div>`+wifiRows:""}${usbRows}</div>`:"";
-    document.getElementById("status-cards").innerHTML=netCard+
+    setHtml(document.getElementById("status-cards"),netCard+
       `<div class="card"><h3>Tailscale</h3>
        <div class="kv"><span>${esc(dict.form)}</span><b>${esc(formText(t.form))}</b></div>${peers}
        <div class="kv"><span>${esc(dict.uptime)}</span><span>${esc(uptimeText(s.uptime_s))}</span></div></div>`
       +usageCard(dict.memory,s.mem_avail_kb,s.mem_total_kb)
-      +usageCard(dict.flash,s.flash_avail_kb,s.flash_total_kb);
+      +usageCard(dict.flash,s.flash_avail_kb,s.flash_total_kb));
     const allDevs=s.devices||[];
     const hiddenCount=allDevs.filter(d=>d.hidden).length;
     const devs=allDevs.filter(d=>!d.hidden||window._showHiddenDevs);
@@ -752,11 +797,11 @@ function render(page){
         :d.connection==="wifi"?dict.connWifi:"—";
       return base+(d.signal_dbm!=null?" "+d.signal_dbm+" dBm":"");
     };
-    document.getElementById("devices").innerHTML=devs.length?
+    setHtml(document.getElementById("devices"),devs.length?
       `<table><tr><th>${esc(dict.name)}</th><th>${esc(dict.connection)}</th><th>IP</th><th>MAC</th><th></th></tr>`+
       devs.map(d=>`<tr><td>${esc(deviceName(d))} <span class="badge ${d.online?"on":"off"}">${esc(d.online?dict.onlineState:dict.offlineState)}</span> <span class="badge off">${esc(dict[{phone:"typePhone",computer:"typeComputer",tv:"typeTv",game:"typeGame",nas:"typeNas",printer:"typePrinter",router:"typeRouter",iot:"typeIot"}[d.type]||"typeUnknown"]||d.type||"")}</span>${d.static_ip?` <span class="badge">${esc(dict.staticBadge)} ${esc(d.static_ip)}</span>`:""}${d.blocked?` <span class="badge off">${esc(dict.blockedBadge)}</span>`:""}${d.limit_kbps?` <span class="badge">${esc(dict.limitedBadge)} ${d.limit_kbps}kbps</span>`:""}</td><td>${esc(connText(d))}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td><button class="act ghost" data-rename="${esc(d.mac)}" data-cur="${esc(deviceName(d))}">${esc(dict.renameDevice)}</button> <button class="act ghost" data-hide="${esc(d.mac)}" data-hidden="${d.hidden?1:0}">${esc(d.hidden?dict.unhideDevice:dict.hideDevice)}</button> ${d.static_ip&&d.static_ours?`<button class="act ghost" data-unbind="${esc(d.mac)}">${esc(dict.unbindIp)}</button>`:`<button class="act ghost" data-bind="${esc(d.mac)}" data-ip="${esc(d.ip)}">${esc(dict.bindIp)}</button>`} ${d.blocked?`<button class="act ghost" data-unblock="${esc(d.mac)}">${esc(dict.unblockNow)}</button>`:`<button class="act ghost" data-block="${esc(d.mac)}">${esc(dict.blockNow)}</button>`} <button class="act ghost" data-limit="${esc(d.ip)}">${esc(dict.limitNow)}</button></td></tr>`).join("")+"</table>"
       +(hiddenCount?`<p><button class="act ghost" id="toggle-hidden-devs">${esc(window._showHiddenDevs?dict.hideHiddenDevices:dict.showHiddenDevices)} (${hiddenCount})</button></p>`:"")
-      :`<p class="muted">${esc(dict.noDevices)}</p>`;
+      :`<p class="muted">${esc(dict.noDevices)}</p>`);
     const th=document.getElementById("toggle-hidden-devs");
     if(th)th.onclick=()=>{window._showHiddenDevs=!window._showHiddenDevs;render();};
     document.querySelectorAll("[data-hide]").forEach(btn=>{
@@ -774,9 +819,9 @@ function render(page){
       };
     });
     const offDevs=(s.offline_devices||[]).filter(d=>!allDevs.some(x=>x.mac===d.mac&&x.online));
-    document.getElementById("offline-devices").innerHTML=offDevs.length?
+    setHtml(document.getElementById("offline-devices"),offDevs.length?
       `<details><summary><b>${esc(dict.offlineDevices)} (${offDevs.length})</b></summary><table><tr><th>${esc(dict.name)}</th><th>IP</th><th>MAC</th><th>${esc(dict.lastSeen)}</th></tr>`+
-      offDevs.map(d=>`<tr><td>${esc(d.name&&d.name!=="-"?d.name:dict.unknownDevice)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td>${esc(new Date(d.last_seen*1000).toLocaleString())}</td></tr>`).join("")+"</table></details>":"";
+      offDevs.map(d=>`<tr><td>${esc(d.name&&d.name!=="-"?d.name:dict.unknownDevice)}</td><td>${esc(d.ip)}</td><td>${esc(d.mac)}</td><td>${esc(new Date(d.last_seen*1000).toLocaleString())}</td></tr>`).join("")+"</table></details>":"");
     const devOp=async(params,confirmText)=>{
       if(confirmText&&!confirm(confirmText))return;
       const r=await post("tool",{tool:"device-control",confirm:"1",...params});
@@ -832,7 +877,7 @@ function render(page){
     const pageHtml=groupedToolsHtml(t.items||[],html,page);
     for(const pg of Object.keys(pageHtml)){
       const el=document.getElementById("cards-"+pg);
-      if(el)el.innerHTML=pageHtml[pg];
+      setHtml(el,pageHtml[pg]);
     }
     placeToolOut();
     const pageEl=document.getElementById("page-"+page)||document;
@@ -988,6 +1033,7 @@ function wizardRender(){
   else if(wizardStep===2)body.innerHTML=`<p>${esc(dict.wizardPort||"网页端口")}</p>
     <label>${esc(dict.port||"端口")}</label><input id="wz-port" type="number" min="1024" max="65535" data-validate="web-port" value="${esc((lastConfig&&lastConfig.port)||18080)}">`;
   else body.innerHTML=`<p>${esc(dict.wizardDone||"都设置好了。")}</p>`;
+  enhancePasswordFields(body);
   modal.hidden=false;
 }
 async function wizardAdvance(save){
@@ -2180,6 +2226,7 @@ document.getElementById("do-diagnose").onclick=async()=>{
   const r=await post("diagnose",{});
   out.textContent=(r&&r.output)||(r&&r.error)||dict.cmdFailed;
 };
+enhancePasswordFields(document);
 refresh();
 </script>
 </body>
