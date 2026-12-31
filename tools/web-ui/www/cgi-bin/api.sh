@@ -260,17 +260,41 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-home_host_json_cached() { # 地址展示缓存60秒先回旧值后台刷新（config/hosts 冷拉约1.2秒大头）
+# 止血: 后台刷新全局单飞锁。同时只跑一个后台刷新(home/card/detail/tools
+# 共用),其余直接回旧值不 fork;锁超120秒视为残留可抢。已在单飞
+# 后台里的嵌套刷新同步做,不再 fork(防七页同时刷新压重启单核)。
+BG_REFRESH_LOCK="$STATE_DIR/bg-refresh.lock"
+bg_refresh_acquire() {
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    if mkdir "$BG_REFRESH_LOCK" 2>/dev/null; then
+        printf '%s' "$(date +%s 2>/dev/null || echo 0)" > "$BG_REFRESH_LOCK/ts" 2>/dev/null; return 0
+    fi
+    _lt="$(cat "$BG_REFRESH_LOCK/ts" 2>/dev/null || echo 0)"
+    case "$_lt" in ''|*[!0-9]*) _lt=0 ;; esac
+    _ln="$(date +%s 2>/dev/null || echo 0)"
+    if [ $(( _ln - _lt )) -gt 120 ]; then
+        rm -rf "$BG_REFRESH_LOCK"
+        if mkdir "$BG_REFRESH_LOCK" 2>/dev/null; then
+            printf '%s' "$_ln" > "$BG_REFRESH_LOCK/ts" 2>/dev/null; return 0
+        fi
+    fi
+    return 1
+}
+bg_refresh_release() { rm -rf "$BG_REFRESH_LOCK"; }
+home_host_json_cached() { # 地址展示缓存300秒先回旧值后台刷新（config/hosts 冷拉约1.2秒大头）
     # 缓存键带 hosts 内容与局域网 IP：映射/IP 变了立刻失效现查
     _key="$(printf '%s|%s|%s' "$1" "${WEB_UI_LAN_IP:-}" "$(file_sha256 "$HOSTS_FILE" 2>/dev/null)" | md5sum 2>/dev/null | cut -c1-12)"
     _f="$STATE_DIR/home-host-$_key.json"; _ts="$STATE_DIR/home-host-$_key.ts"
     _now="$(date +%s 2>/dev/null || echo 0)"
     if [ -s "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
-        if [ "$_age" -ge 0 ] && [ "$_age" -lt 60 ]; then cat "$_f"; return 0; fi
-        if [ "$_age" -ge 60 ] && [ "$_age" -lt 600 ] && [ ! -f "$_f.refreshing" ]; then
-            : > "$_f.refreshing" 2>/dev/null
-            ( exec >/dev/null 2>&1 </dev/null; _o="$(home_host_json "$1")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 300 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 300 ] && [ "$_age" -lt 3600 ]; then
+            if [ -n "${BG_REFRESH_HELD:-}" ]; then
+                _o="$(home_host_json "$1")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }
+            elif bg_refresh_acquire; then
+                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$(home_host_json "$1")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
+            fi
             cat "$_f"; return 0
         fi
     fi
@@ -381,7 +405,7 @@ tool_detail() { # 已启用/手动工具的状态详情（脚本 status，截断
     run_with_timeout 5 sh "$_script" status 2>&1 | head -c 4000
 }
 # 首屏加速：tailscale 卡 status/usage 真机各约 4 秒（精简二进制启动+
-# 查询），status 与 tools 各调一遍串行就是十几秒空白。结果缓存 20 秒
+# 查询），status 与 tools 各调一遍串行就是十几秒空白。结果缓存 120 秒
 # 到 /tmp，两接口共用；tailscale 写操作后清缓存（见 tailscale 分支）。
 CARD_CACHE_DIR="$STATE_DIR/card-cache"
 card_cached_json() { # $1=缓存名 $2..=命令
@@ -390,11 +414,14 @@ card_cached_json() { # $1=缓存名 $2..=命令
     _now="$(date +%s 2>/dev/null || echo 0)"
     if [ -s "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
-        if [ "$_age" -ge 0 ] && [ "$_age" -lt 20 ]; then cat "$_f"; return 0; fi
-        # 20秒~1小时先回旧值、后台刷新，下次登录不等卡片那 4 秒
-        if [ "$_age" -ge 20 ] && [ "$_age" -lt 3600 ] && [ ! -f "$_f.refreshing" ]; then
-            : > "$_f.refreshing" 2>/dev/null
-            ( exec >/dev/null 2>&1 </dev/null; _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 120 ]; then cat "$_f"; return 0; fi
+        # 120秒~1小时先回旧值、全局单飞后台刷新，下次登录不等卡片那 4 秒
+        if [ "$_age" -ge 120 ] && [ "$_age" -lt 3600 ]; then
+            if [ -n "${BG_REFRESH_HELD:-}" ]; then
+                _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }
+            elif bg_refresh_acquire; then
+                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
+            fi
             cat "$_f"; return 0
         fi
     fi
@@ -408,17 +435,20 @@ card_cached_json() { # $1=缓存名 $2..=命令
 card_status_json() { card_cached_json status sh "$CARD" status --json; }
 card_usage_json() { card_cached_json usage sh "$CARD" usage --json; }
 # 工具详情缓存：~50 个工具 status 串行跑是 tools 接口慢的主因，
-# 结果缓存 30 秒；工具写操作后清对应缓存（见 tool 分支）。
+# 结果缓存 180 秒；工具写操作后清对应缓存（见 tool 分支）。
 DETAIL_CACHE_DIR="$STATE_DIR/tool-detail"
 tool_detail_cached() {
     _f="$DETAIL_CACHE_DIR/$1.txt"; _ts="$DETAIL_CACHE_DIR/$1.ts"
     _now="$(date +%s 2>/dev/null || echo 0)"
     if [ -f "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
-        if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
-        if [ "$_age" -ge 30 ] && [ "$_age" -lt 1800 ] && [ ! -f "$_f.refreshing" ]; then
-            : > "$_f.refreshing" 2>/dev/null
-            ( exec >/dev/null 2>&1 </dev/null; _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 180 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 180 ] && [ "$_age" -lt 3600 ]; then
+            if [ -n "${BG_REFRESH_HELD:-}" ]; then
+                _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"
+            elif bg_refresh_acquire; then
+                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
+            fi
             cat "$_f"; return 0
         fi
     fi
@@ -430,8 +460,8 @@ tool_detail_cached() {
 }
 tools_items_json() { # $1=工具 id 列表（空=全部）
     _ids="${1:-$TOOL_IDS}"
-    # 并行预热详情缓存（最多 8 路）：串行逐个跑 status 真机约 11 秒，
-    # 并行+30 秒缓存后首屏只剩最慢那个工具的时间量级。
+    # 并行预热详情缓存（最多 3 路，止血降并发）：串行逐个跑 status 真机约 11 秒，
+    # 并行+180 秒缓存后首屏只剩最慢那个工具的时间量级。
     _warm=""
     for _id in $_ids; do
         case "$_id" in router-ssh|web-ui) continue ;; esac
@@ -444,7 +474,7 @@ tools_items_json() { # $1=工具 id 列表（空=全部）
     _n=0
     for _id in $_warm; do
         tool_detail_cached "$_id" >/dev/null 2>&1 &
-        _n=$((_n+1)); [ $((_n % 8)) = 0 ] && wait
+        _n=$((_n+1)); [ $((_n % 3)) = 0 ] && wait
     done
     wait
     _first=1
@@ -490,7 +520,7 @@ share_path=$_sp"
 }
 
 # tools 整体结果缓存：70 个工具逐个 fork 的累积开销是冷启动大头，
-# 30 秒内直接回、30 分钟内先回旧值后台刷新；工具写操作后清缓存。
+# 180 秒内直接回、1 小时内先回旧值全局单飞后台刷新；工具写操作后清缓存。
 tools_items_cached() { # $1=page（空/all=全部）
     _page="${1:-all}"
     case "$_page" in devices|network|proxy|extras|files|tools|config) ;; *) _page=all ;; esac
@@ -498,10 +528,13 @@ tools_items_cached() { # $1=page（空/all=全部）
     _now="$(date +%s 2>/dev/null || echo 0)"
     if [ -s "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
-        if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
-        if [ "$_age" -ge 30 ] && [ "$_age" -lt 1800 ] && [ ! -f "$_f.refreshing" ]; then
-            : > "$_f.refreshing" 2>/dev/null
-            ( exec >/dev/null 2>&1 </dev/null; _o="$(tools_items_json "$(page_tool_ids "$_page")")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 180 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 180 ] && [ "$_age" -lt 3600 ]; then
+            if [ -n "${BG_REFRESH_HELD:-}" ]; then
+                _o="$(tools_items_json "$(page_tool_ids "$_page")")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }
+            elif bg_refresh_acquire; then
+                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$(tools_items_json "$(page_tool_ids "$_page")")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
+            fi
             cat "$_f"; return 0
         fi
     fi
@@ -941,8 +974,10 @@ case "$action" in
                 flash="$(df -k "$DATA_DIR" 2>/dev/null | awk 'NR==2{print $2","$4}')"
                 uptime_s="$(awk '{print int($1)}' /proc/uptime 2>/dev/null)"
                 _sd="$STATE_DIR/status-par.$$"; mkdir -p "$_sd"
+                # 止血: status 并行降 2 路分两批,不四路齐 fork
                 card_status_json > "$_sd/card" 2>/dev/null &
                 devices_json > "$_sd/devices" 2>/dev/null &
+                wait
                 network_json > "$_sd/network" 2>/dev/null &
                 offline_devices_json > "$_sd/offline" 2>/dev/null &
                 wait

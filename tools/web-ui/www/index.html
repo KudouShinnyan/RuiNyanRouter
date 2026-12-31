@@ -481,7 +481,7 @@ let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wi
 // 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
 // 只后台刷新本页需要的接口（TTL 内不重复拉），不再每切一页
 // 全量拉 status/tools/config/hosts/notify 并重建全部卡片 DOM。
-const DATA_TTL={status:10000,config:30000,hosts:60000,notify:60000};
+const DATA_TTL={status:30000,config:120000,hosts:300000,notify:300000}; // 止血: TTL拉长,先回缓存旧值后台刷新
 const dataAt={},dataPromise={},toolsAt={},toolsPromise={};
 let lastHosts=null,lastNotify=null,lazyFoldHtml={};
 const LANG_CACHE={};
@@ -720,7 +720,7 @@ document.getElementById("term-input").addEventListener("keydown",e=>{
   }
 });
 
-// 滚动保持：刷新/预取重渲染时锚定当前卡片，内容没变不重建 DOM，
+// 滚动保持：刷新重渲染时锚定当前卡片，内容没变不重建 DOM，
 // 避免页面突然跳回最上面、正在填的输入被冲掉。
 let _renderedPage=null;
 function setHtml(el,html){if(el&&el._lastHtml!==html){el._lastHtml=html;el.innerHTML=html;}}
@@ -1179,7 +1179,7 @@ function fetchData(name,force){
 }
 async function fetchTools(page,force){
   page=page||currentPage;
-  if(!force&&toolsAt[page]&&Date.now()-toolsAt[page]<30000)return lastTools;
+  if(!force&&toolsAt[page]&&Date.now()-toolsAt[page]<120000)return lastTools;
   if(toolsPromise[page])return toolsPromise[page];
   toolsPromise[page]=api("tools",{},"&page="+encodeURIComponent(page)).then(t=>{
     if(t&&t.ok){
@@ -1221,22 +1221,9 @@ async function refresh(force){
   }
   render();
   if(currentPage==="config"){applyReadonly();maybeWizard();}
-  prefetchPages();
+  // 止血: 不预取其他页,只拉当前页(预取风暴曾压重启单核路由器)
 }
-let _prefetched=false;
-function prefetchPages(){
-  // 首屏出完后空闲时逐页预取 tools（每页间隔拉，不抢当前页），
-  // 之后切标签直接用缓存渲染，不再等接口。
-  if(_prefetched)return; _prefetched=true;
-  const pages=["devices","network","proxy","extras","files","tools","config"]
-    .filter(pg=>pg!==currentPage);
-  const step=()=>{
-    const pg=pages.shift(); if(!pg)return;
-    fetchTools(pg,false).catch(()=>{}).finally(()=>setTimeout(step,400));
-  };
-  if(window.requestIdleCallback)requestIdleCallback(()=>setTimeout(step,800),{timeout:3000});
-  else setTimeout(step,1200);
-}
+// 止血: 已关逐页预取,切到哪页才拉哪页,缓存先渲染后刷新。
 document.getElementById("do-login").onclick=async()=>{
   const r=await post("login",{password:document.getElementById("pw").value});
   if(r.ok){sessionExpired=false;if(r.role)currentRole=r.role;refresh();} else document.getElementById("login-err").textContent=r.error||dict.badPw;

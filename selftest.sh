@@ -2578,6 +2578,8 @@ grep -q "Object.values(PAGE_TOOLS).flat()" tools/web-ui/www/index.html && grep -
 ! grep -q "content-visibility:auto" tools/web-ui/www/index.html && grep -q ".card h3{margin:0 0 8px}" tools/web-ui/www/index.html && grep -q 'data-lazy-fold' tools/web-ui/www/index.html && ok "卡片标题可见/无content-visibility" || bad "卡片标题可见/无content-visibility"
 # 滚动保持+密码显示切换: 锚定卡片恢复/内容没变不重建/真凭证掩码可显示
 grep -q "_renderedPage" tools/web-ui/www/index.html && grep -q "enhancePasswordFields" tools/web-ui/www/index.html && grep -q "setHtml(el,pageHtml" tools/web-ui/www/index.html && grep -q '"showPw"' tools/web-ui/www/lang/en.json && grep -q '"showPw"' tools/web-ui/www/lang/ja.json && grep -q '"showPw"' tools/web-ui/www/lang/zh-TW.json && ok "滚动保持/密码显示切换" || bad "滚动保持/密码显示切换"
+# 止血1+2+3: 关预取只拉当前页/全局单飞锁/并行降3路/TTL拉长先回旧值
+! grep -q "prefetchPages" tools/web-ui/www/index.html && grep -q "DATA_TTL={status:30000,config:120000,hosts:300000,notify:300000}" tools/web-ui/www/index.html && grep -q "toolsAt\[page\]<120000" tools/web-ui/www/index.html && grep -q "bg_refresh_acquire" tools/web-ui/www/cgi-bin/api.sh && grep -q "BG_REFRESH_HELD" tools/web-ui/www/cgi-bin/api.sh && grep -q '_n % 3' tools/web-ui/www/cgi-bin/api.sh && ! grep -q '_n % 8' tools/web-ui/www/cgi-bin/api.sh && grep -q '"$_age" -lt 180' tools/web-ui/www/cgi-bin/api.sh && ok "止血 关预取/单飞锁/并行3路/TTL拉长" || bad "止血 关预取/单飞锁/并行3路/TTL拉长"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
