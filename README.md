@@ -82,7 +82,7 @@
 
 ## 快速开始
 
-### 1. 开 SSH 并固化
+### 1. 开 SSH
 
 本仓工具都跑在路由器 SSH 里，先得有 root SSH。通用条件：路由器
 能开 SSH（原厂或类 OpenWrt 底子，不是所有原厂固件都行）、有
@@ -99,7 +99,7 @@
 1. 电脑连路由器，下载 XMiR-Patcher（GitHub 搜 `openwrt-xiaomi/xmir-patcher`），Windows 运行 `run.bat`，macOS/Linux 运行 `./run.sh`（需 Python 3.8+）。
 2. IP 非默认 `192.168.31.1` 先选 `1 - Set IP-address` 改 IP。
 3. 选 `2 - Connect to device (install exploit)`，输入路由器后台管理密码，临时开启 SSH。
-4. 选 `6 - Install permanent SSH` 固化，重启后 SSH 还在；选 `0` 退出。
+4. 选 `0` 退出。固化（`6 - Install permanent SSH`）可选，装完再回来做也行，不固化重启后 SSH 可能没了要重开。
 5. 验证 `ssh root@192.168.31.1`，密码默认 `root`。WinSCP 选 SCP（dropbear 无 sftp-server）。
 </details>
 
@@ -139,9 +139,7 @@
 
 开 SSH 风险自担，不要把 22 端口映射到公网。
 </details>
-这类机型 `/etc` 重启常不持久
-（authorized_keys、主机密钥会被冲），公钥登录配本仓
-`tools/router-ssh/` 开机恢复。开 SSH 的风险自担。
+输密码登录就行。密钥持久化可选，装完再看第 5 节。开 SSH 的风险自担。
 
 
 ### 2. curl 拉脚本（路由器 SSH 里）
@@ -204,7 +202,9 @@ enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
 只绑局域网与 tailnet，与官方界面不同端口。新装/默认密码登录后有首次向导（改密码、只读账号、端口）；可设只读密码给家人看状态（服务端拦写操作）；表单带统一 datatype 校验；接口统一走 `action=api&v=1&resource=…`（旧 action 兼容），见 `docs/api.md`。四语语言包全内置本地、直接本地加载，不从仓库拉取，断网也能切语言。细节见
 `tools/web-ui/README.md`。
 
-### 5. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）
+### 5. 可选：SSH 密钥持久化（输密码就行，不必做）
+
+装完后再考虑。这类机型 `/etc` 重启常不持久（authorized_keys、主机密钥会被冲），想免密公钥登录才配本仓 `tools/router-ssh/` 开机恢复（先看 `tools/router-ssh/README.md`，含未验证项）：
 
 ```sh
 sh tools/router-ssh/install-router-ssh.sh --dry-run
