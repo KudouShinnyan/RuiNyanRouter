@@ -57,7 +57,7 @@ usage() {
   tasks <参数...>       任务管理器（默认关，结束进程须确认）
   backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
   backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
-  shortcuts <参数...>   终端快捷命令 opkg/ruinyan-router 等（默认关，enable 后 SSH/网页终端生效）
+  shortcuts <参数...>   终端快捷命令 ruinyan 入口（opkg 保留 PATH）（默认关，enable 后 SSH/网页终端生效）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
                         默认保留 config/state/custom/备份，--purge 连配置全删

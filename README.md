@@ -62,7 +62,7 @@
 | 固件版本检查 | 已⁠实⁠装 | [`tools/firmware-update/`](tools/firmware-update/)，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
 | Git 同步+12 点子 | 已实装<br>默认关 | [`tools/router-plus/`](tools/router-plus/) 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
 | SSH 客户端 | 已实装<br>默认关 | [`tools/ssh-client/`](tools/ssh-client/)，自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
-| 终端快捷命令 | 已实装<br>默认关 | [`tools/shell-shortcuts/`](tools/shell-shortcuts/) opkg/ruinyan-router 等短命令，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
+| 终端快捷命令 | 已实装<br>默认关 | [`tools/shell-shortcuts/`](tools/shell-shortcuts/) ruinyan 入口、opkg 保留 PATH，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
 | OpenWrt 包管理器 | 已实装<br>默认关 | [`tools/opkg/`](tools/opkg/) opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
 | 统一自启管理 | 已实装<br>默认关 | [`tools/autostart/`](tools/autostart/) 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
 | 任务管理器 | 已实装<br>默认关 | [`tools/task-manager/`](tools/task-manager/) 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
@@ -229,7 +229,7 @@ sh tools/web-ui/web-ui.sh status
 默认密码 `ruinyan`，新装登录后有首次向导（改密码、只读账号、
 端口），也可在配置页改密码（验旧密码）和端口。端口被占用时
 启动自动顺延，输出的地址按实际端口。忘了密码可在 SSH 里重置
-回默认：`ruinyan-router reset-password`。
+回默认：`ruinyan reset-password`。
 
 只绑局域网与 tailnet，与官方界面不同端口。可设只读密码给
 家人看状态（服务端拦写操作）。

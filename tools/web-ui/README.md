@@ -36,9 +36,9 @@ enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
   登录后请马上到配置页改掉。重置不自动启用/启动网页。
 
 ```sh
-ruinyan-router reset-password
+ruinyan reset-password
 # 路由器上已部署的路径一般是：
-ruinyan-router reset-password
+ruinyan reset-password
 ```
 
 SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。

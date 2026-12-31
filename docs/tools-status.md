@@ -72,7 +72,7 @@
 | 流量洞察 | 已实装<br>默认关 | `tools/traffic-insight/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 一键迁移 | 已实装<br>默认关 | `tools/migrate/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/` 自带 dbclient 连其他主机，主机列表/密钥/密码登录/终端式远程执行记当前路径和历史，启用须确认 |
-| 终端快捷命令 | 已实装<br>默认关 | `tools/shell-shortcuts/` opkg/ruinyan-router 短命令，bin+profile.d 注入，重启自动恢复 |
+| 终端快捷命令 | 已实装<br>默认关 | `tools/shell-shortcuts/` ruinyan 入口、opkg 保留 PATH，bin+profile.d 注入，重启自动恢复 |
 | OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
 | 统一自启管理 | 已实装<br>默认关 | `tools/autostart/` 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
 | 任务管理器 | 已实装<br>默认关 | `tools/task-manager/` 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |

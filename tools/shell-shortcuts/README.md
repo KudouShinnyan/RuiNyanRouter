@@ -1,15 +1,14 @@
 # 终端快捷命令（shell-shortcuts）
 
-不用再打全路径：`opkg search htop`、`ruinyan-router tools`、`opkg status`。
+不用再打全路径：`ruinyan tools`、`opkg search htop`。
 
 路由器是 busybox ash，没有 `.bash_alias`。登录 shell 读 `/etc/profile`
 （并循环 `/etc/profile.d/*.sh`），交互非登录 shell 读 `$ENV` 文件，
 本工具按这套机制注入，默认关，启用后：
 
-- 安装目录 `bin/` 生成短命令包装：`opkg`、`ruinyan-router`、
-  `extras`、`clash`、`web-ui`、`tailscale-card`、`ssh-client`、
-  `firmware-plus`。
-  有 `/data/tailscale-start.sh` 时顺手带 `tailscale-start` 入口（没有不强加、不做 alias）。包装指向各工具脚本，如 `opkg` 走 opkg 包装脚本（独立目录、库路径、
+- 安装目录 `bin/` 只生成入口 `ruinyan`（管理器）和 `opkg`（保留 PATH）。
+  不生成 rr/web-ui/clash/extras 等通用短命令，防撞名；各工具走
+  `ruinyan <子命令>`。`opkg` 走 opkg 包装脚本（独立目录、库路径、
   https 垫片都在里面），不是裸跑二进制。
 - 写 `/etc/profile.d/ruinyan-router.sh`：PATH 带上 `bin/`、ENV 指向
   alias 文件。新开 SSH 登录即生效；已开着的会话跑一次
@@ -23,7 +22,7 @@
 ```sh
 ruinyan-router.sh shortcuts enable    # 或 tools/shell-shortcuts/shell-shortcuts.sh enable
 opkg search htop
-ruinyan-router tools
+ruinyan tools
 ruinyan-router.sh shortcuts list      # 看全部短命令
 ruinyan-router.sh shortcuts disable   # 摘注入与 bin，保留 config 与自加 alias
 ```

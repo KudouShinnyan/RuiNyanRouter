@@ -1435,7 +1435,7 @@ cp "$ROOT/tools/shell-shortcuts/shell-shortcuts.sh" "$TMP/shortcut/tools/shell-s
 printf '#!/bin/sh\necho "opkg-wrapper $*"\n' > "$TMP/shortcut/tools/opkg/opkg.sh"
 SC_ENV="RUINYAN_ROUTER_CONFIG=$TMP/shortcut/config RUINYAN_INSTALL_DIR=$TMP/shortcut RUINYAN_PROFILE_D=$TMP/shortcut/profile.d UCI_BIN=$TMP/toolbin/uci"
 env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" enable >/dev/null
-[ -x "$TMP/shortcut/bin/opkg" ] && [ -x "$TMP/shortcut/bin/ruinyan-router" ] && [ ! -e "$TMP/shortcut/bin/rr" ] && [ ! -e "$TMP/shortcut/bin/rr-opkg" ] \
+[ -x "$TMP/shortcut/bin/opkg" ] && [ -x "$TMP/shortcut/bin/ruinyan" ] && [ ! -e "$TMP/shortcut/bin/rr" ] && [ ! -e "$TMP/shortcut/bin/ruinyan-router" ] && [ ! -e "$TMP/shortcut/bin/web-ui" ] && [ ! -e "$TMP/shortcut/bin/clash" ] && [ ! -e "$TMP/shortcut/bin/extras" ] \
     && [ -f "$TMP/shortcut/profile.d/ruinyan-router.sh" ] \
     && grep -q "bin" "$TMP/shortcut/profile.d/ruinyan-router.sh" \
     && ok "shell-shortcuts enable bin+profile" || bad "shell-shortcuts enable bin+profile"
