@@ -23,63 +23,63 @@
 | [SSH 自动恢复](tools/router-ssh/README.md) | 已⁠实⁠装 | /etc 重启不持久的机型开机自动恢复公钥与主机密钥，UCI include 挂载，dry-run 可先看（开机时序未重启验证） |
 | [管理器入口](ruinyan-router.sh) | 已⁠实⁠装 | 工具列表、各工具命令转发、本体卸载（保留配置可选）、恢复出厂（清配置，Tailscale/SSH 不动） |
 | [网页管理界面](tools/web-ui/README.md) | 已⁠实⁠装<br>默⁠认⁠开 | 静态页+uhttpd CGI，只绑局域网+tailnet、要登录；顶层八分类（首页/设备/网络/代理/软件包/下载文件/工具/配置）单层导航+搜索筛选，代理/软件包 整宽表单；官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页一键跳官方管理界面（按当前访问地址去端口），WiFi 工具并入网络页，现状首页只读展示，日志框可拖动兼终端，配置页端口/密码/hosts/提醒（无重复的网页界面卡片）；配置表单打开读入现有 UCI/配置值，密码留空不改 |
-| [断网监测](tools/net-monitor/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
-| [设备上下线提醒](tools/device-watch/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook），管理器 `devices` |
+| [断网监测](tools/net-monitor/README.md) | 已实装<br>手动可用<br>定时默认关 | ping 多目标判断网/延迟变差/恢复，边沿通知不刷屏，管理器 `net` |
+| [设备上下线提醒](tools/device-watch/README.md) | 已实装<br>手动可用<br>定时默认关 | DHCP 租约+ARP 判上下线，提醒带主机名/IP 不只 MAC，走统一提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook），管理器 `devices` |
 | [网络唤醒](tools/wol/README.md) | 已⁠实⁠装 | Wake-on-LAN 唤醒局域网设备，管理器 `wol` |
-| [配置备份](tools/config-backup/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 备份路由器配置与工具配置，管理器 `backup` |
-| [来电提醒](tools/power-notify/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 路由器开机/来电后发提醒，管理器 `power` |
-| [温度提醒](tools/temp-alert/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 温度超阈值提醒，管理器 `temp` |
+| [配置备份](tools/config-backup/README.md) | 已实装<br>手动可用<br>定时默认关 | 备份路由器配置与工具配置，管理器 `backup` |
+| [来电提醒](tools/power-notify/README.md) | 已实装<br>手动可用<br>定时默认关 | 路由器开机/来电后发提醒，管理器 `power` |
+| [温度提醒](tools/temp-alert/README.md) | 已实装<br>手动可用<br>定时默认关 | 温度超阈值提醒，管理器 `temp` |
 | [暴露审计](tools/exposure-audit/README.md) | 已⁠实⁠装 | 查哪些端口/服务暴露在外，管理器 `audit` |
 | [固件 SSH 检测](tools/firmware-ssh-check/README.md) | 已⁠实⁠装 | 检测固件 SSH 状态与固化情况，管理器 `fw-ssh` |
 | [WiFi 二维码](tools/wifi-qr/README.md) | 已⁠实⁠装 | 纯 shell 生成二维码，2.4G/5G 双频切换，卡片内显示+带令牌分享页，密码不出路由器，管理器 `wifi-qr` |
 | [信道扫描](tools/channel-scan/README.md) | 已⁠实⁠装 | 扫周边 WiFi 信道占用帮选信道，管理器 `channel` |
-| [流量统计](tools/traffic-stats/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 接口/设备流量统计，管理器 `traffic` |
-| [设备管控](tools/device-control/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 按设备禁网/限速（iptables+tc），到期自动解除，管理器 `control` |
-| [DDNS](tools/ddns/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 动态域名解析更新，管理器 `ddns` |
-| [DNS 过滤](tools/dns-filter/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 域名黑名单过滤，管理器 `dns-filter` |
+| [流量统计](tools/traffic-stats/README.md) | 已实装<br>手动可用<br>定时默认关 | 接口/设备流量统计，管理器 `traffic` |
+| [设备管控](tools/device-control/README.md) | 已实装<br>手动可用<br>定时默认关 | 按设备禁网/限速（iptables+tc），到期自动解除，管理器 `control` |
+| [DDNS](tools/ddns/README.md) | 已实装<br>手动可用<br>定时默认关 | 动态域名解析更新，管理器 `ddns` |
+| [DNS 过滤](tools/dns-filter/README.md) | 已实装<br>手动可用<br>定时默认关 | 域名黑名单过滤，管理器 `dns-filter` |
 | [测速](tools/speedtest/README.md) | 已⁠实⁠装 | 路由器侧测速，管理器 `speed` |
 | [拓扑](tools/topology/README.md) | 已⁠实⁠装 | 局域网设备拓扑展示，管理器 `topology` |
-| [快传](tools/file-share/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 两台设备打开同一条带令牌链接牵线直传（WebRTC），文件不经路由器中转，管理器 `share` |
-| [访客 portal](tools/guest-portal/README.md) | 实⁠验<br>默⁠认⁠关 | 访客认证放行页，管理器 `guest` |
-| [MQTT](tools/mqtt/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | MQTT 发布/订阅，需自备 mosquitto，管理器 `mqtt` |
-| [PXE](tools/pxe/README.md) | 实⁠验<br>默⁠认⁠关 | PXE 网络启动服务，管理器 `pxe` |
-| [访客 SSID 定时](tools/guest-ssid/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 访客 SSID 按时段开关，管理器 `guest-ssid` |
-| [自定义脚本](tools/custom-scripts/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 主人专属，二次确认+审计+超时，网页不收脚本内容，管理器 `custom` |
-| [UDP 中继卡片](tools/udp-relay/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | UDP-over-TCP 中继（语音/WireGuard 受限/DNS），监听/目标/端口/token/自启可配，已有语音部署认领不打断，只绑回环/局域网/tailnet，管理器 `udp-relay` |
-| [端口转发](tools/port-forward/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | UCI firewall redirect 只动自有前缀段，敏感端口须确认，没公网 IP 时明说外网连不进来，管理器 `forward` |
-| [定时重启](tools/scheduled-reboot/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 按时段/星期重启，开机不满 10 分钟跳过、同日只重启一次，管理器 `reboot` |
+| [快传](tools/file-share/README.md) | 已实装<br>默认关 | 两台设备打开同一条带令牌链接牵线直传（WebRTC），文件不经路由器中转，管理器 `share` |
+| [访客 portal](tools/guest-portal/README.md) | 实验<br>手动可用<br>定时默认关 | 访客认证放行页，管理器 `guest` |
+| [MQTT](tools/mqtt/README.md) | 已实装<br>默认关 | MQTT 发布/订阅，需自备 mosquitto，管理器 `mqtt` |
+| [PXE](tools/pxe/README.md) | 实验<br>手动可用<br>定时默认关 | PXE 网络启动服务，管理器 `pxe` |
+| [访客 SSID 定时](tools/guest-ssid/README.md) | 已实装<br>手动可用<br>定时默认关 | 访客 SSID 按时段开关，管理器 `guest-ssid` |
+| [自定义脚本](tools/custom-scripts/README.md) | 已实装<br>手动可用<br>定时默认关 | 主人专属，二次确认+审计+超时，网页不收脚本内容，管理器 `custom` |
+| [UDP 中继卡片](tools/udp-relay/README.md) | 已实装<br>默认关 | UDP-over-TCP 中继（语音/WireGuard 受限/DNS），监听/目标/端口/token/自启可配，已有语音部署认领不打断，只绑回环/局域网/tailnet，管理器 `udp-relay` |
+| [端口转发](tools/port-forward/README.md) | 已实装<br>手动可用<br>定时默认关 | UCI firewall redirect 只动自有前缀段，敏感端口须确认，没公网 IP 时明说外网连不进来，管理器 `forward` |
+| [定时重启](tools/scheduled-reboot/README.md) | 已实装<br>手动可用<br>定时默认关 | 按时段/星期重启，开机不满 10 分钟跳过、同日只重启一次，管理器 `reboot` |
 | [日志查看](tools/log-viewer/README.md) | 已⁠实⁠装 | 只读白名单来源（系统/内核/工具/中继），行数上限、敏感串打码，管理器 `logs` |
 | [固件API/兼容模式](tools/firmware-api/README.md) | 已⁠实⁠装 | 六项功能逐项探固件 API 路（ubus/UCI）与兼容路（/proc/租约/iptables），模式 auto 默认跟固件自动选、api/compat 可强制切换，管理器 `fw-api` |
-| [WiFi 定时开关](tools/wifi-schedule/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 主 WiFi 按时段/星期开关，手动覆盖，关后有线/tailnet 仍可进，管理器 `wifi-sched` |
-| [指示灯](tools/led-control/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 夜间关灯通用 sysfs，没 LED 明说，管理器 `led` |
-| [WiFi 设置](tools/wifi-settings/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 命令行工具：SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI、apply 生效，管理器 `wifi-set`；网页不复刻，改这些跳官方管理界面 |
-| [网络设置](tools/network-settings/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 命令行工具：WAN/DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，管理器 `net-set`；网页不复刻，改这些跳官方管理界面 |
-| [家长控制](tools/parental-control/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 按设备时段断网/限速，管理器 `parental` |
-| [MAC 过滤](tools/mac-filter/README.md) | 实⁠验<br>默⁠认⁠关 | 黑/白名单防蹭网，白名单先设主人 MAC，管理器 `mac-filter` |
-| [QoS 总限速](tools/qos/README.md) | 实⁠验<br>默⁠认⁠关 | 总带宽封顶不是智能 QoS，管理器 `qos` |
-| [USB/Samba/FTP](tools/usb-share/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
-| [VPN 客户端](tools/vpn-client/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
+| [WiFi 定时开关](tools/wifi-schedule/README.md) | 已实装<br>手动可用<br>定时默认关 | 主 WiFi 按时段/星期开关，手动覆盖，关后有线/tailnet 仍可进，管理器 `wifi-sched` |
+| [指示灯](tools/led-control/README.md) | 已实装<br>手动可用<br>定时默认关 | 夜间关灯通用 sysfs，没 LED 明说，管理器 `led` |
+| [WiFi 设置](tools/wifi-settings/README.md) | 已实装<br>手动可用<br>定时默认关 | 命令行工具：SSID/密码/信道/频宽/功率/隐藏/漫游/双频同名，只写 UCI、apply 生效，管理器 `wifi-set`；网页不复刻，改这些跳官方管理界面 |
+| [网络设置](tools/network-settings/README.md) | 已实装<br>手动可用<br>定时默认关 | 命令行工具：WAN/DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启，管理器 `net-set`；网页不复刻，改这些跳官方管理界面 |
+| [家长控制](tools/parental-control/README.md) | 已实装<br>手动可用<br>定时默认关 | 按设备时段断网/限速，管理器 `parental` |
+| [MAC 过滤](tools/mac-filter/README.md) | 实验<br>手动可用<br>定时默认关 | 黑/白名单防蹭网，白名单先设主人 MAC，管理器 `mac-filter` |
+| [QoS 总限速](tools/qos/README.md) | 实验<br>手动可用<br>定时默认关 | 总带宽封顶不是智能 QoS，管理器 `qos` |
+| [USB/Samba/FTP](tools/usb-share/README.md) | 已实装<br>手动可用<br>定时默认关 | 外置存储只读信息+Samba/FTP 启停（只管已装服务），管理器 `usb` |
+| [VPN 客户端](tools/vpn-client/README.md) | 已实装<br>手动可用<br>定时默认关 | 已有 WireGuard/OpenVPN 配置启停，管理器 `vpn` |
 | [固件版本检查](tools/firmware-update/README.md) | 已⁠实⁠装 | 自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
-| [Git 同步+12 点子](tools/router-plus/README.md) | 已实装<br>默认关 | 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
-| [SSH 客户端](tools/ssh-client/README.md) | 已实装<br>默认关 | 自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
-| [终端快捷命令](tools/shell-shortcuts/README.md) | 已实装<br>默认关 | ruinyan 入口、opkg 保留 PATH，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
-| [OpenWrt 包管理器](tools/opkg/README.md) | 已实装<br>默认关 | opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
-| [统一自启管理](tools/autostart/README.md) | 已实装<br>默认关 | 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
-| [任务管理器](tools/task-manager/README.md) | 已实装<br>默认关 | 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
-| [文件管理器](tools/file-manager/README.md) | 已实装<br>默认关 | 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
-| [日志中心](tools/log-center/README.md) | 已实装<br>默认关 | 各工具与系统日志汇总筛选导出，敏感串打码；启用后每5分钟落持久日志 `state/persist.log`（128KB轮转），重启后可查重启前最后动作 |
-| [连接查看](tools/connections/README.md) | 已实装<br>默认关 | 连接数/源目的/排行，只读 |
-| [定时任务管理](tools/cron-manager/README.md) | 已实装<br>默认关 | cron 增删，工具与用户条目分开，工具条目只看不删 |
-| [备份管理](tools/backup-manager/README.md) | 已实装<br>默认关 | 逐份列部署/配置备份大小时间，手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理 |
-| [存储清理](tools/storage-clean/README.md) | 已实装<br>默认关 | 闪存排行，清旧备份缓存确认，配置/状态/Tailscale/SSH 不碰 |
-| [一键加速](tools/boost/README.md) | 已实装<br>默认关 | 指定设备限时优先带宽超时恢复，tc HTB，确认后落 |
-| [旧路由迁移](tools/wan-import/README.md) | 已实装<br>默认关 | 接法引导/探测/手动填 PPPoE 确认写入，密码不回显不承诺自动找回 |
-| [应用商店加速](tools/store-accel/README.md) | 已实装<br>默认关 | 商店域名 DNS 优选钉 hosts 每日刷新，收益不打包票 |
-| [mihomo/sing-box代理](tools/clash-card/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
-| [其它代理（xray / hysteria / shadowsocks / gost）](tools/single-proxy/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 一个节点、SOCKS 默认只绑回环、兼容矩阵明说，内核软件包按需拉取，管理器 `single-proxy` |
-| [软件包](tools/extras/README.md) | 已⁠实⁠装<br>默⁠认⁠关 | 可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
-| [米哈游助手（自动兑换+签到）](tools/genshin-helper/README.md) | 已实装<br>默认关 | 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板）、手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |
-| [寒霜/无尽自动兑换](tools/wos-redeem/README.md) | 已实装<br>默认关 | + [`tools/wjdr-redeem/`](tools/wjdr-redeem/) 两张卡共用 Extras 组件 wos-redeem 二进制：渠道增减（自定义源试拉判支持）、登记/手动兑/每日签到（共用登记cookie，默认关）/最近结果、定时巡查新码自动兑、邮件登记扫信（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板），通知走 notify.conf；凭证本机600不入仓 |
+| [Git 同步+12 点子](tools/router-plus/README.md) | 已实装<br>手动可用<br>定时默认关 | 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
+| [SSH 客户端](tools/ssh-client/README.md) | 已实装<br>手动可用<br>定时默认关 | 自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
+| [终端快捷命令](tools/shell-shortcuts/README.md) | 已实装<br>手动可用<br>定时默认关 | ruinyan 入口、opkg 保留 PATH，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
+| [OpenWrt 包管理器](tools/opkg/README.md) | 已实装<br>手动可用<br>定时默认关 | opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
+| [统一自启管理](tools/autostart/README.md) | 已实装<br>手动可用<br>定时默认关 | 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
+| [任务管理器](tools/task-manager/README.md) | 已实装<br>手动可用 | 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
+| [文件管理器](tools/file-manager/README.md) | 已实装<br>手动可用 | 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
+| [日志中心](tools/log-center/README.md) | 已实装<br>手动可用<br>定时默认关 | 各工具与系统日志汇总筛选导出，敏感串打码；启用后每5分钟落持久日志 `state/persist.log`（128KB轮转），重启后可查重启前最后动作 |
+| [连接查看](tools/connections/README.md) | 已实装<br>手动可用 | 连接数/源目的/排行，只读 |
+| [定时任务管理](tools/cron-manager/README.md) | 已实装<br>手动可用 | cron 增删，工具与用户条目分开，工具条目只看不删 |
+| [备份管理](tools/backup-manager/README.md) | 已实装<br>手动可用<br>定时默认关 | 逐份列部署/配置备份大小时间，手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理 |
+| [存储清理](tools/storage-clean/README.md) | 已实装<br>手动可用 | 闪存排行，清旧备份缓存确认，配置/状态/Tailscale/SSH 不碰 |
+| [一键加速](tools/boost/README.md) | 已实装<br>手动可用<br>定时默认关 | 指定设备限时优先带宽超时恢复，tc HTB，确认后落 |
+| [旧路由迁移](tools/wan-import/README.md) | 已实装<br>手动可用<br>定时默认关 | 接法引导/探测/手动填 PPPoE 确认写入，密码不回显不承诺自动找回 |
+| [应用商店加速](tools/store-accel/README.md) | 已实装<br>手动可用<br>定时默认关 | 商店域名 DNS 优选钉 hosts 每日刷新，收益不打包票 |
+| [mihomo/sing-box代理](tools/clash-card/README.md) | 已实装<br>默认关 | 精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
+| [其它代理（xray / hysteria / shadowsocks / gost）](tools/single-proxy/README.md) | 已实装<br>默认关 | 一个节点、SOCKS 默认只绑回环、兼容矩阵明说，内核软件包按需拉取，管理器 `single-proxy` |
+| [软件包](tools/extras/README.md) | 已实装<br>手动可用<br>定时默认关 | 可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |
+| [米哈游助手（自动兑换+签到）](tools/genshin-helper/README.md) | 已实装<br>手动可用<br>定时默认关 | 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板）、手动兑/每日签到（共用登记cookie，签到定时默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |
+| [寒霜/无尽自动兑换](tools/wos-redeem/README.md) | 已实装<br>手动可用<br>定时默认关 | + [`tools/wjdr-redeem/`](tools/wjdr-redeem/) 两张卡共用 Extras 组件 wos-redeem 二进制：渠道增减（自定义源试拉判支持）、登记/手动兑/每日签到（共用登记cookie，签到定时默认关）/最近结果、定时巡查新码自动兑、邮件登记扫信（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板），通知走 notify.conf；凭证本机600不入仓 |
 
 ## 快速开始
 
@@ -213,7 +213,7 @@ sh tools/tailscale-card/tailscale-card.sh install
 sh tools/tailscale-card/tailscale-card.sh update
 ```
 
-### 4. 网页管理界面（安装后默认开，仅此项例外；其他工具仍默认关）
+### 4. 网页管理界面（安装后默认开，仅此项例外；手动工具直接可用、定时/常驻类默认关）
 
 ```sh
 sh tools/web-ui/web-ui.sh start   # 默认开，可手动 disable 关闭

@@ -1,6 +1,6 @@
 # wifi-settings WiFi 设置
 
-默认关，改设置须 enable + `--confirm`（网页弹确认）。只写 UCI、
+手动可用，定时/自动默认关，改设置须 enable + `--confirm`（网页弹确认）。只写 UCI、
 不自动生效，`apply --confirm` 才重载 WiFi。status 只读列段
 （主网+访客），密码永不回显。
 

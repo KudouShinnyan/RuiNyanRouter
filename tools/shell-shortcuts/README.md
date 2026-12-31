@@ -4,7 +4,7 @@
 
 路由器是 busybox ash，没有 `.bash_alias`。登录 shell 读 `/etc/profile`
 （并循环 `/etc/profile.d/*.sh`），交互非登录 shell 读 `$ENV` 文件，
-本工具按这套机制注入，默认关，启用后：
+本工具按这套机制注入，自动注入默认关，启用后：
 
 - 安装目录 `bin/` 只生成入口 `ruinyan`（管理器）和 `opkg`（保留 PATH）。
   不生成 rr/web-ui/clash/extras 等通用短命令，防撞名；各工具走

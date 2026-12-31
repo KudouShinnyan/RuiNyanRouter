@@ -1,7 +1,7 @@
 # ssh-client（SSH 客户端）
 
 用路由器自带 `dbclient`（dropbear，没有时用 `ssh`）连其他 SSH 主机，
-网页工具页卡片操作，命令行同套。默认关，启用须确认。
+网页工具页卡片操作，命令行同套。手动可用，自动/开机恢复默认关、启用须确认。
 
 - 主机列表：名字 / 主机 / 端口 / 用户，存 `config/ssh-client.hosts`（600）。
 - 密钥：每台主机一把，路由器上生成（dropbearkey/ssh-keygen）后把公钥

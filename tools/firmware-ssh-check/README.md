@@ -1,7 +1,7 @@
 # 固件更新与 SSH 固化失效检测
 
 核对固件版本基线、SSH 是否在听 22、公钥在不在、开机
-恢复件装没装。固件变了第一时间提醒复查固化。默认关。
+恢复件装没装。固件变了第一时间提醒复查固化。手动检查可用，定时默认关。
 
 ```sh
 sh tools/firmware-ssh-check/firmware-ssh-check.sh record

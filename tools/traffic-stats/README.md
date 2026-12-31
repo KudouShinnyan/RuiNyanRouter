@@ -2,7 +2,7 @@
 
 接口层：/proc/net/dev 计数，sample 算增量/速率并记日统计
 （留 30 天）。每设备层：可选 iptables 记账链
-RUINYAN_TRAFFIC 按 DHCP 设备 IP 计数，默认关，setup 先
+RUINYAN_TRAFFIC 按 DHCP 设备 IP 计数，手动采样可用、定时默认关，setup 先
 dry-run 看命令、enable 后 --confirm 才建链。
 
 ```sh

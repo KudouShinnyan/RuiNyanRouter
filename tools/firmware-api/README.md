@@ -1,6 +1,6 @@
 # firmware-api 固件 API / 兼容模式
 
-默认关。两种路子逐项探测并可切换：
+手动可用，定时/自动默认关。两种路子逐项探测并可切换：
 
 - **固件 API 路**：ubus/UCI/iwinfo 等官方固件接口。
 - **兼容模式路**：/proc、DHCP 租约文件、iptables 等通用 shell 路子，

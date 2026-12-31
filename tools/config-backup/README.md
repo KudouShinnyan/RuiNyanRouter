@@ -1,7 +1,7 @@
 # 配置自动备份
 
 tar.gz 打包 RuiNyanRouter 配置、/etc/config（有才备）与
-uci export，sha256  sidecar 校验，轮转保留。默认关，
+uci export，sha256  sidecar 校验，轮转保留。手动备份可用，定时默认关，
 enable 后 tick 按间隔自动备。备份含私有配置，600 只存本机。
 
 ```sh

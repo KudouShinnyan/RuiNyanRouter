@@ -1,6 +1,6 @@
 # wifi-schedule 主 WiFi 定时开关
 
-默认关。自动认 UCI 里 `network=lan` 的 wifi-iface 段（访客段归
+手动可用，定时/自动默认关。自动认 UCI 里 `network=lan` 的 wifi-iface 段（访客段归
 `guest-ssid` 管，互不干扰），按时段/星期开关主 WiFi，支持跨午夜
 与手动覆盖（on/off/auto）。只在状态要变时改 UCI 并重载 WiFi。
 

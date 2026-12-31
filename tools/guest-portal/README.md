@@ -1,6 +1,6 @@
 # guest-portal 访客兑换码 portal（实验）
 
-默认关。生成兑换码，访客兑换后按 MAC 放行 N 小时（iptables 自有链），
+手动可用，定时/自动默认关。生成兑换码，访客兑换后按 MAC 放行 N 小时（iptables 自有链），
 过期 tick 清理；主人 MAC 豁免。码靠手动发/自动发卡。
 
 ```sh

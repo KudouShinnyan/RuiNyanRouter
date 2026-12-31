@@ -1,6 +1,6 @@
 # Extras 组件管理
 
-RuiNyanRouter-Extras 可选附加组件的按需拉取/删除入口，默认关。
+RuiNyanRouter-Extras 可选附加组件的按需拉取/删除入口，手动可用、定时默认关。
 一个管理卡管全部组件，不给每个组件塞一张大卡。
 
 - 组件成品在 RuiNyanRouter-Extras 仓 Releases，极限精简但够用，

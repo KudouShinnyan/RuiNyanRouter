@@ -1,6 +1,6 @@
 # vpn-client VPN 客户端
 
-默认关。只管已配好的 WireGuard/OpenVPN 客户端启停与状态，
+手动可用，定时/自动默认关。只管已配好的 WireGuard/OpenVPN 客户端启停与状态，
 密钥/配置走 SSH/UCI 自备，网页不收凭证。Tailscale 见
 `tailscale-card`。
 

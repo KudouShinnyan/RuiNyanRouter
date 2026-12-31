@@ -1,6 +1,6 @@
 # port-forward 端口转发
 
-默认关。规则先存本地表，`enable`/`apply` 才写 UCI firewall redirect
+手动可用，定时/自动默认关。规则先存本地表，`enable`/`apply` 才写 UCI firewall redirect
 并重载防火墙；`disable` 撤掉我们写的段（只动 `ruinyan_` 前缀，
 官方后台/UPnP 的转发不动），规则表保留。
 

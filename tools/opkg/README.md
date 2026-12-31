@@ -1,7 +1,7 @@
 # opkg 工具卡
 
 OpenWrt 官方包管理器精简版（Extras 组件 opkg），包全装独立目录
-`config/extras/opkg/root`，不碰系统根目录。默认关，启用须确认。
+`config/extras/opkg/root`，不碰系统根目录。手动可用，自动/开机恢复默认关、启用须确认。
 
 源默认 OpenWrt 24.10.2 官方源（core/base/packages/luci/routing/
 telephony），架构按本机自动映射，可改 release/arch/target。

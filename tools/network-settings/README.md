@@ -1,6 +1,6 @@
 # network-settings 网络设置
 
-默认关，改设置须 enable + `--confirm`。只写 UCI 不自动重启：
+手动可用，定时/自动默认关，改设置须 enable + `--confirm`。只写 UCI 不自动重启：
 DHCP 地址池/租约、LAN IP（只许私网）、IPv6 开关、DMZ
 （只动 `ruinyan_dmz` 段）、UPnP（装了 miniupnpd 才有）、
 路由/AP 模式。`apply --confirm` 重启 dnsmasq/firewall；

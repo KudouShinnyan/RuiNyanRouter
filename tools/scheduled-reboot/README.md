@@ -1,6 +1,6 @@
 # scheduled-reboot 定时重启
 
-默认关。enable 后 cron 每分钟 tick，到点重启。护栏：开机不满
+手动可用，定时/自动默认关。enable 后 cron 每分钟 tick，到点重启。护栏：开机不满
 10 分钟不重启、同一天只重启一次，防时钟错乱连环重启。
 
 ```sh

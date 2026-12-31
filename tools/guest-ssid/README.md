@@ -1,6 +1,6 @@
 # guest-ssid 访客 SSID 定时开关
 
-默认关。自动认 UCI 里 `network=guest` 的 wifi-iface 段
+手动可用，定时/自动默认关。自动认 UCI 里 `network=guest` 的 wifi-iface 段
 （小米实测 `guest_2G`/`guest_5G`），按每天时段开/关访客 WiFi：
 到点 `uci set wireless.<段>.disabled` + commit + 重载 WiFi，
 只在状态要变时才改和重载（重载时已连设备可能短暂断开）。

@@ -1,6 +1,6 @@
 # device-control 设备管控（禁网/限速）
 
-默认关。禁网走 iptables 自有链 `RUINYAN_CONTROL`（按 MAC 或 IPv4，
+手动可用，定时/自动默认关。禁网走 iptables 自有链 `RUINYAN_CONTROL`（按 MAC 或 IPv4，
 可带分钟数到期自动解除）；限速走 tc HTB 下行（没 tc 明说跳过）。
 名单存配置目录 600，`disable`/`clear` 一键撤规则、名单保留。
 

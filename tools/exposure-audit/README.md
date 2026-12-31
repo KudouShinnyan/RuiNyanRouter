@@ -1,7 +1,7 @@
 # UPnP/端口暴露审计
 
 只查不改：敏感端口全网监听（0.0.0.0/[::]/WAN IP）、
-UPnP 自动转发规则、miniupnpd 在跑。默认关，enable 后
+UPnP 自动转发规则、miniupnpd 在跑。手动可用，定时默认关、enable 后
 tick 有新发现才通知（同批不重复）。
 
 ```sh
