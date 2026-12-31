@@ -75,13 +75,26 @@ EOF
 
 # 整包安装：curl 先拉本脚本到 /tmp（所有固件通用），install 探测持久目录、
 # 拉整包解压过去，安装日志写清位置。已在安装目录里跑则只报位置。
+# 顺序与 router-tailscale 一致：/data、OpenWrt /overlay（overlayfs 挂载点，
+# fstype 不误杀以试写为准）、Padavan /etc/storage、梅林 /jffs、Entware /opt、外置。
+# 空间门槛 8MB（整包+配置状态预留）：不够跳下一个，df 查不到不误杀，
+# 已有安装的目录不查空间，防闪存紧把现行安装探测没了。
+persist_avail_kb() {
+    df -kP "$1" 2>/dev/null | awk 'NR==2 && $4 ~ /^[0-9]+$/ {print $4; exit}' || true
+}
 probe_persist_dir() {
-    for d in /data /etc/storage /jffs /opt /mnt/sda1 /mnt/usb; do
+    for d in /data /overlay /etc/storage /jffs /opt /mnt/sda1 /mnt/usb; do
         [ -d "$d" ] || continue
         fstype=$(awk -v m="$d" '$2==m{print $3}' /proc/mounts 2>/dev/null | tail -n 1)
         case "$fstype" in tmpfs|ramfs) continue ;; esac
         probe="$d/.ruinyan-probe.$$"
-        if ( : > "$probe" ) 2>/dev/null; then rm -f "$probe"; echo "$d"; return 0; fi
+        ( : > "$probe" ) 2>/dev/null || continue
+        rm -f "$probe"
+        if [ ! -f "$d/ruinyan-router/ruinyan-router.sh" ]; then
+            avail=$(persist_avail_kb "$d")
+            [ -n "$avail" ] && [ "$avail" -lt 8192 ] && continue
+        fi
+        echo "$d"; return 0
     done
     return 1
 }
