@@ -1013,7 +1013,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
-                    extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|extras:use-run|\
+                    extras:install|extras:uninstall|extras:use-start|extras:use-stop|extras:use-run|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\

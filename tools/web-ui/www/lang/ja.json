@@ -829,5 +829,8 @@
  "pkgUseRun": "1回実行",
  "pkgUseDedicated": "専用カードは各ページ",
  "showPw": "表示",
- "hidePw": "非表示"
+ "hidePw": "非表示",
+ "pkgBootOn": "起動時復元オン（RAM）",
+ "pkgBootOff": "起動時復元オフ（RAM）",
+ "pkgBootHint": "起動時復元はRAMモードのパッケージだけ再ダウンロードします。フラッシュ版は不要で、着脱には影響しません。"
 }

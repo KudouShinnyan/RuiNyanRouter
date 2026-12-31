@@ -836,5 +836,8 @@
  "pkgUseRun": "Run once",
  "pkgUseDedicated": "Dedicated card on its page",
  "showPw": "Show",
- "hidePw": "Hide"
+ "hidePw": "Hide",
+ "pkgBootOn": "Boot restore on (RAM pkgs)",
+ "pkgBootOff": "Boot restore off (RAM pkgs)",
+ "pkgBootHint": "Boot restore only re-downloads RAM-mode packages after reboot; flash packages do not need it. Install/remove is not affected."
 }

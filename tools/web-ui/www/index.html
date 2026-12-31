@@ -370,7 +370,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
-const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
+const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgBootOn:"开启开机恢复（RAM包）",pkgBootOff:"关闭开机恢复（RAM包）",pkgBootHint:"开机恢复只管 RAM 模式的包：重启后自动重新下载；闪存包不用。装卸不受这个开关影响。",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
@@ -1295,7 +1295,7 @@ function askExtrasUninstall(name){
 }
 // 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
 // 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
-const TOOL_CONFIRM_ENABLE=["autostart","task-manager","file-manager","cron-manager","storage-clean","backup-manager","boost","wan-import","store-accel","opkg","ssh-client","device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","parental-control","mac-filter","qos","usb-share","vpn-client","clash-card","extras"];
+const TOOL_CONFIRM_ENABLE=["autostart","task-manager","file-manager","cron-manager","storage-clean","backup-manager","boost","wan-import","store-accel","opkg","ssh-client","device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","parental-control","mac-filter","qos","usb-share","vpn-client","clash-card"];
 const SAVE_OPS={};
 const TOOL_META={
 "net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
@@ -1535,7 +1535,7 @@ function extrasListHtml(it){
   const row=c=>{
     if(c==="tailscale")return `<tr id="pkg-tailscale"><td>tailscale</td>
      <td>${tsInstalled?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(formText(ts.form))}</span>`:`<span class="badge off">${esc(dict.extrasNotInstalled||"未装")}</span>`}</td>
-     <td>${tsInstalled?`<button class="act ghost" data-cmd="check-update">${esc(dict.checkUpdate)}</button> <button class="act ghost" data-cmd="update">${esc(dict.update)}</button> <button class="act ghost" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
+     <td>${tsInstalled?`<button class="act ghost" data-cmd="update">${esc(dict.update)}</button> <button class="act ghost" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
        :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</td></tr>`;
     const notPub=published[c]==="0";
     return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(sizes[c])+"KB":""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(latest[c])}</span>`:""}</td>
@@ -1552,7 +1552,8 @@ function extrasListHtml(it){
   }).join("");
   return `<div class="card" data-tool-card="extras-list"><h3>${esc(dict["tool-extras"]||"软件包")}</h3>
    <p class="muted tool-desc">${esc(dict["desc-extras"]||"")}</p>
-   <p>${it.enabled?`<button class="act ghost" data-tool="extras" data-op="disable">${esc(dict.disableTool)}</button>`:`<button class="act" data-tool="extras" data-op="enable">${esc(dict.enableTool)}</button>`} <button class="act ghost" data-tool="extras" data-op="check-updates">${esc(dict.pkgCheckUpdates||"检查更新")}</button> <button class="act ghost" data-cmd="check-update">${esc(dict.checkUpdate)} (tailscale)</button></p>
+   <p><button class="act ghost" data-pkg-check="1">${esc(dict.pkgCheckUpdates||"检查更新")}</button> ${it.enabled?`<button class="act ghost" data-tool="extras" data-op="disable">${esc(dict.pkgBootOff||"关闭开机恢复（RAM包）")}</button>`:`<button class="act ghost" data-tool="extras" data-op="enable">${esc(dict.pkgBootOn||"开启开机恢复（RAM包）")}</button>`}</p>
+   <p class="muted">${esc(dict.pkgBootHint||"")}</p>
    ${groups}</div>`;
 }
 function pkgUseCardsHtml(page){
@@ -1968,6 +1969,19 @@ function bindCmds(root){
       setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
     catch(e){setToolOutText(dict.cmdFailed);}
     finally{cmdBusy=false;refresh(true);}
+  });
+  root.querySelectorAll("[data-pkg-check]").forEach(b=>b.onclick=async()=>{
+    if(cmdBusy)return;cmdBusy=true;
+    const label=b.textContent;b.disabled=true;b.textContent=dict.checking;
+    showToolOut("extras",dict.checking,b.closest("[data-tool-card]"));
+    const lines=[];
+    try{const r=await post("tool",{tool:"extras",op:"check-updates"});
+      lines.push((r.output||r.error||dict.cmdFailed).trim());}catch(e){lines.push(dict.cmdFailed);}
+    try{const r=await post("tailscale",{cmd:"check-update"});
+      if(r.code==="check")lines.push("tailscale: "+(r.bin_status==="update_available"?r.cur+" -> "+r.lat:r.cur+" ("+(dict.binLatest||"")+")")+(r.script_avail===true?" script v"+r.scur+" -> v"+r.slat:""));
+      else lines.push("tailscale: "+(r.output||r.error||dict.checkFailed));}catch(e){lines.push("tailscale: "+dict.checkFailed);}
+    setToolOutText(lines.join("\n"));
+    cmdBusy=false;b.disabled=false;b.textContent=label;refresh(true);
   });
   root.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;

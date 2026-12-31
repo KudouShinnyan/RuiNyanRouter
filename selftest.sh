@@ -2207,6 +2207,10 @@ EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'latest
   && extras_run list | grep -q 'published_qbittorrent-nox=0' \
   && grep -q 'pkgCheckUpdates' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extras:check-updates' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ! grep -q 'checkUpdate)} (tailscale)' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-pkg-check' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkgBootOn' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'extras:check-updates|' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && sh "$ROOT/tools/tailscale-card/tailscale-card.sh" exit-guide | grep -q 'Edit route settings' \
   && grep -q 'data-ts-ann' "$ROOT/tools/web-ui/www/index.html" \
   && ok "软件包Releases更新+exit批准引导+异机标注" || bad "软件包Releases更新+exit批准引导+异机标注"

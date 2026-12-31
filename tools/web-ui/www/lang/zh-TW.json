@@ -829,5 +829,8 @@
  "pkgUseRun": "執行一次",
  "pkgUseDedicated": "專屬卡在對應頁",
  "showPw": "顯示",
- "hidePw": "隱藏"
+ "hidePw": "隱藏",
+ "pkgBootOn": "開啟開機恢復（RAM包）",
+ "pkgBootOff": "關閉開機恢復（RAM包）",
+ "pkgBootHint": "開機恢復只管 RAM 模式的包：重啟後自動重新下載；閃存包不用。裝卸不受這個開關影響。"
 }
