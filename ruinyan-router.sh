@@ -121,7 +121,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -207,7 +207,7 @@ do_factory_reset() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -335,6 +335,9 @@ case "${1:-help}" in
         echo "connections       已实装（默认关，连接查看）"
         echo "cron-manager      已实装（默认关，定时任务管理）"
         echo "storage-clean     已实装（默认关，存储清理）"
+        echo "boost             已实装（默认关，一键加速限时优先）"
+        echo "wan-import        已实装（默认关，旧路由迁移引导）"
+        echo "store-accel       已实装（默认关，应用商店加速）"
         echo "其余规划见 docs/tools-status.md 状态表。"
         ;;
     tailscale) shift; forward tailscale-card "$@" ;;
@@ -411,6 +414,9 @@ case "${1:-help}" in
     connections) shift; forward connections "$@" ;;
     cron) shift; forward cron-manager "$@" ;;
     storage) shift; forward storage-clean "$@" ;;
+    boost) shift; forward boost "$@" ;;
+    wan-import) shift; forward wan-import "$@" ;;
+    store-accel) shift; forward store-accel "$@" ;;
     uninstall) shift; do_uninstall "$@" ;;
     factory-reset) shift; do_factory_reset "$@" ;;
     help|-h|--help) usage ;;

@@ -2430,7 +2430,7 @@ assert '<details class="notify-group card" id="notify-details"><summary>' in s
 assert 'notifyExpand' in s and 'notify-enabled-count' in s
 assert s.index('id="cards-config"') < s.index('id="notify-details"') < s.index('id="rr-uninstall"') < s.index('data-i18n="aboutTitle"')
 assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc-enabled"') < s.index('id="wh-enabled"')
-assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","wol","topology"' in s
+assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","topology","wol"' in s
 assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
 PYEOF
 # opkg 服务 + 统一自启 + 任务管理器
@@ -2485,6 +2485,27 @@ printf '%s' "$out" | grep -q 'aGkK' && printf '%s' "$out2" | grep -q 'password=\
   && grep -q 'wos-redeem-group' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && ok "五件 文件/日志/连接/定时/存储+排序归位+合并卡+四语" || bad "五件"
 unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_ROOTS LOG_CENTER_DIRS RUINYAN_CRONTAB_FILE STORAGE_DATA_ROOT; rm -rf "$FIVE_T"
+
+# 极路由三件：boost/wan-import/store-accel + 整体重排
+HI_T="$(mktemp -d)"; mkdir -p "$HI_T/cfg" "$HI_T/state"
+export RUINYAN_ROUTER_CONFIG="$HI_T/cfg" RUINYAN_ROUTER_STATE="$HI_T/state" TC_BIN=/bin/true
+sh "$ROOT/tools/boost/boost.sh" enable >/dev/null
+sh "$ROOT/tools/boost/boost.sh" start 192.168.31.50 60 --dry-run | grep -q 'match ip dst 192.168.31.50' && b1=1 || b1=0
+sh "$ROOT/tools/boost/boost.sh" start 192.168.31.50 60 >/dev/null 2>&1; b2=$?
+sh "$ROOT/tools/wan-import/wan-import.sh" enable >/dev/null
+sh "$ROOT/tools/wan-import/wan-import.sh" set username testuser >/dev/null
+sh "$ROOT/tools/wan-import/wan-import.sh" set password testpass >/dev/null
+out="$(sh "$ROOT/tools/wan-import/wan-import.sh" status)"
+sh "$ROOT/tools/wan-import/wan-import.sh" apply --dry-run | grep -q 'password=\*\*\*' && b3=1 || b3=0
+sh "$ROOT/tools/store-accel/store-accel.sh" status | grep -q 'apps.apple.com' && b4=1 || b4=0
+[ "$b1" = 1 ] && [ "$b2" != 0 ] && [ "$b3" = 1 ] && [ "$b4" = 1 ] \
+  && ! printf '%s' "$out" | grep -q testpass \
+  && grep -q '"store-accel","boost","qos"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"tool-boost"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"tool-wan-import"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q 'boost:enable' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "极路由三件 一键加速/旧路由迁移/商店加速+重排+四语" || bad "极路由三件"
+unset RUINYAN_ROUTER_CONFIG RUINYAN_ROUTER_STATE TC_BIN; rm -rf "$HI_T"
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

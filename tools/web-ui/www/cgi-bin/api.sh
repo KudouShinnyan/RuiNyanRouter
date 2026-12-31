@@ -234,7 +234,7 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean"
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel"
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -257,7 +257,7 @@ tool_enabled() { # 读配置 enabled（不跑脚本、无副作用）
 }
 tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
     case "$1" in
-        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch|fail2ban) echo '* * * * *' ;;
+        net-monitor|file-share|guest-ssid|custom-scripts|scheduled-reboot|wifi-schedule|led-control|parental-control|stock-watch|fail2ban|boost) echo '* * * * *' ;;
         device-watch|power-notify|temp-alert|traffic-stats|device-control|udp-relay|mac-filter|qos|service-watchdog|lan-sentinel|presence|traffic-insight) echo '*/5 * * * *' ;;
         firmware-update) echo '41 4 * * 1' ;;
         clash-card) echo '23 5 * * *' ;;
@@ -269,7 +269,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         exposure-audit) echo '23 4 * * *' ;;
         firmware-ssh-check) echo '37 4 * * *' ;;
         channel-scan) echo '47 4 * * *' ;;
-        dns-filter) echo '13 5 * * *' ;;
+        dns-filter|store-accel) echo '13 5 * * *' ;;
         speedtest) echo '53 5 * * *' ;;
         *) echo '' ;;
     esac
@@ -342,7 +342,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail "$_id")"
                 fi
@@ -846,6 +846,7 @@ case "$action" in
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
+                    boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
@@ -1130,6 +1131,18 @@ case "$action" in
                     cron-manager:remove) set -- remove "$a1" --confirm ;;
                     storage-clean:enable|storage-clean:disable|storage-clean:status|storage-clean:ranking|storage-clean:list) set -- "$top" ;;
                     storage-clean:clean) set -- clean --confirm ;;
+                    boost:enable|boost:disable|boost:status) set -- "$top" ;;
+                    boost:start) set -- start "$a1" "${a2:-60}" --confirm ;;
+                    boost:start-dry) set -- start "$a1" "${a2:-60}" --dry-run ;;
+                    boost:stop) set -- stop --confirm ;;
+                    wan-import:enable|wan-import:disable|wan-import:status|wan-import:guide|wan-import:probe) set -- "$top" ;;
+                    wan-import:set-username) set -- set username "$a1" ;;
+                    wan-import:set-password) set -- set password "$a1" ;;
+                    wan-import:apply) set -- apply --confirm ;;
+                    wan-import:apply-dry) set -- apply --dry-run ;;
+                    store-accel:enable|store-accel:disable|store-accel:status|store-accel:probe) set -- "$top" ;;
+                    store-accel:apply) set -- apply --confirm ;;
+                    store-accel:apply-dry) set -- apply --dry-run ;;
                     opkg:set-release) set -- set-release "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
