@@ -169,25 +169,29 @@
 </details>
 
 
-持久目录按固件选，脚本会逐个试写探测（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`），tmpfs/ramfs 不算持久、写不进不用；都没有才退 `/tmp` 并明说重启不保留。拉脚本时放探测到的目录（下面以 `/data` 为例，Padavan 换 `/etc/storage`）。
+拉脚本统一先放 `/tmp`（所有固件都有，不用管持久目录在哪）；`install` 自己探测持久目录（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`，逐个试写、tmpfs/ramfs 不算持久），把整包装过去，安装日志会写清位置；都没有才装 `/tmp` 并明说重启不保留。
 
-### 2. curl 拉脚本（路由器 SSH 里）
+### 2. curl 拉脚本整包安装（路由器 SSH 里）
 
 路由器自带 `wget` 不支持 https，用 `curl`。SSH 登录后整段跑
 （经 gh-proxy 镜像，国内一般通）：
 
 ```sh
-curl -L -o /data/ruinyan-router.sh https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /data/ruinyan-router.sh && /data/ruinyan-router.sh help
+curl -L -o /tmp/ruinyan-router.sh https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh install
 ```
 
 镜像不通换直连（或把 `gh-proxy.com` 换其他镜像前缀如
 `mirror.ghproxy.com`）：
 
 ```sh
-curl -L -o /data/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /data/ruinyan-router.sh && /data/ruinyan-router.sh help
+curl -L -o /tmp/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh install
 ```
 
-也可以电脑下载脚本用 WinSCP 传到 `/data/` 再 `chmod +x` 手动跑。
+也可以电脑下载脚本用 WinSCP 传到 `/tmp/` 再 `chmod +x` 跑 `install`。
+`install` 拉整包（镜像优先、直连兜底）解压到探测到的持久目录
+（如 `/data/ruinyan-router/`），保留已有 config/state/custom/备份，
+日志写清安装位置与下一步命令；之后日常用持久目录那份管理器，
+`/tmp` 那份重启会没。下面命令以安装目录为当前目录。
 卡片首次引导下载 tailscale-start.sh、脚本下载架构包时都先直连
 GitHub，不通逐个换镜像（mirror.ghproxy.com、gh-proxy.com、
 ghfast.top、ghproxy.net），校验不过换下一个源；镜像列表
@@ -269,10 +273,11 @@ check-update、update、persist 等一键菜单），与本仓卡片是同一套
 
 ## 目录
 
-路由器端统一 `/data/ruinyan-router/`（bin/tools/config/state/backup/
-custom），日志走 `/tmp/ruinyan-router/` 轮转护闪存；SSH 自动恢复
-独立 `/data/router-ssh/`，一件事一个目录不混放。仓库目录与
-路由器端结构镜像对应。
+路由器端装在探测到的持久目录下 `ruinyan-router/`（AX3000T 实测
+`/data/ruinyan-router/`，bin/tools/config/state/backup/custom），
+日志走 `/tmp/ruinyan-router/` 轮转护闪存；SSH 自动恢复独立
+`router-ssh/`（同在持久目录下），一件事一个目录不混放。
+仓库目录与路由器端结构镜像对应。
 
 爱发电：afdian.com/a/RuiNyan
 

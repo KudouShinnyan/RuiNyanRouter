@@ -7,6 +7,7 @@ SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 usage() {
     cat <<'EOF'
 用法: ruinyan-router.sh <命令>
+  install               整包安装：curl 拉到 /tmp 跑这个，自动装到探测到的持久目录
   tools                 列工具与状态
   tailscale <参数...>   转发 Tailscale 卡片（status/install/update/...）
   ssh-restore           SSH 自动恢复安装说明入口（--dry-run 先看）
@@ -68,6 +69,58 @@ usage() {
                         18080 并重启。Tailscale 与 SSH 自动恢复不动。
   help                  本说明
 EOF
+}
+
+# 整包安装：curl 先拉本脚本到 /tmp（所有固件通用），install 探测持久目录、
+# 拉整包解压过去，安装日志写清位置。已在安装目录里跑则只报位置。
+probe_persist_dir() {
+    for d in /data /etc/storage /jffs /opt /mnt/sda1 /mnt/usb; do
+        [ -d "$d" ] || continue
+        fstype=$(awk -v m="$d" '$2==m{print $3}' /proc/mounts 2>/dev/null | tail -n 1)
+        case "$fstype" in tmpfs|ramfs) continue ;; esac
+        probe="$d/.ruinyan-probe.$$"
+        if ( : > "$probe" ) 2>/dev/null; then rm -f "$probe"; echo "$d"; return 0; fi
+    done
+    return 1
+}
+do_install() {
+    if [ -d "$SELF_DIR/tools" ] && [ -f "$SELF_DIR/tools/web-ui/web-ui.sh" ]; then
+        echo "已安装在：$SELF_DIR（管理器 $SELF_DIR/ruinyan-router.sh）"
+        echo "网页界面：sh $SELF_DIR/tools/web-ui/web-ui.sh start"
+        return 0
+    fi
+    base="${RUINYAN_PERSIST_BASE:-$(probe_persist_dir || echo /tmp)}"
+    dest="$base/ruinyan-router"
+    if [ "$base" = "/tmp" ]; then
+        echo "没探测到持久目录，只能装到 $dest，重启不保留；装外置存储后重跑 install。"
+    fi
+    url_path="KudouShinnyan/RuiNyanRouter/archive/refs/heads/main.tar.gz"
+    tarball="/tmp/ruinyan-router-main.tar.gz"
+    ok=0
+    for m in ${MIRRORS:-https://gh-proxy.com/https://github.com/ https://ghproxy.net/https://github.com/ https://mirror.ghproxy.com/https://github.com/ DIRECT}; do
+        if [ "$m" = "DIRECT" ]; then url="https://codeload.github.com/$url_path"; else url="$m$url_path"; fi
+        echo "拉整包：$url"
+        if curl -fL --connect-timeout 10 --max-time 300 -o "$tarball" "$url" 2>/dev/null && [ -s "$tarball" ]; then ok=1; break; fi
+    done
+    [ "$ok" = "1" ] || { echo "整包拉取失败：镜像和直连都试过了，连不上或超时。" >&2; return 1; }
+    stage="/tmp/ruinyan-router-stage.$$"
+    rm -rf "$stage"; mkdir -p "$stage" || return 1
+    tar -xzf "$tarball" -C "$stage" 2>/dev/null || { echo "整包解压失败。" >&2; rm -rf "$stage"; return 1; }
+    src=$(echo "$stage"/*/); src=${src%/}
+    [ -f "$src/ruinyan-router.sh" ] || { echo "整包内容不对（没管理器脚本）。" >&2; rm -rf "$stage"; return 1; }
+    mkdir -p "$dest" || { rm -rf "$stage"; return 1; }
+    # 覆盖程序文件，保留已有 config/state/custom/备份
+    for item in "$src"/* "$src"/.[!.]*; do
+        [ -e "$item" ] || continue
+        name=$(basename "$item")
+        case "$name" in config|state|custom|backup) [ -e "$dest/$name" ] && continue ;; esac
+        rm -rf "$dest/$name"; cp -r "$item" "$dest/$name"
+    done
+    chmod +x "$dest/ruinyan-router.sh" 2>/dev/null
+    rm -rf "$stage" "$tarball"
+    echo "安装完成，位置：$dest"
+    echo "管理器：$dest/ruinyan-router.sh（/tmp 那份重启会没，日常用这个路径）"
+    echo "下一步开网页界面：sh $dest/tools/web-ui/web-ui.sh enable && sh $dest/tools/web-ui/web-ui.sh start"
 }
 
 forward() { # forward <工具目录名> <参数...>
@@ -265,6 +318,7 @@ do_factory_reset() {
 
 
 case "${1:-help}" in
+    install) do_install ;;
     tools)
         echo "tailscale-card    已实装（包装层，逻辑在 tailscale-start.sh）"
         echo "router-ssh        已实装（开机时序未重启验证）"

@@ -2580,6 +2580,8 @@ grep -q "Object.values(PAGE_TOOLS).flat()" tools/web-ui/www/index.html && grep -
 grep -q "_renderedPage" tools/web-ui/www/index.html && grep -q "enhancePasswordFields" tools/web-ui/www/index.html && grep -q "setHtml(el,pageHtml" tools/web-ui/www/index.html && grep -q '"showPw"' tools/web-ui/www/lang/en.json && grep -q '"showPw"' tools/web-ui/www/lang/ja.json && grep -q '"showPw"' tools/web-ui/www/lang/zh-TW.json && ok "滚动保持/密码显示切换" || bad "滚动保持/密码显示切换"
 # 止血1+2+3: 关预取只拉当前页/全局单飞锁/并行降3路/TTL拉长先回旧值
 ! grep -q "prefetchPages" tools/web-ui/www/index.html && grep -q "DATA_TTL={status:30000,config:120000,hosts:300000,notify:300000}" tools/web-ui/www/index.html && grep -q "toolsAt\[page\]<120000" tools/web-ui/www/index.html && grep -q "bg_refresh_acquire" tools/web-ui/www/cgi-bin/api.sh && grep -q "BG_REFRESH_HELD" tools/web-ui/www/cgi-bin/api.sh && grep -q '_n % 3' tools/web-ui/www/cgi-bin/api.sh && ! grep -q '_n % 8' tools/web-ui/www/cgi-bin/api.sh && grep -q '"$_age" -lt 180' tools/web-ui/www/cgi-bin/api.sh && ok "止血 关预取/单飞锁/并行3路/TTL拉长" || bad "止血 关预取/单飞锁/并行3路/TTL拉长"
+# /tmp通用拉取: curl拉到/tmp跑install,整包装到探测持久目录,日志写位置
+grep -q "curl -L -o /tmp/ruinyan-router.sh" README.md && grep -q "do_install" ruinyan-router.sh && grep -q "probe_persist_dir" ruinyan-router.sh && grep -q "安装完成，位置" ruinyan-router.sh && ok "/tmp拉取/install整包到持久目录" || bad "/tmp拉取/install整包到持久目录"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
