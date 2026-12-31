@@ -34,8 +34,8 @@ EOF
 }
 case "${1:-status}" in
   status) echo "tool=$TOOL"; echo "enabled=$(cfg enabled 0)"
-    echo "username=$(mask "$(cfg username '')")"
-    echo "password_set=$([ -n "$(cfg password '')" ]&&echo yes||echo no)"
+    echo "username=$(cfg username '')"
+    echo "password_set=$([ -n "$(cfg password '')" ]&&echo yes||echo no)"; echo "password=$(cfg password '')"
     echo "wan_proto=$(uci_get network.wan.proto)";;
   enable) kv_set "$CONF" enabled 1; echo "旧路由迁移已启用。";;
   disable) kv_set "$CONF" enabled 0; echo "旧路由迁移已关闭（已填账号保留在本机）。";;
@@ -59,9 +59,8 @@ EOF
     echo "提示：邻居里旧路由的 IP 可打开它的管理页看账号；密码读不出来属正常。";;
   set) is_enabled||{ echo "默认关，先 enable" >&2;exit 1; }
     case "${2:-}" in username|password)
-      [ -n "${3:-}" ]||{ echo "值不能为空" >&2;exit 2; }
-      case "$3" in *[!A-Za-z0-9@._-]*) echo "只收字母数字和 @._-（特殊字符请去官方页填）" >&2;exit 2;;esac
-      kv_set "$CONF" "$2" "$3"; echo "已保存 $2（本机600，状态只回掩码）。";;
+      case "${3:-}" in *[!A-Za-z0-9@._-]*) echo "只收字母数字和 @._-（特殊字符请去官方页填）" >&2;exit 2;;esac
+      kv_set "$CONF" "$2" "${3:-}"; [ -n "${3:-}" ] && echo "已保存 $2（本机600）。" || echo "已清空 $2。";;
     *) echo "set 只认 username/password" >&2;exit 2;;esac;;
   apply) is_enabled||{ echo "默认关，先 enable" >&2;exit 1; }
     user="$(cfg username '')"; pass="$(cfg password '')"

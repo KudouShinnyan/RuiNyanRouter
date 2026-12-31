@@ -871,7 +871,7 @@ grep -q 'id="home-lan-links"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"homeRemove"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && grep -q '"lanAccess"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && ok "web 配置页两种打开方式文案语言包齐" || bad "web 配置页两种打开方式文案语言包齐"
-# 提醒通道：默认关、保存 600、回显掩码不漏密钥、测试发送走假 curl
+# 提醒通道：默认关、保存 600、明文回填编辑框、测试发送走假 curl
 out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
 case "$out" in *'"webhook":{"enabled":false'*'"telegram":{"enabled":false'*'"pushplus":{"enabled":false'*) ok "notify 默认全关" ;; *) bad "notify 默认全关" ;; esac
 out="$(post_cgi notify-test 'channel=webhook')"
@@ -881,12 +881,12 @@ case "$out" in *'"ok":true'*) ok "notify 保存" ;; *) bad "notify 保存" ;; es
 [ "$(stat -c %a "$RUINYAN_ROUTER_CONFIG/notify.conf")" = "600" ] \
     && ok "notify 配置 600" || bad "notify 配置 600"
 out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
-case "$out" in *'AATESTTOKENVALUE'*|*'pp-test-token-9876'*) bad "notify 回显不漏密钥" ;; *'••••ALUE'*'••••9876'*) ok "notify 回显掩码" ;; *) bad "notify 回显掩码" ;; esac
+case "$out" in *'AATESTTOKENVALUE'*'pp-test-token-9876'*) ok "notify 明文回填" ;; *) bad "notify 明文回填" ;; esac
 out="$(post_cgi notify-save 'webhook_enabled=1&webhook_url=ftp%3A%2F%2Fexample.com&telegram_enabled=0&telegram_bot_token=&telegram_chat_id=&pushplus_enabled=0&pushplus_token=')"
 case "$out" in *"400"*) ok "notify 坏 Webhook 地址拒绝" ;; *) bad "notify 坏 Webhook 地址拒绝" ;; esac
-# 密钥框留空保留旧值（上一条失败没落盘，再存一条合法的验证保留）
+# 未带密钥参数=不改保留旧值（前端 dirty 未改不带参数）
 out="$(post_cgi notify-save 'webhook_enabled=1&webhook_url=https%3A%2F%2Fexample.com%2Fhook&telegram_enabled=1&telegram_bot_token=&telegram_chat_id=-100123&pushplus_enabled=1&pushplus_token=')"
-case "$out" in *'"ok":true'*) ok "notify 密钥留空保留旧值保存" ;; *) bad "notify 密钥留空保留旧值保存" ;; esac
+case "$out" in *'"ok":true'*) ok "notify 未带密钥参数保留旧值保存" ;; *) bad "notify 未带密钥参数保留旧值保存" ;; esac
 grep -q '^telegram_bot_token=123456:AATESTTOKENVALUE$' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
     && grep -q '^pushplus_token=pp-test-token-9876$' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
     && ok "notify 旧密钥未被清空" || bad "notify 旧密钥未被清空"
@@ -902,7 +902,7 @@ if grep '^args:' "$CURL_LOG" | grep -q 'AATESTTOKENVALUE\|pp-test-token'; then
 else
     ok "notify 密钥不进 curl 参数"
 fi
-# 新提醒通道：默认关、校验、保存掩码、测试发送、密钥不进参数
+# 新提醒通道：默认关、校验、明文回填、测试发送、密钥不进参数
 out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
 case "$out" in *'"qq":{"enabled":false'*'"discord":{"enabled":false'*'"clawbot":{"enabled":false'*'"wecom":{"enabled":false'*'"dingtalk":{"enabled":false'*'"feishu":{"enabled":false'*'"bark":{"enabled":false'*'"email":{"enabled":false'*)
     ok "notify 新通道默认全关" ;; *) bad "notify 新通道默认全关" ;; esac
@@ -917,10 +917,13 @@ case "$out" in *'"ok":true'*) ok "notify 新通道保存（只传新通道不影
 grep -q '^telegram_bot_token=123456:' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
     && ok "notify 部分保存保留旧通道" || bad "notify 部分保存保留旧通道"
 out="$(cgi GET 'action=notify' 0 "ruinyan_session=$token")"
-case "$out" in *'qq-secret-1111'*|*'dcwhkey2222'*|*'claw-token-3333'*|*'wecomkey4444'*|*'dingtoken5555'*|*'SECding6666'*|*'feishukey7777'*|*'feishu-secret-8888'*|*'barkkey9999'*|*'mailpass0000'*)
-    bad "notify 新通道回显不漏密钥" ;;
-  *'••••1111'*'••••2222'*'••••3333'*'••••4444'*'••••5555'*'••••7777'*'••••9999'*'••••0000'*)
-    ok "notify 新通道回显掩码" ;; *) bad "notify 新通道回显掩码" ;; esac
+case "$out" in *'qq-secret-1111'*'dcwhkey2222'*'claw-token-3333'*'wecomkey4444'*'dingtoken5555'*'feishukey7777'*'barkkey9999'*'mailpass0000'*)
+    ok "notify 新通道明文回填" ;; *) bad "notify 新通道明文回填" ;; esac
+# 删空保存真清空：关通道+_clear 后配置里密钥为空
+out="$(post_cgi notify-save 'pushplus_enabled=0&pushplus_token_clear=1')"
+case "$out" in *'"ok":true'*) : ;; *) bad "notify 删空清空保存" ;; esac
+grep -q '^pushplus_token=$' "$RUINYAN_ROUTER_CONFIG/notify.conf" \
+    && ok "notify 删空保存真清空" || bad "notify 删空保存真清空"
 for ch in qq discord clawbot wecom dingtalk feishu bark email; do
     out="$(post_cgi notify-test "channel=$ch")"
     case "$out" in *'"ok":true'*'已发送'*) ok "notify 测试发送 $ch" ;; *) bad "notify 测试发送 $ch" ;; esac
@@ -2062,11 +2065,11 @@ grep -q '已⁠实⁠装<br>默⁠认⁠关' "$ROOT/README.md" \
     && grep -q '已⁠实⁠装<br>默⁠认⁠关' "$ROOT/docs/tools-status.md" \
     && grep -q '状⁠态&#8195;&#8195;' "$ROOT/README.md" \
     && ok "README 状态列两行稍加宽不挤字" || bad "README 状态列两行稍加宽不挤字"
-grep -q 'filter(j=>j.args.some' "$ROOT/tools/web-ui/www/index.html" \
+grep -q 'filter(j=>j.dirty)' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"saveNothing"' "$ROOT/tools/web-ui/www/lang/en.json" \
-    && ok "web 保存全部跳过空字段" || bad "web 保存全部跳过空字段"
+    && ok "web 保存全部只写改动字段" || bad "web 保存全部只写改动字段"
 
-# --- clash-card：默认关/订阅掩码不回显/精简形态/配置剥端口/API 切换 ---
+# --- clash-card：默认关/订阅明文回填/set掩码回显/精简形态/配置剥端口/API 切换 ---
 CL_T="$TMP/clash"; mkdir -p "$CL_T/cfg" "$CL_T/state" "$CL_T/log" "$CL_T/clash-bin"
 printf '#!/bin/sh\necho "Mihomo Meta v1.0 test"\n' > "$CL_T/clash-bin/mihomo"; chmod +x "$CL_T/clash-bin/mihomo"
 cat > "$CL_T/fetch.sh" <<'EOS'
@@ -2113,8 +2116,8 @@ echo "$out" | grep -q '掩码' && ! echo "$out" | grep -q 'PLACEHOLDER1234' \
   && [ "$(stat -c %a "$CL_T/cfg/clash-card.conf" 2>/dev/null || stat -f %Lp "$CL_T/cfg/clash-card.conf")" = "600" ] \
   && ok "clash 订阅掩码回显+配置600不回显全文" || bad "clash 订阅掩码回显+配置600不回显全文"
 out="$(clash_run status)"
-! echo "$out" | grep -q 'PLACEHOLDER1234' && echo "$out" | grep -q 'subscription=https://\*\*\*' \
-  && ok "clash status 订阅只掩码" || bad "clash status 订阅只掩码"
+echo "$out" | grep -qF 'subscription=https://example.com/sub' \
+  && ok "clash status 订阅明文回填" || bad "clash status 订阅明文回填"
 clash_run update-subscription >/dev/null
 grep -q 'external-controller: 127.0.0.1:' "$CL_T/state/clash-card/config.yaml" \
   && ! grep -q '0.0.0.0:9999' "$CL_T/state/clash-card/config.yaml" \
@@ -2560,7 +2563,7 @@ out="$(sh "$ROOT/tools/wan-import/wan-import.sh" status)"
 sh "$ROOT/tools/wan-import/wan-import.sh" apply --dry-run | grep -q 'password=\*\*\*' && b3=1 || b3=0
 sh "$ROOT/tools/store-accel/store-accel.sh" status | grep -q 'apps.apple.com' && b4=1 || b4=0
 [ "$b1" = 1 ] && [ "$b2" != 0 ] && [ "$b3" = 1 ] && [ "$b4" = 1 ] \
-  && ! printf '%s' "$out" | grep -q testpass \
+  && printf '%s' "$out" | grep -q 'password=testpass' \
   && grep -q '"store-accel","boost","qos"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"tool-boost"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-wan-import"' "$ROOT/tools/web-ui/www/lang/ja.json" \
@@ -2689,6 +2692,35 @@ grep -q 'n.includes("subscription")' tools/web-ui/www/index.html \
   && ! grep -q 'n.includes("min")' tools/web-ui/www/index.html \
   && ! grep -q 'n.includes("mac")' tools/web-ui/www/index.html \
   && ok "inferValidate subscription判url/ip词边界不误伤" || bad "inferValidate 误伤审计"
+# 订阅明文回填: placeholder 普通提示/保存改了才写/清空走 clear-subscription/secret 仍掩码
+grep -q '\["subscription","fieldSubscription","text","https://…"]' tools/web-ui/www/index.html \
+  && ! grep -q 'it.id==="clash-card"&&f\[0\]==="subscription"' tools/web-ui/www/index.html \
+  && grep -q 'changed("subscription")' tools/web-ui/www/index.html \
+  && grep -q '{op:"clear-subscription",args:\[\]}' tools/web-ui/www/index.html \
+  && grep -q '\["clear-subscription","clashClearSub",1]' tools/web-ui/www/index.html \
+  && grep -q 'clash-card:clear-subscription) set -- clear-subscription --confirm' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q '"clashClearSub"' tools/web-ui/www/lang/en.json \
+  && grep -q '"clashClearSub"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"clashClearSub"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q 'dict.secretHint' tools/web-ui/www/index.html \
+  && ! grep -q 'keepBlank' tools/web-ui/www/index.html \
+  && ok "订阅明文回填/placeholder/改了才写/清空路径/secret掩码不变" || bad "订阅明文回填"
+clash_run clear-subscription --confirm >/dev/null && clash_run status | grep -q '^subscription=none' \
+  && ok "clear-subscription 清空后 status none" || bad "clear-subscription 清空"
+# 密码字段统一: 回填已存值/防自动填充/dirty未改不写/删空清空确认
+grep -q "autocomplete','new-password'" tools/web-ui/www/index.html \
+  && grep -q 'inp.readOnly=true' tools/web-ui/www/index.html \
+  && grep -qF 'name="x-${esc(it.id)}-${esc(f[0])}"' tools/web-ui/www/index.html \
+  && grep -q 'filter(j=>j.dirty)' tools/web-ui/www/index.html \
+  && grep -q 'clearSecretConfirm' tools/web-ui/www/index.html \
+  && grep -q 'body\[param+"_clear"\]="1"' tools/web-ui/www/index.html \
+  && grep -q 'e.dataset.init=v||""' tools/web-ui/www/index.html \
+  && ! grep -q '留空不改' tools/web-ui/www/index.html \
+  && grep -qF 'echo "token=$(cfg_get token' tools/router-plus/router-plus.sh \
+  && grep -qF 'echo "pass=$(cfg_get pass' tools/router-plus/router-plus.sh \
+  && grep -qF 'echo "password=$(cfg password' tools/wan-import/wan-import.sh \
+  && grep -q 'pass_set=' tools/mqtt/mqtt.sh \
+  && ok "密码回填/防自动填充/dirty/删空清空" || bad "密码回填/防自动填充/dirty/删空清空"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

@@ -228,7 +228,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <p class="muted">开 SSH 风险自担，不要把 22 端口映射到公网。密钥持久化可选，输密码登录就行，装完再考虑固化。</p></details>
 <div id="cards-config"></div>
 <details class="notify-group card" id="notify-details"><summary><b data-i18n="notify">提醒通道</b> <span class="muted" data-i18n="notifyExpand">点击展开</span> <span class="badge off" id="notify-enabled-count"></span></summary>
-<p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。先保存，再点测试发送，通了打开开关再保存一次。</p>
+<p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），编辑框回填已存值（掩码显示，点显示核对）；删空保存即清空。先保存，再点测试发送，通了打开开关再保存一次。</p>
 <div class="grid">
 <div class="card notify-card"><h4><label><input type="checkbox" id="tg-enabled"> Telegram</label></h4>
 <label>Bot Token</label>
@@ -426,7 +426,7 @@ hostsConflictKeep:"保留我们的条目",hostsConflictDrop:"去掉冲突条目�
 hostsConflictPick:"先选冲突怎么处理",
 noDiff:"与当前版本没有差异。",backups:"备份",noBackups:"暂无备份",
 notify:"提醒通道",notifyExpand:"点击展开",notifyOnCount:"已开 {n} 个",
-notifyNote:"默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。先保存，再点测试发送，通了打开开关再保存一次。",notifyQq:"QQ 官方 Bot",notifyQqNote:"机器人须已在群里（或用户已加机器人）；主动消息受平台频次限制。",qqTargetType:"目标类型",qqTargetGroup:"群 openid",qqTargetUser:"用户 openid",qqTarget:"目标 openid",discordWebhook:"Webhook 地址（和 Bot Token 二选一）",notifyClawbot:"微信龙虾 ClawBot",clawbotTarget:"目标用户 ID",notifyClawbotNote:"只能发给绑定账号本人；主动发常需要对方最近一条消息的 context_token。",notifyWecom:"企业微信",notifyDingtalk:"钉钉",dingtalkKeyword:"关键词",dingtalkSecret:"加签密钥",notifyFeishu:"飞书",feishuSecret:"签名密钥",barkServer:"服务器",optionalSuffix:"（可选）",notifyEmail:"邮件",smtpHost:"SMTP 服务器",smtpPort:"端口",smtpSecurity:"加密",smtpAuto:"自动（按端口）",smtpNone:"不加密",smtpUser:"用户名",smtpPass:"密码/授权码",emailFrom:"发件邮箱",emailTo:"收件邮箱（多个逗号分隔）",
+notifyNote:"默认全关。密钥只存路由器本地（600），编辑框回填已存值（掩码显示，点显示核对）；删空保存即清空。先保存，再点测试发送，通了打开开关再保存一次。",notifyQq:"QQ 官方 Bot",notifyQqNote:"机器人须已在群里（或用户已加机器人）；主动消息受平台频次限制。",qqTargetType:"目标类型",qqTargetGroup:"群 openid",qqTargetUser:"用户 openid",qqTarget:"目标 openid",discordWebhook:"Webhook 地址（和 Bot Token 二选一）",notifyClawbot:"微信龙虾 ClawBot",clawbotTarget:"目标用户 ID",notifyClawbotNote:"只能发给绑定账号本人；主动发常需要对方最近一条消息的 context_token。",notifyWecom:"企业微信",notifyDingtalk:"钉钉",dingtalkKeyword:"关键词",dingtalkSecret:"加签密钥",notifyFeishu:"飞书",feishuSecret:"签名密钥",barkServer:"服务器",optionalSuffix:"（可选）",notifyEmail:"邮件",smtpHost:"SMTP 服务器",smtpPort:"端口",smtpSecurity:"加密",smtpAuto:"自动（按端口）",smtpNone:"不加密",smtpUser:"用户名",smtpPass:"密码/授权码",emailFrom:"发件邮箱",emailTo:"收件邮箱（多个逗号分隔）",
 webhookUrl:"Webhook 地址",testSend:"测试发送",saveNotify:"保存提醒通道",
 savedHint:"已保存，密钥框留空表示不改。",testing:"发送中…",
 dragLogHint:"拖动标题栏移动，双击回到工具旁",terminal:"终端",terminalConfirm:"开启终端？开启后可在日志框输入任意命令，以 root 在路由器上执行，等同 SSH 权限。默认关，用完请关掉。",terminalPlaceholder:"输入命令，回车执行（30 秒超时）",terminalRun:"执行",terminalExit:"退出码",terminalOffHint:"终端默认关，点「终端」开启（需确认）后可在这里输入命令。",checkFailed:"查更新失败：直连和镜像站都试过了，连不上或超时，当前版本没变，稍后再试。",
@@ -494,8 +494,8 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
 "tool-firmware-api":"固件API/兼容","desc-firmware-api":"固件API与兼容模式两种路子探测，auto跟固件自动选，可强制切换。",
 "tool-router-ssh":"SSH 自动恢复","desc-router-ssh":"开机恢复公钥与主机密钥，开机时序未重启验证。",
-"openTerminal":"打开终端","terminalEntryHint":"日志框终端（默认关，开启须确认，命令有审计）","saveNothing":"先填要改的字段再保存（空字段不会动）。","keepBlank":"留空不改","showPw":"显示","hidePw":"隐藏","groupWan":"宽带（WAN）","groupLan":"局域网 / DHCP","groupNetOther":"IPv6 / DMZ / UPnP / 模式","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","fieldWanMode":"WAN dhcp/pppoe/static","fieldWanUser":"PPPoE账号/静态IP","fieldWanPass":"PPPoE密码/掩码","fieldWanGw":"网关（静态IP时）","setWanBtn":"改 WAN 方式","firewallBtn":"防火墙状态","wanPingBtn":"WAN ping 开关","factoryResetBtn":"恢复出厂说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","fieldNodeLink":"节点分享链接 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeName":"手动节点名","fieldNodeType":"类型 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeServer":"服务器","fieldNodePort":"端口","fieldNodeSecret":"密码或UUID（掩码存本地）","fieldNodeExtra":"额外参数 k=v;k=v（如 cipher=aes-128-gcm）","clashAddLink":"加链接节点","clashAddNode":"加手动节点","clashListNodes":"手动节点列表","clashRemoveNode":"删手动节点","clashRenameNode":"改名（新名填节点框）","clashDelay":"测延迟","tool-clash-card":"mihomo/sing-box代理","desc-clash-card":"mihomo / sing-box（默认关）：软件包 按需拉取内核、订阅+单节点统一、模式/节点切换、日志。","tool-single-proxy":"其它代理","desc-single-proxy":"xray / hysteria / shadowsocks / gost（默认关）：一个节点、SOCKS 口默认只绑回环，内核在软件包按需装。","fieldSingleCore":"内核","fieldSocksPort":"SOCKS 端口","fieldAllowLan":"绑局域网","singleStart":"启动","singleStop":"停止","singleRemoveNode":"删节点","singleNoCore":"还没装内核，去软件包装 xray / hysteria / shadowsocks / gost 后回来用。","singleNodeState":"当前节点","detailFold":"状态详情","moreFields":"更多设置","pkgUseHint":"通用启停：带默认参数/配置目录启动；须自备配置的没配置会明说放哪。","fieldSubscription":"订阅链接（存本地）","fieldClashMode":"模式 rule/global/direct","fieldGroup":"策略组","fieldNode":"节点","clashUpdate":"更新订阅","clashStart":"启动内核","clashStop":"停止内核","clashProxies":"节点列表","clashSwitch":"切换节点","clashLogs":"内核日志","clashInstallCore":"安装精简内核","clashUninstallCore":"删除内核（保留配置）","fieldClashCore":"内核 mihomo-slim / sing-box-slim","tool-extras":"软件包","desc-extras":"可选附加组件按需拉取/删除（默认关）：闪存模式重启还在，RAM 模式开机重新下载；镜像优先、sha256 校验，不自动启动。","fieldExtrasComponent":"组件名（list 看清单）","extrasList":"组件清单","toolSearchPh":"搜索工具…","filterAll":"全部","filterEnabled":"已启用/常用","filterDisabled":"未启用","catStatus":"状态/设备","catNetwork":"网络","catWifi":"WiFi","catProxy":"代理与 软件包","catFiles":"下载文件","catAll":"全部","sidebarToggle":"收缩/展开侧栏","catTools":"工具","catSystem":"系统配置","foldDisabled":"未启用（点开）","extrasInstalled":"已装","extrasNotInstalled":"未装","extrasInstall":"安装组件","extrasUninstall":"删除组件","extrasKeepConfig":"保留配置（重装还在）","extrasUninstallKeep":"删除 {name}？只删二进制（闪存/RAM 都一样），保留配置。","extrasUninstallClean":"删干净 {name}？连配置一起删，不可恢复。","extrasFlash":"装闪存","extrasRam":"装RAM","extrasModeFlash":"闪存","extrasModeRam":"RAM","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。",previewNow:"先预览",pushNow:"推送",uploadNow:"上传",snapshotNow:"留快照",exportNow:"导出迁移包",
-fieldRepo:"仓库 owner/repo",fieldToken:"令牌（留空不改）",fieldProvider:"平台",fieldZone:"Zone ID",fieldRecord:"Record ID",
+"openTerminal":"打开终端","terminalEntryHint":"日志框终端（默认关，开启须确认，命令有审计）","saveNothing":"没有改动，不用保存。","secretHint":"已存值在框里，删空保存即清空","clearSecretConfirm":"有字段被删空，保存即真清空，继续？","showPw":"显示","hidePw":"隐藏","groupWan":"宽带（WAN）","groupLan":"局域网 / DHCP","groupNetOther":"IPv6 / DMZ / UPnP / 模式","netInfo":"网络信息","model":"型号","firmware":"固件","wanIp":"WAN IP","gateway":"网关","wanProto":"连接方式","cpuLoad":"CPU 负载","temperature":"温度","wifiOverview":"WiFi 概览","usbStorage":"USB 存储","diagnose":"一键诊断","diagnosing":"诊断中…","offlineDevices":"离线设备（历史）","lastSeen":"上次在线","typePhone":"手机/平板","typeComputer":"电脑","typeTv":"电视/盒子","typeGame":"游戏机","typeNas":"NAS/存储","typePrinter":"打印机","typeRouter":"路由器/网关","typeIot":"智能家居/IoT","typeUnknown":"未知类型","bindIp":"绑IP","unbindIp":"解绑","bindPrompt":"给这个设备绑定的静态 IP：","confirmBind":"绑定静态 IP？会写 UCI 并重启 dnsmasq，设备重连后拿新地址。","confirmUnbind":"解绑静态 IP？会删我们绑的 UCI 段并重启 dnsmasq。","blockedBadge":"已拉黑","limitedBadge":"限速","staticBadge":"静态","confirmBlock":"拉黑这个设备（禁网）？走 device-control，须它已启用。","confirmUnblock":"解除拉黑？","limitPrompt":"限速 kbps（0=解除限速）：","fieldSection":"段名（status 里看）","fieldSsid":"SSID 名称","fieldKey":"WiFi 密码","fieldChannel":"信道/auto","fieldHtmode":"频宽 HT40/VHT80/HE80","fieldTxpower":"功率 dBm","fieldOnOff":"on/off","fieldDhcpStart":"DHCP 起始（如100）","fieldDhcpLimit":"DHCP 数量","fieldLease":"租约（如12h）","fieldLanIp":"LAN IP","fieldStartTime":"起 HH:MM","fieldEndTime":"止 HH:MM","fieldParentMode":"block 或 limit:kbps","fieldDownKbps":"下行 kbps","fieldUpKbps":"上行 kbps","fieldIface":"接口名","setSsid":"改 SSID","setKey":"改密码","setChannel":"改信道","setHtmode":"改频宽","setTxpower":"改功率","setHidden":"隐藏 SSID","setRoaming":"漫游 r/k/v","setSameSsid":"双频同名","setDhcp":"改 DHCP 池","setLanIp":"改 LAN IP","setIpv6":"IPv6 开关","dmzBtn":"DMZ（IP/off）","upnpBtn":"UPnP 开关","setModeBtn":"路由/AP 模式","remoteBtn":"远程管理说明","fieldWanMode":"WAN dhcp/pppoe/static","fieldWanUser":"PPPoE账号/静态IP","fieldWanPass":"PPPoE密码/掩码","fieldWanGw":"网关（静态IP时）","setWanBtn":"改 WAN 方式","firewallBtn":"防火墙状态","wanPingBtn":"WAN ping 开关","factoryResetBtn":"恢复出厂说明","parentAdd":"加规则","parentRemove":"删规则","setMacMode":"黑/白名单模式","setOwner":"设主人 MAC","sambaBtn":"Samba 开关","ftpBtn":"FTP 开关","vpnUp":"拉起接口","vpnDown":"停下接口","openvpnBtn":"OpenVPN 启停","knownDevices":"已知设备","newNotifyOn":"新设备提醒开","newNotifyOff":"新设备提醒关","ledList":"列 LED","ledOn":"全亮","ledOff":"全灭","wifiOnNow":"手动开 WiFi","wifiOffNow":"手动关 WiFi","tool-wifi-schedule":"WiFi 定时开关","desc-wifi-schedule":"主 WiFi 按时段开关，关后有线/tailnet 仍可进。","tool-led-control":"指示灯","desc-led-control":"夜间自动关灯，通用 sysfs，没 LED 明说。","tool-wifi-settings":"WiFi 设置","desc-wifi-settings":"SSID/密码/信道/频宽/功率/隐藏/漫游，只写 UCI，apply 生效。","tool-network-settings":"网络设置","desc-network-settings":"DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只写 UCI 不自动重启。","tool-parental-control":"家长控制","desc-parental-control":"按设备时段断网/限速，跨午夜，硬件加速可能绕过。","tool-mac-filter":"MAC 过滤","desc-mac-filter":"黑/白名单防蹭网（实验），白名单先设主人 MAC。","tool-qos":"QoS 总限速","desc-qos":"实验：总带宽封顶，不是智能 QoS；与每设备限速二选一。","tool-usb-share":"USB/Samba/FTP","desc-usb-share":"外置存储容量只读；Samba/FTP 只启停固件已装服务。","tool-vpn-client":"VPN 客户端","desc-vpn-client":"已有 WireGuard/OpenVPN 配置启停，凭证走 SSH 自备。","fieldNodeLink":"节点分享链接 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeName":"手动节点名","fieldNodeType":"类型 ss/vmess/vless/trojan/hysteria2/tuic","fieldNodeServer":"服务器","fieldNodePort":"端口","fieldNodeSecret":"密码或UUID（掩码存本地）","fieldNodeExtra":"额外参数 k=v;k=v（如 cipher=aes-128-gcm）","clashAddLink":"加链接节点","clashAddNode":"加手动节点","clashListNodes":"手动节点列表","clashRemoveNode":"删手动节点","clashRenameNode":"改名（新名填节点框）","clashDelay":"测延迟","tool-clash-card":"mihomo/sing-box代理","desc-clash-card":"mihomo / sing-box（默认关）：软件包 按需拉取内核、订阅+单节点统一、模式/节点切换、日志。","tool-single-proxy":"其它代理","desc-single-proxy":"xray / hysteria / shadowsocks / gost（默认关）：一个节点、SOCKS 口默认只绑回环，内核在软件包按需装。","fieldSingleCore":"内核","fieldSocksPort":"SOCKS 端口","fieldAllowLan":"绑局域网","singleStart":"启动","singleStop":"停止","singleRemoveNode":"删节点","singleNoCore":"还没装内核，去软件包装 xray / hysteria / shadowsocks / gost 后回来用。","singleNodeState":"当前节点","detailFold":"状态详情","moreFields":"更多设置","pkgUseHint":"通用启停：带默认参数/配置目录启动；须自备配置的没配置会明说放哪。","fieldSubscription":"订阅链接（存本地，清空保存即删订阅）","clashClearSub":"清空订阅","fieldClashMode":"模式 rule/global/direct","fieldGroup":"策略组","fieldNode":"节点","clashUpdate":"更新订阅","clashStart":"启动内核","clashStop":"停止内核","clashProxies":"节点列表","clashSwitch":"切换节点","clashLogs":"内核日志","clashInstallCore":"安装精简内核","clashUninstallCore":"删除内核（保留配置）","fieldClashCore":"内核 mihomo-slim / sing-box-slim","tool-extras":"软件包","desc-extras":"可选附加组件按需拉取/删除（默认关）：闪存模式重启还在，RAM 模式开机重新下载；镜像优先、sha256 校验，不自动启动。","fieldExtrasComponent":"组件名（list 看清单）","extrasList":"组件清单","toolSearchPh":"搜索工具…","filterAll":"全部","filterEnabled":"已启用/常用","filterDisabled":"未启用","catStatus":"状态/设备","catNetwork":"网络","catWifi":"WiFi","catProxy":"代理与 软件包","catFiles":"下载文件","catAll":"全部","sidebarToggle":"收缩/展开侧栏","catTools":"工具","catSystem":"系统配置","foldDisabled":"未启用（点开）","extrasInstalled":"已装","extrasNotInstalled":"未装","extrasInstall":"安装组件","extrasUninstall":"删除组件","extrasKeepConfig":"保留配置（重装还在）","extrasUninstallKeep":"删除 {name}？只删二进制（闪存/RAM 都一样），保留配置。","extrasUninstallClean":"删干净 {name}？连配置一起删，不可恢复。","extrasFlash":"装闪存","extrasRam":"装RAM","extrasModeFlash":"闪存","extrasModeRam":"RAM","tool-firmware-update":"固件版本检查","desc-firmware-update":"报版本、可自备检查源；不接厂商云、不自动升级。",previewNow:"先预览",pushNow:"推送",uploadNow:"上传",snapshotNow:"留快照",exportNow:"导出迁移包",
+fieldRepo:"仓库 owner/repo",fieldToken:"令牌",fieldProvider:"平台",fieldZone:"Zone ID",fieldRecord:"Record ID",
 fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/cron/proxy/extras:名字）",fieldPeople:"名字=MAC（逗号分隔）",fieldClip:"剪贴板内容",fieldLimitMb:"日流量上限 MB（0不限）",
 "tool-git-sync":"Git 仓库同步","desc-git-sync":"curl 走 GitHub/Gitee API 推非敏感配置清单，推前预览，不 force push，令牌只存本机。",
 "tool-cloud-sync":"云同步","desc-cloud-sync":"配置包 WebDAV 上传，敏感配置不打包。",
@@ -509,7 +509,7 @@ fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/
 "tool-presence":"在家/离家","desc-presence":"按手机 MAC 判断在家离家，变化通知。",
 "tool-family-home":"家庭首页","desc-family-home":"在线设备/剪贴板/常用链接一处看。",
 "tool-traffic-insight":"流量洞察","desc-traffic-insight":"接口流量日统计，超上限提醒（含局域网计数）。",
-"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下。默认关。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码。默认关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行。默认关只读。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删。默认关。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰。默认关。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链。默认关。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机，留空不改）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理。默认关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
+"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下。默认关。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码。默认关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行。默认关只读。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删。默认关。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰。默认关。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链。默认关。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理。默认关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
 };
 const TOOL_DETAIL={};let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 // 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
@@ -789,7 +789,16 @@ function enhancePasswordFields(root){
   // 真凭证默认掩码，点「显示」才明文核对（订阅链接/webhook 等含密钥，
   // 不裸明文）；非凭证字段本就是 text，不进这里。
   (root||document).querySelectorAll('input[type=password]').forEach(inp=>{
-    inp.setAttribute('autocomplete','off');
+    // 防 X 浏览器把登录密码自动填进任意密码框：非登录框用 new-password
+    // + 无触发词 name + readonly 聚焦才解除；登录/改密框保持原语义。
+    const loginPw=["pw","pw-old","pw-new","pw-new2","readonly-pw","wz-old","wz-new","wz-ro"].includes(inp.id);
+    if(!loginPw){
+      inp.setAttribute('autocomplete','new-password');
+      if(!inp.name)inp.name='x-'+(inp.id||'secret');
+      if(inp.dataset.init===undefined)inp.dataset.init=inp.value||"";
+      if(!inp._pwUnlock){inp.readOnly=true;
+        inp.addEventListener('focus',()=>{inp.readOnly=false;});}
+    }
     if(inp._pwEnhanced)return; inp._pwEnhanced=1;
     const wrap=document.createElement('span'); wrap.className='pw-wrap';
     inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
@@ -1052,7 +1061,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.vali
 document.addEventListener("blur",e=>{if(e.target.dataset&&e.target.dataset.validate)validateField(e.target);},true);
 // 工具表单字段按名字推断 datatype（与服务端 validate_value 同规则）
 function inferValidate(name,type){
-  if(type==="password")return "password";
+  if(type==="password")return "";
   const n=String(name||"").toLowerCase();
   if(/(^|_)(port)$/.test(n)||/(^|[a-z])port$/.test(n)&&/(dport|sport|mport)$/.test(n))return "port";
   // url 类先判：subscription 含 "ip" 子串，曾被误判 ipv4 标红
@@ -1188,7 +1197,7 @@ function applyNotify(n){
   if(n&&n.ok){
     const ck=(id,v)=>document.getElementById(id).checked=!!v;
     const val=(id,v)=>document.getElementById(id).value=v||"";
-    const sec=(id,masked)=>{const e=document.getElementById(id);e.value="";e.placeholder=masked||"";};
+    const sec=(id,v)=>{const e=document.getElementById(id);e.value=v||"";e.dataset.init=v||"";e.placeholder=dict.secretHint||"";};
     ck("wh-enabled",n.webhook.enabled); val("wh-url",n.webhook.url);
     ck("tg-enabled",n.telegram.enabled); sec("tg-token",n.telegram.bot_token_masked);
     val("tg-chat",n.telegram.chat_id);
@@ -1435,14 +1444,14 @@ const TOOL_META={
  ops:[["@act","optOtherOps",0,[["up","vpnUp",1,["iface"]],["down","vpnDown",1,["iface"]],["openvpn","openvpnBtn",1,["ovpn"]]]]]},
 "firmware-update":{fields:[["url","fieldUrl","text","https://…"]],
  ops:[["check","checkNow"],["set-url","saveSetting",0,["url"]]]},
-"clash-card":{fields:[["subscription","fieldSubscription","text",""],
+"clash-card":{fields:[["subscription","fieldSubscription","text","https://…"],
  ["mode","fieldClashMode","select","rule",[["rule","rule"],["global","global"],["direct","direct"]]],["group","fieldGroup","text",""],
  ["node","fieldNode","text",""],["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
  ["mname","fieldNodeName","text",""],["mtype","fieldNodeType","select","ss",[["ss","ss"],["vmess","vmess"],["vless","vless"],["trojan","trojan"],["hysteria2","hysteria2"],["tuic","tuic"]]],
  ["mserver","fieldNodeServer","text",""],["mport","fieldNodePort","number",""],
  ["msecret","fieldNodeSecret","password",""],["mextra","fieldNodeExtra","text",""],
  ["core","fieldClashCore","select","mihomo-slim",[["mihomo-slim","mihomo"],["sing-box-slim","sing-box"]]]],
- ops:[["@saveform","saveSetting"],["@act","optOtherOps",0,[["start","clashStart",1],["stop","clashStop",0],["update-subscription","clashUpdate",0],["proxies","clashProxies",0],["switch","clashSwitch",0,["group","node"]],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["list-nodes","clashListNodes",0],["remove-node","clashRemoveNode",0,["mname"]],["rename-node","clashRenameNode",0,["mname","node"]],["delay","clashDelay",0,["mname"]],["logs","clashLogs",0]]]]},
+ ops:[["@saveform","saveSetting"],["@act","optOtherOps",0,[["start","clashStart",1],["stop","clashStop",0],["update-subscription","clashUpdate",0],["clear-subscription","clashClearSub",1],["proxies","clashProxies",0],["switch","clashSwitch",0,["group","node"]],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["list-nodes","clashListNodes",0],["remove-node","clashRemoveNode",0,["mname"]],["rename-node","clashRenameNode",0,["mname","node"]],["delay","clashDelay",0,["mname"]],["logs","clashLogs",0]]]]},
 "single-proxy":{fields:[["core","fieldSingleCore","select","xray",[["xray","xray"],["hysteria","hysteria"],["shadowsocks-rust","shadowsocks-rust"],["gost","gost"]]],
  ["sport","fieldSocksPort","number","10808"],["allowlan","fieldAllowLan","select","off",[["off","optOff"],["on","optOn"]]],
  ["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
@@ -1700,7 +1709,7 @@ function groupedToolsHtml(items,tailscaleHtml,onlyPage){
   if(rest.length)out.tools=(out.tools||"")+`<div class="grid">${rest.map(toolCard).join("")}</div>`;
   return out;
 }
-// 表单预填现有配置：detail 的 key=value 读入字段，密码不回显留空不改
+// 表单预填现有配置：detail 的 key=value 读入字段，密码回填掩码显示、删空保存即清空
 function parseDetail(d){const o={};(d||"").split(/\n/).forEach(l=>{for(const m of l.matchAll(/([a-z_][\w-]*)=([^\s]*)/g))o[m[1]]=m[2];});return o;}
 const PREFILL={"wifi-schedule":{ontime:"schedule_on",offtime:"schedule_off",days:"days"},
 "guest-ssid":{ontime:"schedule_on",offtime:"schedule_off",days:"days"},
@@ -1708,7 +1717,7 @@ const PREFILL={"wifi-schedule":{ontime:"schedule_on",offtime:"schedule_off",days
 "net-monitor":{targets:"targets",threshold:"threshold_ms"},"temp-alert":{threshold:"threshold_c"},
 "mac-filter":{mode:"mode",mac:"owner"},"guest-portal":{owner:"owner_mac"},
 "pxe":{boot:"boot_file",server:"server_ip"},"firmware-update":{url:"check_url"},
-"clash-card":{mode:"mode",core:"core"},"single-proxy":{core:"core",sport:"socks"}};
+"clash-card":{mode:"mode",core:"core"},"acme":{token:"cf_token",zone:"zone"},"wan-import":{user:"username",pass:"password"},"dns-record":{zone:"zone",record:"record"},"single-proxy":{core:"core",sport:"socks"}};
 const FIELD_SHOW={"clash-card":{mname:["addmode","manual"],mtype:["addmode","manual"],mserver:["addmode","manual"],mport:["addmode","manual"],msecret:["addmode","manual"],mextra:["addmode","manual"]},"single-proxy":{mname:["addmode","manual"],mtype:["addmode","manual"],mserver:["addmode","manual"],mport:["addmode","manual"],msecret:["addmode","manual"],mextra:["addmode","manual"]}};
 function prefillValue(it,field){
   const kv=parseDetail(it.detail);
@@ -1792,7 +1801,7 @@ function toolCard(it,section){
       else{
         const kv={};(it.detail||"").split("\n").forEach(l=>{const i=l.indexOf("=");if(i>0)kv[l.slice(0,i)]=l.slice(i+1);});
         const list=(label,val)=>`<div class="kv"><span>${esc(label)}</span><span>${esc(val||dict.proxyNoNodes||"暂无")}</span></div>`;
-        body+=list(dict.proxySubState||"订阅",kv.subscription&&kv.subscription!=="none"?(dict.proxySubSaved||"已存")+" "+kv.subscription:(dict.proxySubNone||"未存"))
+        body+=list(dict.proxySubState||"订阅",kv.subscription&&kv.subscription!=="none"?(dict.proxySubSaved||"已存"):(dict.proxySubNone||"未存"))
           +list(dict.proxyManualNodes||"手动节点",kv.manual_nodes)
           +list(dict.proxySubNodes||"订阅节点",kv.sub_nodes);
         body+=`<p class="muted">${esc(dict.proxyOnlyNote||"")} <button class="linklike" data-goto-pkg="clash-mihomo">${esc(dict.navExtras)}</button></p>`;
@@ -1803,9 +1812,9 @@ function toolCard(it,section){
       const isMail=f=>["mailinterval","imaphost","mailuser","smtphost","mailpass"].includes(f[0]);
       const fieldHtml=f=>{
         if(f[2]==="group")return `<h4 class="field-group">${esc(dict[f[1]]||f[1])}</h4>`;
-        let cur=f[2]==="password"?"":(prefillValue(it,f[0])||f[3]||"");
+        let cur=prefillValue(it,f[0])||(f[0]==="subscription"||f[2]==="password"?"":f[3])||"";
         if((it.id==="clash-card"||it.id==="single-proxy")&&f[0]==="core"&&clashCores.length&&!clashCores.some(c=>c[1]===cur))cur=clashCores[0][1];
-        const ph=(f[2]==="password"||(it.id==="clash-card"&&f[0]==="subscription"))?(dict.keepBlank||"留空不改"):(f[3]||"");
+        const ph=f[2]==="password"?(dict.secretHint||"已存值在框里，删空保存即清空"):(f[3]||"");
         const show=f[5]||(FIELD_SHOW[it.id]||{})[f[0]];
         const showAttr=show?` data-show-field="${esc(show[0])}" data-show-value="${esc(show[1])}"`:"";
         let ctrl;
@@ -1815,7 +1824,7 @@ function toolCard(it,section){
           if(cur&&!opts.some(o=>o[0]===cur))opts.unshift([cur,cur]);
           ctrl=`<select id="f-${esc(it.id)}-${esc(f[0])}" data-init="${esc(cur)}">`+opts.map(o=>`<option value="${esc(o[0])}"${o[0]===cur?" selected":""}>${esc(dict[o[1]]||o[1])}</option>`).join("")+"</select>";
         }else{const vt=inferValidate(f[0],f[2]);
-          ctrl=`<input id="f-${esc(it.id)}-${esc(f[0])}" type="${esc(f[2])}" value="${esc(cur)}" data-init="${esc(cur)}" placeholder="${esc(ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"${vt?` data-validate="${vt}" data-validate-optional="1"`:""}>`;}
+          ctrl=`<input id="f-${esc(it.id)}-${esc(f[0])}" name="x-${esc(it.id)}-${esc(f[0])}" type="${esc(f[2])}" value="${esc(cur)}" data-init="${esc(cur)}" placeholder="${esc(ph)}" autocomplete="${f[2]==="password"?"new-password":"off"}"${f[2]==="password"?" readonly":""} autocapitalize="off" spellcheck="false"${vt?` data-validate="${vt}" data-validate-optional="1"`:""}>`;}
         return `<div class="field-row"${showAttr}><label for="f-${esc(it.id)}-${esc(f[0])}">${esc(dict[f[1]]||f[1])}</label>${ctrl}</div>`;};
       const mainF=MAIL_TOOLS.includes(it.id)?meta.fields.filter(f=>!isMail(f)):meta.fields;
       const mailF=MAIL_TOOLS.includes(it.id)?meta.fields.filter(isMail):[];
@@ -2001,11 +2010,19 @@ function bindToolOps(root){
     if(!validateFields(b.closest("[data-tool-card]")))return;
     const tid=b.dataset.saveAll;
     const jobs=(SAVE_OPS[tid]||[]).map(o=>{
-      const args=(o[3]||[]).map(name=>{
+      const names=o[3]||[];
+      const args=names.map(name=>{
         const el=document.getElementById("f-"+tid+"-"+name);
         return el?el.value.trim():"";});
-      return {op:o[0],args};
-    }).filter(j=>j.args.some(a=>a!==""));
+      const dirty=names.some((name,i)=>{
+        const el=document.getElementById("f-"+tid+"-"+name);
+        return args[i]!==((el&&el.dataset.init)||"");});
+      return {op:o[0],args,dirty};
+    }).filter(j=>j.dirty);
+    const clearing=jobs.some(j=>j.args.some((a,i)=>{
+      const el=document.getElementById("f-"+tid+"-"+((SAVE_OPS[tid].find(o=>o[0]===j.op)||[])[3]||[])[i]);
+      return a===""&&el&&el.dataset.init;}));
+    if(clearing&&!confirm(dict.clearSecretConfirm||"有字段被删空，保存即真清空，继续？"))return;
     const anchor=b.closest("[data-tool-card]");
     if(!jobs.length){showToolOut(tid,dict.saveNothing,anchor);return;}
     cmdBusy=true;
@@ -2086,7 +2103,7 @@ async function saveForm(b){
   const changed=(...ns)=>ns.some(n=>val(n)!==init(n));
   const jobs=[];
   if(tid==="clash-card"){
-    if(val("subscription"))jobs.push({op:"set-subscription",args:[val("subscription")]});
+    if(changed("subscription"))jobs.push(val("subscription")?{op:"set-subscription",args:[val("subscription")]}:{op:"clear-subscription",args:[]});
     if(changed("mode"))jobs.push({op:"set-mode",args:[val("mode")]});
     if(changed("core"))jobs.push({op:"set-core",args:[val("core")]});
   }
@@ -2413,27 +2430,36 @@ document.getElementById("hosts-rollback").onclick=async()=>{
 document.getElementById("notify-save").onclick=async()=>{if(!validateFields(document.getElementById("page-config"))){document.getElementById("notify-msg").textContent=dict.validateBad;return;}
   const ck=id=>document.getElementById(id).checked?"1":"0";
   const val=id=>document.getElementById(id).value.trim();
-  const r=await post("notify-save",{
+  // 密钥 dirty：未改不带参数（服务端保留），改了带新值，删空带 _clear 真清空
+  const SECRETS=[["tg-token","telegram_bot_token"],["pp-token","pushplus_token"],
+    ["qq-secret","qq_secret"],["dc-webhook","discord_webhook_url"],
+    ["dc-token","discord_bot_token"],["cb-token","clawbot_token"],
+    ["cb-context","clawbot_context_token"],["wc-webhook","wecom_webhook_url"],
+    ["dt-webhook","dingtalk_webhook_url"],["dt-secret","dingtalk_secret"],
+    ["fs-webhook","feishu_webhook_url"],["fs-secret","feishu_secret"],
+    ["bk-key","bark_key"],["em-pass","email_smtp_pass"]];
+  const clearing=SECRETS.some(([id])=>{const e=document.getElementById(id);
+    return e.dataset.init&&!e.value.trim();});
+  if(clearing&&!confirm(dict.clearSecretConfirm||"有密钥被删空，保存即真清空，继续？"))return;
+  const body={
     webhook_enabled:ck("wh-enabled"),webhook_url:val("wh-url"),
-    telegram_enabled:ck("tg-enabled"),telegram_bot_token:val("tg-token"),
-    telegram_chat_id:val("tg-chat"),
-    pushplus_enabled:ck("pp-enabled"),pushplus_token:val("pp-token"),
-    qq_enabled:ck("qq-enabled"),qq_appid:val("qq-appid"),qq_secret:val("qq-secret"),
+    telegram_enabled:ck("tg-enabled"),telegram_chat_id:val("tg-chat"),
+    pushplus_enabled:ck("pp-enabled"),
+    qq_enabled:ck("qq-enabled"),qq_appid:val("qq-appid"),
     qq_target_type:val("qq-type"),qq_target:val("qq-target"),
-    discord_enabled:ck("dc-enabled"),discord_webhook_url:val("dc-webhook"),
-    discord_bot_token:val("dc-token"),discord_channel_id:val("dc-channel"),
-    clawbot_enabled:ck("cb-enabled"),clawbot_token:val("cb-token"),
-    clawbot_target:val("cb-target"),clawbot_context_token:val("cb-context"),
-    wecom_enabled:ck("wc-enabled"),wecom_webhook_url:val("wc-webhook"),
-    dingtalk_enabled:ck("dt-enabled"),dingtalk_webhook_url:val("dt-webhook"),
-    dingtalk_keyword:val("dt-keyword"),dingtalk_secret:val("dt-secret"),
-    feishu_enabled:ck("fs-enabled"),feishu_webhook_url:val("fs-webhook"),
-    feishu_secret:val("fs-secret"),
-    bark_enabled:ck("bk-enabled"),bark_key:val("bk-key"),bark_server:val("bk-server"),
+    discord_enabled:ck("dc-enabled"),discord_channel_id:val("dc-channel"),
+    clawbot_enabled:ck("cb-enabled"),clawbot_target:val("cb-target"),
+    wecom_enabled:ck("wc-enabled"),
+    dingtalk_enabled:ck("dt-enabled"),dingtalk_keyword:val("dt-keyword"),
+    feishu_enabled:ck("fs-enabled"),
+    bark_enabled:ck("bk-enabled"),bark_server:val("bk-server"),
     email_enabled:ck("em-enabled"),email_smtp_host:val("em-host"),
     email_smtp_port:val("em-port"),email_smtp_security:val("em-security"),
-    email_smtp_user:val("em-user"),email_smtp_pass:val("em-pass"),
-    email_from:val("em-from"),email_to:val("em-to")});
+    email_smtp_user:val("em-user"),email_from:val("em-from"),email_to:val("em-to")};
+  SECRETS.forEach(([id,param])=>{const e=document.getElementById(id),v=e.value.trim();
+    if(v===(e.dataset.init||""))return;
+    if(v)body[param]=v; else body[param+"_clear"]="1";});
+  const r=await post("notify-save",body);
   document.getElementById("notify-msg").textContent=
     r.ok?(r.message||dict.savedHint):(r.error||dict.requestFailed);
   if(r.ok)loadConfigPage();

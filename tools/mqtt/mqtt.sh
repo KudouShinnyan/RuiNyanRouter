@@ -118,13 +118,14 @@ do_start(){ is_enabled || { echo "默认关，先 enable。" >&2; return 1; }
   gen_conf; "$MOSQUITTO_BIN" -c "$CONF_FILE" -d && { state_set last_result running; echo "MQTT 已开（只绑局域网，账号登录）。"; }; }
 do_stop(){ killall mosquitto 2>/dev/null; state_set last_result stopped; echo "MQTT 已停。"; }
 case "${1:-status}" in
-  status) base_status; echo "mosquitto=$(command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')";;
+  status) base_status; echo "mosquitto=$(command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;
   set) case "${2:-}" in
     port) cfg_set port "${3:-1883}"; echo ok;;
     user) cfg_set user "${3:-}"; echo "用户名已设，再 set pass。";;
-    pass) user="$(cfg_get user '')"; [ -n "$user" ] || { echo "先 set user" >&2; exit 1; }
+    pass) if [ -z "${3:-}" ]; then rm -f "$CONFIG_DIR/mqtt.passwd"; echo "密码已清空（哈希文件已删，启动前须重设）。"; exit 0; fi
+      user="$(cfg_get user '')"; [ -n "$user" ] || { echo "先 set user" >&2; exit 1; }
       command -v mosquitto_passwd >/dev/null 2>&1 || { echo "没 mosquitto_passwd，装 mosquitto 全家桶。" >&2; exit 1; }
       mkdir -p "$CONFIG_DIR"; mosquitto_passwd -b "$CONFIG_DIR/mqtt.passwd" "$user" "${3:-}" && chmod 600 "$CONFIG_DIR/mqtt.passwd" && echo "密码已设（不回显）。";;
     *) echo "set 只认 port/user/pass" >&2; exit 2;; esac;;

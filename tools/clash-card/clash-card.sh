@@ -92,7 +92,7 @@ base_cmd() { # 处理 enable/disable，命中返回 0
 
 usage(){ cat <<'EOF'
 用法: clash-card.sh <命令>
-  status                 状态（已装/运行/版本/模式/订阅掩码，默认关）
+  status                 状态（已装/运行/版本/模式/订阅明文，默认关）
   enable|disable         开关本卡片（默认关；disable 同时停内核）
   set subscription <URL> 存订阅链接（本地配置 600，掩码回显，绝不入仓）
   set mode rule|global|direct  切换模式（API 可达即时生效，否则改配置重启生效）
@@ -647,7 +647,7 @@ case "${1:-status}" in
     else echo "size_kb=0"; echo "form=none"; fi
     echo "running=$([ -n "$p" ] && echo 1 || echo 0)"; echo "pid=${p:-none}"
     echo "mode=$(cfg_get mode rule)"; echo "allow_lan=$(cfg_get allow_lan 0)"
-    echo "subscription=$(mask_url "$(cfg_get subscription '')")"
+    _sub="$(cfg_get subscription '')"; echo "subscription=${_sub:-none}"
     echo "core=$(cfg_get core none)"; echo "core_version=$(cfg_get core_version none)"
     echo "core_arch=$(cfg_get core_arch none)"; echo "core_dir=$(cfg_get core_dir /data/clash-bin)"
     echo "controller=127.0.0.1:$(cfg_get controller_port 9090)"

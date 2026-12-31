@@ -175,11 +175,11 @@ readonly_tool_op_ok() {
     esac
 }
 bool_json() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
-# 提醒通道 JSON：密钥只回 set+掩码，绝不回明文（config-lib 已 source 时可用）
+# 提醒通道 JSON：密钥明文回填编辑框（登录后局域网/tailnet，与其它字段一致）
 nj_bool() { bool_json "$(notify_get "$1" 0)"; }
 nj_str() { json_escape "$(notify_get "$1" '')"; }
 nj_set() { [ -n "$(notify_get "$1" '')" ] && printf 'true' || printf 'false'; }
-nj_mask() { json_escape "$(mask_secret "$(notify_get "$1" '')")"; }
+nj_mask() { json_escape "$(notify_get "$1" '')"; }
 notify_json() {
     printf '{"ok":true'
     printf ',"webhook":{"enabled":%s,"url":"%s"}' "$(nj_bool webhook_enabled)" "$(nj_str webhook_url)"
@@ -1212,6 +1212,7 @@ case "$action" in
                     clash-card:set-subscription) set -- set subscription "$a1" ;;
                     clash-card:set-mode) set -- set mode "$a1" ;;
                     clash-card:update-subscription) set -- update-subscription ;;
+                    clash-card:clear-subscription) set -- clear-subscription --confirm ;;
                     clash-card:start) set -- start --confirm ;;
                     clash-card:switch) set -- switch "$a1" "$a2" ;;
                     clash-card:add-link) set -- add-link "$a1" ;;

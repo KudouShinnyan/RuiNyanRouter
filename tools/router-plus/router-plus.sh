@@ -676,13 +676,13 @@ status() { echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
   echo "last_check=$(state_get last_check never)"; echo "last_result=$(state_get last_result unknown)"
   case "$MOD" in
     git-sync) echo "provider=$(cfg_get provider github) repo=$(cfg_get repo 未设) branch=$(cfg_get branch main) token=$([ -n "$(cfg_get token '')" ] && echo 已设 || echo 未设)" ;;
-    cloud-sync) echo "url=$(cfg_get url 未设) user=$(cfg_get user 未设)" ;;
+    cloud-sync) echo "url=$(cfg_get url 未设) user=$(cfg_get user 未设)"; echo "pass=$(cfg_get pass '')" ;;
     cert-manager) echo "domains=$(cfg_get domains 无) warn_days=$(cfg_get warn_days 14)" ;;
-    dns-record) echo "provider=$(cfg_get provider cloudflare) name=$(cfg_get name 未设)" ;;
+    dns-record) echo "provider=$(cfg_get provider cloudflare) name=$(cfg_get name 未设) zone=$(cfg_get zone_id '') record=$(cfg_get record_id '') url=$(cfg_get url '')"; echo "token=$(cfg_get token '')" ;;
     service-watchdog) echo "services=$(cfg_get services 'web-ui dnsmasq cron')" ;;
     presence) echo "people=$(cfg_get people 未设)" ;;
     traffic-insight) echo "limit_mb=$(cfg_get limit_mb 0) day_bytes=$(state_get day_bytes 0)" ;;
-    acme) echo "domains=$(cfg_get domains 无) challenge=$(cfg_get challenge http) ca=$(cfg_get ca letsencrypt) email=$(cfg_get email 未设) cert_days=$(acme_cert_days)" ;;
+    acme) echo "domains=$(cfg_get domains 无) challenge=$(cfg_get challenge http) ca=$(cfg_get ca letsencrypt) email=$(cfg_get email 未设) cert_days=$(acme_cert_days) webroot=$(cfg_get webroot '') zone=$(cfg_get cf_zone_id '')"; echo "cf_token=$(cfg_get cf_token '')" ;;
     fail2ban) echo "maxretry=$(cfg_get maxretry 5) bantime_min=$(cfg_get bantime_min 60) whitelist=$(cfg_get whitelist 无) banned=$([ -f "$F2B_BANS" ] && wc -l < "$F2B_BANS" || echo 0)" ;;
   esac
 }
