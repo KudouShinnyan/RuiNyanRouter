@@ -2567,6 +2567,10 @@ unset RUINYAN_ROUTER_CONFIG BACKUP_MANAGER_DATA_ROOT RUINYAN_INSTALL_DIR RUINYAN
 grep -q "AbortController" tools/web-ui/www/index.html && grep -q "15000" tools/web-ui/www/index.html && grep -q "showLogin" tools/web-ui/www/index.html && grep -q "SESSION_STATE_DIR" tools/web-ui/www/cgi-bin/api.sh && grep -q "/data/ruinyan-router/state" tools/web-ui/www/cgi-bin/api.sh && ok "会话超时/401跳登录/持久会话" || bad "会话超时/401跳登录/持久会话"
 # 止血: tick降频+持久日志+负载轻原则
 grep -q "net-monitor|file-share|custom-scripts|led-control|log-center" tools/web-ui/www/cgi-bin/api.sh && grep -q "persist.log" tools/log-center/log-center.sh && grep -q "默认负载轻" README.md && ok "止血 tick降频/持久日志/负载轻" || bad "止血 tick降频/持久日志/负载轻"
+# 标签不串页: 未分配按全部PAGE_TOOLS判,网络二维码不串工具页
+grep -q "Object.values(PAGE_TOOLS).flat()" tools/web-ui/www/index.html && grep -q "!assigned.has(it.id)" tools/web-ui/www/index.html && ok "标签不串页/page过滤" || bad "标签不串页/page过滤"
+# 卡片标题可见: 不用content-visibility(X浏览器滚回不补画标题/内容只剩按钮)
+! grep -q "content-visibility:auto" tools/web-ui/www/index.html && grep -q ".card h3{margin:0 0 8px}" tools/web-ui/www/index.html && grep -q 'data-lazy-fold' tools/web-ui/www/index.html && ok "卡片标题可见/无content-visibility" || bad "卡片标题可见/无content-visibility"
 # 滚动保持+密码显示切换: 锚定卡片恢复/内容没变不重建/真凭证掩码可显示
 grep -q "_renderedPage" tools/web-ui/www/index.html && grep -q "enhancePasswordFields" tools/web-ui/www/index.html && grep -q "setHtml(el,pageHtml" tools/web-ui/www/index.html && grep -q '"showPw"' tools/web-ui/www/lang/en.json && grep -q '"showPw"' tools/web-ui/www/lang/ja.json && grep -q '"showPw"' tools/web-ui/www/lang/zh-TW.json && ok "滚动保持/密码显示切换" || bad "滚动保持/密码显示切换"
 echo "selftest: $PASS passed, $FAIL failed"

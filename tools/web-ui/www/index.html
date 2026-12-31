@@ -107,7 +107,8 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 .access .links .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media(max-width:560px){.access{grid-template-columns:1fr;gap:2px}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.tool-filter{flex-direction:column;align-items:stretch}}
-.card{content-visibility:auto;contain-intrinsic-size:auto 160px}.tool-section{border-top:1px solid #8884;padding:8px 0;margin-top:8px}.tool-section h4{margin:4px 0}</style>
+/* 不用 content-visibility 跳过绘制：X浏览器等WebView滚回时不补画卡片标题/内容，只剩按钮。懒渲染靠折叠区展开才建DOM，已够轻。 */
+.card h3{margin:0 0 8px}.tool-section{border-top:1px solid #8884;padding:8px 0;margin-top:8px}.tool-section h4{margin:4px 0}</style>
 </head>
 <body>
 <header><strong>RuiNyanRouter</strong>
@@ -1634,7 +1635,10 @@ function groupedToolsHtml(items,tailscaleHtml,onlyPage){
     }
     out[page]=html;
   }
-  const rest=onlyPage&&onlyPage!=="tools"?[]:items.filter(it=>!used.has(it.id)&&match(it));
+  // 未分配到任何页的才进工具页兜底；只渲染一页时 used 只含本页，
+  // 不能拿它判未分配，否则网络页二维码等会串进工具页。
+  const assigned=new Set(Object.values(PAGE_TOOLS).flat());
+  const rest=onlyPage&&onlyPage!=="tools"?[]:items.filter(it=>!assigned.has(it.id)&&match(it));
   if(rest.length)out.tools=(out.tools||"")+`<div class="grid">${rest.map(toolCard).join("")}</div>`;
   return out;
 }
