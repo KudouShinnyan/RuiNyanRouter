@@ -2138,6 +2138,27 @@ out="$(clash_run proxies)"; echo "$out" | grep -q 'PROXY' \
   && clash_run switch PROXY node-a >/dev/null \
   && grep -q 'PUT /proxies/PROXY' "$CL_T/api.log" \
   && ok "clash 节点列表/切换走控制器 API" || bad "clash 节点列表/切换走控制器 API"
+clash_run set subscription 'https://***…/sub（已存，掩码）' >/dev/null 2>&1; [ $? -ne 0 ] \
+  && clash_run status | grep -q '^subscription=https://example.com/sub?token=' \
+  && ok "掩码字符串保存被拒不覆盖已存订阅" || bad "掩码字符串保存被拒"
+out="$(clash_run nodes)"
+echo "$out" | grep -q '^sub|node-a|' && echo "$out" | grep -q '^group|PROXY' \
+  && ! echo "$out" | grep -q 'PLACEHOLDER1234' \
+  && ok "clash nodes 结构化列表不露密钥" || bad "clash nodes 结构化列表不露密钥"
+grep -q 'id="nodes-modal"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-node-switch' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-nodes' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q '"switch","clashSwitch",0,\["group","node"\]' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'length<=3' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"nodeCurrent"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"nodeCurrent"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"nodeCurrent"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "节点对话框每行切换+旧下拉撤掉+其他操作三项内按钮化+四语" || bad "节点对话框/按钮化"
+grep -q 'minmax(min(330px,100%),1fr)' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'grid-template-columns:minmax(0,130px) minmax(0,1fr)' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '.field-row input,.field-row select,.field-row textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box}' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'Cache-Control" content="no-store"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "布局 minmax防溢出/box-sizing/禁缓存" || bad "布局防溢出"
 grep -q 'clash-card' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q '"clash-card"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"tool-clash-card"' "$ROOT/tools/web-ui/www/lang/en.json" \

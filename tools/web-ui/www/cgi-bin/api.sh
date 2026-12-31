@@ -1208,7 +1208,7 @@ case "$action" in
                     vpn-client:openvpn) set -- openvpn "$a1" --confirm ;;
                     firmware-update:enable|firmware-update:disable|firmware-update:check) set -- "$top" ;;
                     firmware-update:set-url) set -- set url "$a1" ;;
-                    clash-card:enable|clash-card:disable|clash-card:stop|clash-card:proxies|clash-card:logs) set -- "$top" ;;
+                    clash-card:enable|clash-card:disable|clash-card:stop|clash-card:proxies|clash-card:nodes|clash-card:logs) set -- "$top" ;;
                     clash-card:set-subscription) set -- set subscription "$a1" ;;
                     clash-card:set-mode) set -- set mode "$a1" ;;
                     clash-card:update-subscription) set -- update-subscription ;;

@@ -109,6 +109,7 @@ usage(){ cat <<'EOF'
   start --confirm        启动内核（须已 enable+已装+有配置）
   stop                   停止内核
   proxies                节点/策略组列表（external-controller API）
+  nodes                  节点结构化列表 manual|名|类型|服务器|端口 / sub|… / group|组名（不露密钥，网页对话框用）
   switch <组> <节点>     切换策略组节点（API）
   add-link <分享链接>    加单节点 ss/vmess/vless/trojan/hysteria2/tuic
   add-node <名> <类型> <服务器> <端口> <密码或UUID> [k=v;k=v]
@@ -656,12 +657,15 @@ case "${1:-status}" in
     if [ -f "$WORK/subscription.yaml" ]; then
       echo "sub_nodes=$(grep -E '^[[:space:]]*-?[[:space:]]*name:' "$WORK/subscription.yaml" | sed -E 's/^[[:space:]]*-?[[:space:]]*name:[[:space:]]*//; s/^["'\'']//; s/["'\'']$//' | head -n 50 | join_csv)"
     else echo "sub_nodes="; fi
-    echo "api=$([ -n "$p" ] && api_ok && echo reachable || echo unreachable)"
+    if [ -n "$p" ] && api_ok; then echo "api=reachable"
+      echo "current_node=$(api GET /proxies 2>/dev/null | grep -o '"now":"[^"]*"' | head -n 1 | sed 's/"now":"//; s/"$//')"
+    else echo "api=unreachable"; echo "current_node="; fi
     [ -n "$b" ] || echo "hint=未安装内核：install-core --confirm 从 RuiNyanRouter-Extras 按需拉精简版（镜像优先+sha256），或自备完整版 set bin。" ;;
   enable) base_cmd enable; echo "启用只是允许 start/定时更新订阅，内核还没启动（start --confirm）。" ;;
   disable) do_stop; base_cmd disable ;;
   set) case "${2:-}" in
-      subscription) case "${3:-}" in http://*|https://*) cfg_set subscription "$3";
+      subscription) case "${3:-}" in *'***'*|*'已存，掩码'*) echo "这是掩码显示不是真链接，没保存，已存订阅不变。" >&2; exit 2;;
+          http://*|https://*) cfg_set subscription "$3";
           echo "订阅已存本地配置 600：$(mask_url "$3")（全文不回显、不入仓）";;
         *) echo "订阅要是 http(s) 链接。" >&2; exit 2;; esac ;;
       mode) do_mode "${3:-}" ;;
@@ -684,6 +688,37 @@ case "${1:-status}" in
     build_config quiet; echo "订阅已删（链接与订阅节点清掉），手动单节点保留，配置已按单节点重建。" ;;
   start) shift; do_start "$@" ;;
   stop) do_stop ;;
+  nodes) # 网页节点对话框用：只露名/类型/服务器/端口，不露密钥与订阅链接
+    if [ -f "$NODES_FILE" ]; then
+      while IFS='|' read -r n t srv port sec extra; do
+        [ -n "$n" ] && printf 'manual|%s|%s|%s|%s\n' "$n" "$t" "$srv" "$port"
+      done < "$NODES_FILE"; fi
+    if [ -f "$WORK/subscription.yaml" ]; then
+      awk '
+        function clean(v){ gsub(/^["\x27]|["\x27]$/,"",v); gsub(/\|/,"/",v); return v }
+        function field(line,key,   re,v){ re=key ":[[:space:]]*[^,}]+"; if(match(line,re)){ v=substr(line,RSTART,RLENGTH); sub("^" key ":[[:space:]]*","",v); return clean(v) } return "" }
+        function flush(){ if(sec=="proxies" && name!="") printf "sub|%s|%s|%s|%s\n", name, type, server, port; name=type=server=port="" }
+        /^proxies:/{ flush(); sec="proxies"; next }
+        /^proxy-groups:/{ flush(); sec="groups"; next }
+        /^[A-Za-z][A-Za-z0-9_-]*:/{ flush(); sec=""; next }
+        sec=="proxies" && /^[[:space:]]*-[[:space:]]/{
+          flush();
+          if($0 ~ /\{/){ name=field($0,"name"); type=field($0,"type"); server=field($0,"server"); port=field($0,"port"); flush() }
+          else { name=field($0,"name") }
+          next }
+        sec=="proxies" && /^[[:space:]]+(name|type|server|port):/{
+          v=$0; sub(/^[[:space:]]+/,"",v);
+          if(v ~ /^name:/) name=field(v,"name");
+          else if(v ~ /^type:/) type=field(v,"type");
+          else if(v ~ /^server:/) server=field(v,"server");
+          else if(v ~ /^port:/) port=field(v,"port");
+          next }
+        sec=="groups" && /^[[:space:]]*-[[:space:]]/{
+          g=field($0,"name"); if(g!="") printf "group|%s\n", g; next }
+        END{ flush() }
+      ' "$WORK/subscription.yaml"
+    fi
+    echo "running=$([ -n "$(core_pid)" ] && echo 1 || echo 0)" ;;
   proxies) if api_ok; then api GET /proxies | head -c 8000; echo
     else echo "控制器 API 不可达（内核没运行或没装）：先 enable、update-subscription、start。" >&2; exit 1; fi ;;
   switch) [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo "用法 switch <策略组> <节点>" >&2; exit 2; }

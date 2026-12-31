@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store">
 <title>RuiNyanRouter</title>
 <style>
 html,body{max-width:100%;overflow-x:hidden}body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#333}
@@ -10,7 +11,7 @@ html,body{max-width:100%;overflow-x:hidden}body{font-family:system-ui,sans-serif
 header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f59e0b;color:#fff}
 nav button{margin:4px;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}
 .card{background:#fff;border-radius:12px;padding:14px;margin:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:12px}.grid>*{min-width:0}
 .grid .card{margin:0}
 .tool-cat{margin:18px 12px 0}.tool-cat>h2{margin:0 0 4px;font-size:18px}
 details.notify-group{margin:12px}details.notify-group>summary{cursor:pointer;font-size:18px;padding:2px 0;list-style-position:outside}details.notify-group>summary .muted{font-size:14px}.notify-group .grid{margin:8px 0}.notify-card h4{margin:0 0 6px;font-size:16px}.notify-card h4 label{margin:0}.notify-card select{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;background:transparent;color:inherit}
@@ -40,7 +41,7 @@ table{border-collapse:collapse;width:100%}
 th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;font-size:14px;word-break:break-all}
 .bar{background:#f3e5d0;border-radius:6px;height:10px;overflow:hidden;margin:6px 0}
 .bar i{display:block;height:100%;background:#f59e0b}
-.kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:14px}.kv>*{min-width:0;overflow-wrap:anywhere}.kv>span:last-child{text-align:right}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:13px}
 button.act{margin:4px 4px 4px 0;padding:8px 14px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer}
 button.act:disabled{opacity:.45;cursor:not-allowed}
@@ -49,7 +50,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);b
 .warn{background:#fef3c7;color:#92400e;border-radius:8px;padding:10px}
 label{display:block;margin:8px 0 4px;font-size:14px}
 input[type=text],input[type=password],input[type=url],input[type=search]{width:100%;max-width:480px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
-.pw-wrap{display:flex;gap:6px;align-items:center;max-width:480px}.pw-wrap input{flex:1;min-width:0}.pw-toggle{flex:none;padding:7px 10px}
+.pw-wrap{display:flex;gap:6px;align-items:center;width:100%;max-width:100%;min-width:0;box-sizing:border-box}.pw-wrap input{flex:1;min-width:0}.pw-toggle{flex:none;padding:7px 10px}
 #hosts-system-details{margin-top:10px}
 #hosts-system-details summary{cursor:pointer;padding:6px 0}
 #pw{width:220px;max-width:100%}
@@ -90,7 +91,7 @@ a:visited{color:#b45309}
 .share-link input{flex:1 1 220px;min-width:0}
 .wifi-qr-img{display:block;width:220px;max-width:80%;height:auto;background:#fff;padding:8px;border-radius:12px;margin:8px 0}
 a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8px;background:#f59e0b;color:#fff!important;text-decoration:none}
-.detail-fold summary{cursor:pointer;opacity:.85;padding:4px 0}.mail-fold{grid-column:1/-1}.mail-fold summary{cursor:pointer;opacity:.85;padding:4px 0}.mail-fold .tool-fields{margin:6px 0 0}.field-group{grid-column:1/-1;margin:8px 0 0;font-size:15px}.tool-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:10px 0}.field-row{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center}.field-row label{margin:0;font-size:14px;opacity:.85}.field-row input,.field-row select{width:100%;box-sizing:border-box}.op-select{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 4px 0}.op-select select{max-width:220px}@media(max-width:720px){.tool-fields{grid-template-columns:1fr}.field-row{grid-template-columns:110px 1fr}}
+.detail-fold summary{cursor:pointer;opacity:.85;padding:4px 0}.mail-fold{grid-column:1/-1}.mail-fold summary{cursor:pointer;opacity:.85;padding:4px 0}.mail-fold .tool-fields{margin:6px 0 0}.field-group{grid-column:1/-1;margin:8px 0 0;font-size:15px}.tool-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:8px 18px;margin:10px 0}.tool-fields>*{min-width:0}.field-row{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:8px;align-items:center;min-width:0}.field-row label{margin:0;font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.field-row input,.field-row select,.field-row textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box}.op-select{display:inline-flex;gap:6px;align-items:center;margin:4px 6px 4px 0;max-width:100%}.op-select select{max-width:min(220px,100%);min-width:0;box-sizing:border-box}@media(max-width:720px){.tool-fields{grid-template-columns:minmax(0,1fr)}.field-row{grid-template-columns:minmax(0,110px) minmax(0,1fr)}}
 .tool-fields input{flex:1 1 140px;min-width:0}
 .mode-switch,.band-switch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .mode-switch button.act,.band-switch button.act{background:transparent;color:inherit;border:1px solid #bbb;margin:0}
@@ -101,7 +102,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 @media(prefers-color-scheme:dark){.badge.route-api{background:#1e3a5f;color:#bfdbfe}}
 .route-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 @media(prefers-color-scheme:dark){.badge.on{background:#064e3b;color:#a7f3d0}}
-.invalid{border-color:#dc2626!important;outline:1px solid #dc2626}.field-err{color:#dc2626;font-size:13px}.readonly-banner{background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:8px;margin:8px 0}@media(prefers-color-scheme:dark){.readonly-banner{background:#451a03;color:#fcd34d}}.access{display:grid;grid-template-columns:118px 1fr;gap:6px 14px;padding:6px 0;font-size:14px;align-items:start}
+.invalid{border-color:#dc2626!important;outline:1px solid #dc2626}.field-err{color:#dc2626;font-size:13px}.readonly-banner{background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:8px;margin:8px 0}@media(prefers-color-scheme:dark){.readonly-banner{background:#451a03;color:#fcd34d}}.access{display:grid;grid-template-columns:minmax(0,118px) minmax(0,1fr);gap:6px 14px;padding:6px 0;font-size:14px;align-items:start}
 .access .links{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
 .access .links .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media(max-width:560px){.access{grid-template-columns:1fr;gap:2px}}
@@ -350,6 +351,16 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <button class="act ghost" id="sources-close"></button>
 <button class="act" id="sources-add"></button>
 </div></div></div>
+<div id="nodes-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
+<h3 id="nodes-title"></h3>
+<div id="nodes-groups" class="band-switch"></div>
+<p id="nodes-msg" class="muted"></p>
+<div id="nodes-list"></div>
+<div class="modal-btns">
+<button class="act ghost" id="nodes-add"></button>
+<button class="act" id="nodes-close"></button>
+</div></div></div>
 <div id="wizard-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true">
 <h3 id="wizard-title"></h3>
@@ -404,7 +415,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
-const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgCheckSummary:"软件包：已出包 {n} 个，有更新 {m} 个",pkgCheckUpdatesList:"有更新：",pkgBootOn:"开启开机恢复（RAM包）",pkgBootOff:"关闭开机恢复（RAM包）",pkgBootHint:"开机恢复只管 RAM 模式的包：重启后自动重新下载；闪存包不用。装卸不受这个开关影响。",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",proxySubState:"订阅",proxySubSaved:"已存",proxySubNone:"未存",proxyManualNodes:"手动节点",proxySubNodes:"订阅节点",proxyNoNodes:"暂无",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"这张适配 mihomo / sing-box；xray / hysteria / shadowsocks / gost 用下面其它代理卡。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
+const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgCheckSummary:"软件包：已出包 {n} 个，有更新 {m} 个",pkgCheckUpdatesList:"有更新：",pkgBootOn:"开启开机恢复（RAM包）",pkgBootOff:"关闭开机恢复（RAM包）",pkgBootHint:"开机恢复只管 RAM 模式的包：重启后自动重新下载；闪存包不用。装卸不受这个开关影响。",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",proxySubState:"订阅",proxySubSaved:"已存",proxySubNone:"未存",proxyManualNodes:"手动节点",proxySubNodes:"订阅节点",proxyNoNodes:"暂无",nodeCurrent:"当前节点",nodeInUse:"使用中",nodeGroup:"策略组",nodeOfflineHint:"内核没运行：可以看/编辑/删除节点，切换和测延迟要先启动内核。",nodeEmpty:"还没有节点，在卡片里加分享链接或手动节点。",nodeRename:"改名",nodeRenamePrompt:"新节点名：",nodeDeleteConfirm:"删除节点 {name}？",nodeAdd:"添加节点",nodeEditHint:"已填回卡片，密码/UUID 和额外参数不回显，改完重新填再点加手动节点（同名覆盖）。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"这张适配 mihomo / sing-box；xray / hysteria / shadowsocks / gost 用下面其它代理卡。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
@@ -1445,20 +1456,19 @@ const TOOL_META={
 "firmware-update":{fields:[["url","fieldUrl","text","https://…"]],
  ops:[["check","checkNow"],["set-url","saveSetting",0,["url"]]]},
 "clash-card":{fields:[["subscription","fieldSubscription","text","https://…"],
- ["mode","fieldClashMode","select","rule",[["rule","rule"],["global","global"],["direct","direct"]]],["group","fieldGroup","text",""],
- ["node","fieldNode","text",""],["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
+ ["mode","fieldClashMode","select","rule",[["rule","rule"],["global","global"],["direct","direct"]]],["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
  ["mname","fieldNodeName","text",""],["mtype","fieldNodeType","select","ss",[["ss","ss"],["vmess","vmess"],["vless","vless"],["trojan","trojan"],["hysteria2","hysteria2"],["tuic","tuic"]]],
  ["mserver","fieldNodeServer","text",""],["mport","fieldNodePort","number",""],
  ["msecret","fieldNodeSecret","password",""],["mextra","fieldNodeExtra","text",""],
  ["core","fieldClashCore","select","mihomo-slim",[["mihomo-slim","mihomo"],["sing-box-slim","sing-box"]]]],
- ops:[["@saveform","saveSetting"],["@act","optOtherOps",0,[["start","clashStart",1],["stop","clashStop",0],["update-subscription","clashUpdate",0],["clear-subscription","clashClearSub",1],["proxies","clashProxies",0],["switch","clashSwitch",0,["group","node"]],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["list-nodes","clashListNodes",0],["remove-node","clashRemoveNode",0,["mname"]],["rename-node","clashRenameNode",0,["mname","node"]],["delay","clashDelay",0,["mname"]],["logs","clashLogs",0]]]]},
+ ops:[["@saveform","saveSetting"],["start","clashStart",1],["stop","clashStop",0],["update-subscription","clashUpdate",0],["@nodes","clashProxies"],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["@act","optOtherOps",0,[["clear-subscription","clashClearSub",1],["logs","clashLogs",0]]]]},
 "single-proxy":{fields:[["core","fieldSingleCore","select","xray",[["xray","xray"],["hysteria","hysteria"],["shadowsocks-rust","shadowsocks-rust"],["gost","gost"]]],
  ["sport","fieldSocksPort","number","10808"],["allowlan","fieldAllowLan","select","off",[["off","optOff"],["on","optOn"]]],
  ["addmode","fieldAddMode","select","link",[["link","optAddLink"],["manual","optAddManual"]]],["link","fieldNodeLink","text","",null,["addmode","link"]],
  ["mname","fieldNodeName","text",""],["mtype","fieldNodeType","select","ss",[["ss","ss"],["vmess","vmess"],["vless","vless"],["trojan","trojan"],["hysteria2","hysteria2"]]],
  ["mserver","fieldNodeServer","text",""],["mport","fieldNodePort","number",""],
  ["msecret","fieldNodeSecret","password",""],["mextra","fieldNodeExtra","text",""]],
- ops:[["@saveform","saveSetting"],["@act","optOtherOps",0,[["start","singleStart",1],["stop","singleStop",0],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["list-nodes","clashListNodes",0],["remove-node","singleRemoveNode",1],["logs","clashLogs",0]]]]},
+ ops:[["@saveform","saveSetting"],["start","singleStart",1],["stop","singleStop",0],["add-link","clashAddLink",0,["link"]],["add-node","clashAddNode",0,["mname","mtype","mserver","mport","msecret","mextra"]],["@act","optOtherOps",0,[["list-nodes","clashListNodes",0],["remove-node","singleRemoveNode",1],["logs","clashLogs",0]]]]},
 "extras":{fields:[["component","fieldExtrasComponent","text",""]],
  ops:[["list","extrasList"],["install","extrasInstall",1,["component"]],
  ["uninstall","extrasUninstall",1,["component"]]]},
@@ -1801,7 +1811,8 @@ function toolCard(it,section){
       else{
         const kv={};(it.detail||"").split("\n").forEach(l=>{const i=l.indexOf("=");if(i>0)kv[l.slice(0,i)]=l.slice(i+1);});
         const list=(label,val)=>`<div class="kv"><span>${esc(label)}</span><span>${esc(val||dict.proxyNoNodes||"暂无")}</span></div>`;
-        body+=list(dict.proxySubState||"订阅",kv.subscription&&kv.subscription!=="none"?(dict.proxySubSaved||"已存"):(dict.proxySubNone||"未存"))
+        body+=list(dict.nodeCurrent||"当前节点",kv.current_node||"")
+          +list(dict.proxySubState||"订阅",kv.subscription&&kv.subscription!=="none"?(dict.proxySubSaved||"已存"):(dict.proxySubNone||"未存"))
           +list(dict.proxyManualNodes||"手动节点",kv.manual_nodes)
           +list(dict.proxySubNodes||"订阅节点",kv.sub_nodes);
         body+=`<p class="muted">${esc(dict.proxyOnlyNote||"")} <button class="linklike" data-goto-pkg="clash-mihomo">${esc(dict.navExtras)}</button></p>`;
@@ -1813,8 +1824,9 @@ function toolCard(it,section){
       const fieldHtml=f=>{
         if(f[2]==="group")return `<h4 class="field-group">${esc(dict[f[1]]||f[1])}</h4>`;
         let cur=prefillValue(it,f[0])||(f[0]==="subscription"||f[2]==="password"?"":f[3])||"";
+        if(f[0]==="subscription"&&cur.includes("***"))cur=""; // 旧缓存掩码值不当真值显示/保存
         if((it.id==="clash-card"||it.id==="single-proxy")&&f[0]==="core"&&clashCores.length&&!clashCores.some(c=>c[1]===cur))cur=clashCores[0][1];
-        const ph=f[2]==="password"?(dict.secretHint||"已存值在框里，删空保存即清空"):(f[3]||"");
+        const ph=f[2]==="password"?(cur?(dict.secretHint||"已存值在框里，删空保存即清空"):""):(f[3]||"");
         const show=f[5]||(FIELD_SHOW[it.id]||{})[f[0]];
         const showAttr=show?` data-show-field="${esc(show[0])}" data-show-value="${esc(show[1])}"`:"";
         let ctrl;
@@ -1840,10 +1852,14 @@ function toolCard(it,section){
     body+=(clashNoCore?[]:(meta.ops||[])).map(o=>{
       if(o[0]==="@mailto"||o[0]==="@mailcopy")return `<button class="act ghost" data-mail-template="${esc(it.id)}" data-mail-mode="${o[0]==="@mailto"?"open":"copy"}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@sources")return `<button class="act ghost" data-sources="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="@nodes")return `<button class="act" data-nodes="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@saveform")return `<button class="act" data-save-form="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
-      if(o[0]==="@act")return `<span class="op-select"><select id="act-${esc(it.id)}" aria-label="${esc(dict[o[1]]||o[1])}">`
+      if(o[0]==="@act"){
+        // 其他操作只剩三项以内就直接按钮化，不用先下拉选再点执行
+        if((o[3]||[]).length<=3)return o[3].map(a=>`<button class="act ghost" data-tool="${esc(it.id)}" data-op="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</button>`).join("");
+        return `<span class="op-select"><select id="act-${esc(it.id)}" aria-label="${esc(dict[o[1]]||o[1])}">`
         +o[3].map(a=>`<option value="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</option>`).join("")
-        +`</select><button class="act ghost" data-act-exec="${esc(it.id)}">${esc(dict.optExecute||"执行")}</button></span>`;
+        +`</select><button class="act ghost" data-act-exec="${esc(it.id)}">${esc(dict.optExecute||"执行")}</button></span>`;}
       if(o[1]==="saveSetting"){
         if(saveRendered)return "";
         saveRendered=true;
@@ -1977,6 +1993,126 @@ function openSources(tid){
     runSourceOp("source-add",[name,url]);
   };
 }
+let nodesState={manual:[],sub:[],groups:[],apiGroups:{},group:"",running:false};
+async function nodesPost(op,args){
+  const params={tool:"clash-card",op,confirm:"1"};
+  (args||[]).forEach((a,i)=>params["arg"+(i+1)]=a);
+  return post("tool",params);
+}
+async function loadNodes(){
+  const msg=document.getElementById("nodes-msg");
+  msg.textContent=dict.runningCmd||"执行中…";
+  try{
+    const r=await nodesPost("nodes");
+    const st={manual:[],sub:[],groups:[],apiGroups:{},group:nodesState.group,running:false};
+    (r.output||"").split("\n").forEach(l=>{
+      const f=l.split("|");
+      if(f[0]==="manual")st.manual.push({name:f[1],type:f[2],server:f[3],port:f[4]});
+      else if(f[0]==="sub")st.sub.push({name:f[1],type:f[2],server:f[3],port:f[4]});
+      else if(f[0]==="group")st.groups.push(f[1]);
+      else if(l.startsWith("running="))st.running=l.slice(8)==="1";
+    });
+    if(st.running){
+      try{
+        const pr=await nodesPost("proxies");
+        const j=JSON.parse((pr.output||"").trim());
+        Object.entries(j.proxies||{}).forEach(([name,v])=>{
+          if(v&&Array.isArray(v.all))st.apiGroups[name]={now:v.now||"",all:v.all};
+        });
+        const apiNames=Object.keys(st.apiGroups);
+        if(apiNames.length)st.groups=apiNames;
+      }catch(e){}
+    }
+    if(!st.groups.length)st.groups=["PROXY"];
+    if(!st.groups.includes(st.group))st.group=st.groups[0];
+    nodesState=st;
+    msg.textContent=st.running?"":(dict.nodeOfflineHint||"");
+  }catch(e){msg.textContent=dict.cmdFailed||"";}
+  renderNodes();
+}
+function renderNodes(){
+  const st=nodesState;
+  const gEl=document.getElementById("nodes-groups");
+  gEl.innerHTML=st.groups.length>1?st.groups.map(g=>
+    `<button class="act${g===st.group?" on":""}" data-node-group="${esc(g)}">${esc(g)}</button>`).join(""):"";
+  gEl.querySelectorAll("[data-node-group]").forEach(b=>b.onclick=()=>{st.group=b.dataset.nodeGroup;renderNodes();});
+  const api=st.apiGroups[st.group];
+  const inGroup=n=>!api||api.all.includes(n.name);
+  const row=(n,manual)=>{
+    const cur=api&&api.now===n.name;
+    return `<div class="kv"><span>${esc(n.name)}${cur?` <span class="badge on">${esc(dict.nodeInUse||"使用中")}</span>`:""}<br><small class="muted">${esc(n.type||"")} ${esc(n.server||"")}${n.port?":"+esc(n.port):""}</small></span>`
+      +`<span><button class="act ghost" data-node-switch="${esc(n.name)}"${cur||!st.running?" disabled":""}>${esc(dict.clashSwitch||"切换")}</button>`
+      +`<button class="act ghost" data-node-delay="${esc(n.name)}"${st.running?"":" disabled"}>${esc(dict.clashDelay||"测延迟")}</button>`
+      +(manual?`<button class="act ghost" data-node-edit="${esc(n.name)}">${esc(dict.sourceEdit||"编辑")}</button>`
+        +`<button class="act ghost" data-node-rename="${esc(n.name)}">${esc(dict.nodeRename||"改名")}</button>`
+        +`<button class="act ghost" data-node-del="${esc(n.name)}">${esc(dict.sourceRemove||"删除")}</button>`:"")
+      +`</span></div>`;};
+  const man=st.manual.filter(inGroup),sub=st.sub.filter(inGroup);
+  let html="";
+  if(man.length)html+=`<h4>${esc(dict.proxyManualNodes||"手动节点")}</h4>`+man.map(n=>row(n,true)).join("");
+  if(sub.length)html+=`<h4>${esc(dict.proxySubNodes||"订阅节点")}</h4>`+sub.map(n=>row(n,false)).join("");
+  if(!html)html=`<p class="muted">${esc(dict.nodeEmpty||"还没有节点。")}</p>`;
+  const list=document.getElementById("nodes-list");
+  list.innerHTML=html;
+  const msg=document.getElementById("nodes-msg");
+  list.querySelectorAll("[data-node-switch]").forEach(b=>b.onclick=async()=>{
+    b.disabled=true;msg.textContent=dict.runningCmd||"";
+    try{
+      const r=await nodesPost("switch",[st.group,b.dataset.nodeSwitch]);
+      msg.textContent=(r.output||r.error||"").trim();
+      if(st.apiGroups[st.group])st.apiGroups[st.group].now=b.dataset.nodeSwitch;
+      renderNodes();refresh(true);
+    }catch(e){msg.textContent=dict.cmdFailed||"";b.disabled=false;}
+  });
+  list.querySelectorAll("[data-node-delay]").forEach(b=>b.onclick=async()=>{
+    msg.textContent=dict.runningCmd||"";
+    try{const r=await nodesPost("delay",[b.dataset.nodeDelay]);
+      msg.textContent=b.dataset.nodeDelay+" "+(r.output||r.error||"").trim();}
+    catch(e){msg.textContent=dict.cmdFailed||"";}
+  });
+  list.querySelectorAll("[data-node-del]").forEach(b=>b.onclick=async()=>{
+    if(!confirm((dict.nodeDeleteConfirm||"删除节点 {name}？").replace("{name}",b.dataset.nodeDel)))return;
+    try{const r=await nodesPost("remove-node",[b.dataset.nodeDel]);
+      msg.textContent=(r.output||r.error||"").trim();await loadNodes();refresh(true);}
+    catch(e){msg.textContent=dict.cmdFailed||"";}
+  });
+  list.querySelectorAll("[data-node-rename]").forEach(b=>b.onclick=async()=>{
+    const nn=prompt(dict.nodeRenamePrompt||"新节点名：",b.dataset.nodeRename);
+    if(!nn||nn.trim()===b.dataset.nodeRename)return;
+    try{const r=await nodesPost("rename-node",[b.dataset.nodeRename,nn.trim()]);
+      msg.textContent=(r.output||r.error||"").trim();await loadNodes();refresh(true);}
+    catch(e){msg.textContent=dict.cmdFailed||"";}
+  });
+  list.querySelectorAll("[data-node-edit]").forEach(b=>b.onclick=()=>{
+    const n=st.manual.find(x=>x.name===b.dataset.nodeEdit);if(!n)return;
+    document.getElementById("nodes-modal").hidden=true;
+    const set=(f,v)=>{const el=document.getElementById("f-clash-card-"+f);if(el)el.value=v;};
+    set("addmode","manual");set("mname",n.name);set("mtype",n.type);set("mserver",n.server);
+    set("mport",n.port);set("msecret","");set("mextra","");
+    const card=document.querySelector('[data-tool-card="clash-card"]');
+    syncFieldShow(card);
+    if(card)card.scrollIntoView({block:"center"});
+    showToolOut("clash-card",dict.nodeEditHint||"",card);
+    const sec=document.getElementById("f-clash-card-msecret");if(sec)sec.focus();
+  });
+}
+function openNodes(){
+  document.getElementById("nodes-title").textContent=dict.clashProxies||"节点列表";
+  document.getElementById("nodes-close").textContent=dict.cancel||"取消";
+  document.getElementById("nodes-add").textContent=dict.nodeAdd||"添加节点";
+  const modal=document.getElementById("nodes-modal");
+  modal.hidden=false;
+  document.getElementById("nodes-close").onclick=()=>{modal.hidden=true;};
+  modal.onclick=e=>{if(e.target===modal)modal.hidden=true;};
+  document.getElementById("nodes-add").onclick=()=>{
+    modal.hidden=true;
+    const card=document.querySelector('[data-tool-card="clash-card"]');
+    if(card)card.scrollIntoView({block:"center"});
+    const el=document.getElementById("f-clash-card-link");if(el)el.focus();
+  };
+  loadNodes();
+}
+
 function bindToolOps(root){
   root=root||document;
   syncFieldShow(root);
@@ -2050,6 +2186,7 @@ function bindToolOps(root){
   root.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>runToolOp(b));
   root.querySelectorAll("[data-mail-template]").forEach(b=>b.onclick=()=>openMailTemplate(b));
   root.querySelectorAll("[data-sources]").forEach(b=>b.onclick=()=>openSources(b.dataset.sources));
+  root.querySelectorAll("[data-nodes]").forEach(b=>b.onclick=()=>openNodes());
 }
 async function runToolOp(b){
     if(cmdBusy)return;
