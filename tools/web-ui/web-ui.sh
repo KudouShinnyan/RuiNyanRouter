@@ -114,6 +114,11 @@ usage() {
                   看/写入/移除 ruinyan.home 映射（局域网打开方式；
                   Tailscale 侧用 MagicDNS 名/tailnet IP 同端口）
   set-password    修改登录密码（默认 ruinyan；交互输入，或 WEB_UI_PASSWORD 环境变量）
+  set-readonly-password
+                  设置只读密码（只能看不能改；交互输入，或 WEB_UI_READONLY_PASSWORD）
+  disable-readonly
+                  关闭只读账号并踢掉只读会话
+  wizard-reset    重新打开首次设置向导（下次管理员登录弹出）
   reset-password  忘了密码时一键重置回默认 ruinyan（SSH root 兜底，
                   不验旧密码；重置后登录请马上在配置页改掉）
   hosts-show      看当前 hosts 与是否已挂载 dnsmasq
@@ -203,6 +208,8 @@ case "${1:-status}" in
         actual="$(own_running_port)"
         echo "actual_port=${actual:-$(cfg_get port $PORT_DEFAULT)}"
         echo "password_set=$([ -n "$(cfg_get password_sha256 '')" ] && echo yes || echo no)"
+        echo "readonly_enabled=$([ -n "$(cfg_get readonly_password_sha256 '')" ] && echo yes || echo no)"
+        echo "wizard_done=$(cfg_get wizard_done unknown)"
         if [ -n "$actual" ]; then echo "running=yes"; else echo "running=no"; fi
         if [ "$HAVE_LIB" = "1" ]; then
             hh="$(home_host_state)"
@@ -291,9 +298,34 @@ case "${1:-status}" in
         # 忘了密码的兜底：能 SSH 进来本身就是 root 权限，不验旧密码，
         # 一键回默认 ruinyan 并踢掉现有会话；不自动启用/启动网页。
         cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
-        rm -f "$STATE_DIR/web-session"
+        cfg_set wizard_done 0; cfg_set wizard_step 0
+        rm -rf "$STATE_DIR/web-sessions" "$STATE_DIR/web-session"
         echo "密码已重置为默认 ruinyan，现有登录会话已失效。"
         echo "用 ruinyan 登录后请马上到配置页改掉；网页没启用/没启动的话先 enable 再 start。"
+        ;;
+    set-readonly-password)
+        need_lib
+        pw="${WEB_UI_READONLY_PASSWORD:-}"
+        if [ -z "$pw" ]; then
+            printf '输入只读密码: ' >&2; stty -echo 2>/dev/null || true
+            IFS= read -r pw; stty echo 2>/dev/null || true; echo >&2
+        fi
+        set_readonly_password "$pw" || exit 1
+        for f in "$STATE_DIR/web-sessions"/*; do
+            [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+        done
+        ;;
+    disable-readonly)
+        need_lib
+        disable_readonly || exit 1
+        for f in "$STATE_DIR/web-sessions"/*; do
+            [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+        done
+        ;;
+    wizard-reset)
+        need_lib
+        wizard_set 0 0 || exit 1
+        echo "下次管理员登录会弹出首次向导。"
         ;;
     hosts-show)
         need_lib
@@ -330,6 +362,7 @@ case "${1:-status}" in
         [ "$(cfg_get enabled 1)" = "1" ] || { echo "网页界面已被手动关闭，先 enable 再 start。" >&2; exit 1; }
         if [ -z "$(cfg_get password_sha256 '')" ]; then
             cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
+            cfg_set wizard_done 0; cfg_set wizard_step 0
             echo "登录密码用默认 ruinyan，按需 set-password 修改。"
         fi
         # 小米原厂 busybox 常没 httpd applet，OpenWrt 系有 uhttpd；优先 uhttpd
@@ -386,7 +419,7 @@ case "${1:-status}" in
             case "$pid" in ''|*[!0-9]*|0|1) continue ;; esac
             kill "$pid" 2>/dev/null || true
         done
-        rm -f "$PID_FILE" "$STATE_DIR/web-ui.port" "$STATE_DIR/web-session"
+        rm -rf "$PID_FILE" "$STATE_DIR/web-ui.port" "$STATE_DIR/web-session" "$STATE_DIR/web-sessions"
         echo "已停。"
         ;;
     help|-h|--help) usage ;;

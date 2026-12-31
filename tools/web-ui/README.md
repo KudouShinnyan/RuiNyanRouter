@@ -43,6 +43,23 @@ sh /data/ruinyan-router/web-ui/web-ui.sh reset-password
 
 SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
+## 首次向导与只读账号
+
+新装或还在用默认密码时，管理员登录后弹出四步向导：改管理员密码 →
+只读账号（可跳过）→ 网页端口（可跳过）→ 完成，进度落配置、
+中途关掉下次接着走。已改过密码的老用户不弹；配置页「重新打开首次
+向导」或 SSH `web-ui.sh wizard-reset` 可重开。
+
+只读账号：配置页「只读账号」卡或 SSH
+`web-ui.sh set-readonly-password` 设只读密码（至少 6 位、不能和
+管理员密码一样），用它登录只能看状态/工具/配置，写操作服务端
+一律 403（前端禁用只是提示）。`web-ui.sh disable-readonly` 关闭
+并踢掉只读会话。会话按角色分存，多人登录互不踢。
+
+表单校验：端口/IP/CIDR/MAC/域名/URL/邮箱/时间等统一 datatype
+规则，前端即时标红、服务端最终把关（`resource=validate`）。
+接口统一入口与资源清单见 `docs/api.md`。
+
 ## 有什么
 
 - 首页状态：网络信息卡（型号/固件/WAN IP/网关/DNS/连接方式/

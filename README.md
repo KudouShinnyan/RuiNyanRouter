@@ -145,7 +145,7 @@ enable/start 时自动把 `ruinyan.home` 写进我们自己的增量 hosts
 `sh tools/web-ui/web-ui.sh reset-password`。配置页还能编辑 hosts
 （预览差异确认、备份回滚、关键域名保护，挂 dnsmasq addn-hosts）
 和提醒通道（Telegram/QQ 官方 Bot/Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/PushPlus/Webhook，默认关、带测试发送）。
-只绑局域网与 tailnet，与官方界面不同端口。四语语言包全内置本地、直接本地加载，不从仓库拉取，断网也能切语言。细节见
+只绑局域网与 tailnet，与官方界面不同端口。新装/默认密码登录后有首次向导（改密码、只读账号、端口）；可设只读密码给家人看状态（服务端拦写操作）；表单带统一 datatype 校验；接口统一走 `action=api&v=1&resource=…`（旧 action 兼容），见 `docs/api.md`。四语语言包全内置本地、直接本地加载，不从仓库拉取，断网也能切语言。细节见
 `tools/web-ui/README.md`。
 
 ### 5. SSH 自动恢复（先看 `tools/router-ssh/README.md`，含未验证项）

@@ -12,6 +12,7 @@ CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 CONFIG="$CONFIG_DIR/web-ui.conf"
 STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
 SESSION_FILE="$STATE_DIR/web-session"
+SESSION_DIR="$STATE_DIR/web-sessions"
 CARD="${TAILSCALE_CARD:-$TOOLS_DIR/tailscale-card/tailscale-card.sh}"
 # uhttpd 的 $0 可能不是文件系统路径，上面算出的卡片不存在时逐个回退
 if [ ! -f "$CARD" ] && [ -n "${SCRIPT_FILENAME:-}" ]; then
@@ -100,11 +101,52 @@ new_token() {
     [ -n "$t" ] || t="$(sha256_of "$(date +%s 2>/dev/null)-$$")"
     printf '%s' "$t"
 }
-authed() {
-    [ -f "$SESSION_FILE" ] || return 1
-    sess="$(cat "$SESSION_FILE" 2>/dev/null)"
-    [ -n "$sess" ] || return 1
-    case "; ${HTTP_COOKIE:-}" in *"; ruinyan_session=$sess"*) return 0 ;; *) return 1 ;; esac
+# 会话带角色：web-sessions/<token> 内容 admin|readonly（600）。
+# 旧版单文件 web-session 仍认作 admin，升级不踢现有登录。
+session_token() {
+    printf '%s' "; ${HTTP_COOKIE:-}" | sed -n 's/.*; ruinyan_session=\([A-Za-z0-9_-]*\).*/\1/p'
+}
+session_role() {
+    _tok="$(session_token)"
+    case "$_tok" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
+    if [ -f "$SESSION_DIR/$_tok" ]; then
+        _role="$(cat "$SESSION_DIR/$_tok" 2>/dev/null)"
+        case "$_role" in admin|readonly) printf '%s\n' "$_role"; return 0 ;; *) return 1 ;; esac
+    fi
+    if [ -f "$SESSION_FILE" ] && [ "$(cat "$SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
+        printf 'admin\n'; return 0
+    fi
+    return 1
+}
+authed() { session_role >/dev/null 2>&1; }
+is_admin() { [ "$(session_role 2>/dev/null)" = "admin" ]; }
+need_admin() { is_admin || fail 403 "只读账号只能看，不能改"; }
+new_session() { # new_session <role> -> token（多会话并存，互不踢）
+    mkdir -p "$SESSION_DIR" || return 1
+    chmod 700 "$SESSION_DIR" 2>/dev/null
+    _tok="$(new_token)"
+    [ -n "$_tok" ] || return 1
+    printf '%s\n' "$1" > "$SESSION_DIR/$_tok" && chmod 600 "$SESSION_DIR/$_tok" || return 1
+    printf '%s' "$_tok"
+}
+drop_sessions() { # drop_sessions <role|all>
+    if [ "$1" = "all" ]; then rm -rf "$SESSION_DIR" "$SESSION_FILE"; return 0; fi
+    for _f in "$SESSION_DIR"/*; do
+        [ -f "$_f" ] && [ "$(cat "$_f" 2>/dev/null)" = "$1" ] && rm -f "$_f"
+    done
+    [ "$1" = "admin" ] && rm -f "$SESSION_FILE"
+    return 0
+}
+# 只读可做的工具 op 白名单（纯查看类）；其余一律拦
+readonly_tool_op_ok() {
+    case "$1" in
+        status|list|check|logs|log|diff|registry|catalog|health|policy|\
+        profile-list|slot-list|hook-list|backup-preview|intercept-stats|\
+        known|daily|devices|scan|preview|restore-dry|apply-dry|\
+        check-updates|versions|usage|summary|clip-get|export-preview)
+            return 0 ;;
+        *) return 1 ;;
+    esac
 }
 bool_json() { [ "$1" = "1" ] && printf 'true' || printf 'false'; }
 # 提醒通道 JSON：密钥只回 set+掩码，绝不回明文（config-lib 已 source 时可用）
@@ -623,22 +665,37 @@ terminal_audit() { # terminal_audit <rc> <cmd>
 }
 
 action="$(param action)"; [ -n "$action" ] || action=status
+# 统一 API 入口：action=api&v=1&resource=<资源>，资源名与旧 action 一一对应，
+# 旧 action=... 直达继续兼容。资源白名单外一律 400，不拼自由命令。
+API_RESOURCES="login logout status tools tool config set-port tailscale change-password readonly-password wizard validate api-info hosts hosts-preview hosts-save hosts-rollback hosts-apply home-host notify notify-save notify-test uninstall-router terminal-state terminal-set terminal-run device-rename device-hide device-static-bind device-static-unbind diagnose wifi-qr wifi-qr-svg"
+if [ "$action" = "api" ]; then
+    [ "$(param v)" = "1" ] || fail 400 "只支持 v=1"
+    action="$(param resource)"
+    case " $API_RESOURCES " in *" $action "*) ;; *) fail 400 "未知 resource" ;; esac
+fi
 
 case "$action" in
     login)
         [ "$(cfg_get enabled 0)" = "1" ] || fail 403 "网页界面未启用"
         want="$(cfg_get password_sha256 '')"
         [ -n "$want" ] || fail 403 "还没设登录密码"
-        [ "$(sha256_of "$(param password)")" = "$want" ] || fail 401 "密码不对"
+        _hash="$(sha256_of "$(param password)")"
+        _role=""
+        if [ "$_hash" = "$want" ]; then _role=admin
+        elif [ -n "$(cfg_get readonly_password_sha256 '')" ] \
+            && [ "$_hash" = "$(cfg_get readonly_password_sha256 '')" ]; then _role=readonly
+        else fail 401 "密码不对"; fi
         mkdir -p "$STATE_DIR"
-        sess="$(new_token)"
-        [ -n "$sess" ] || fail 500 "会话生成失败"
-        printf '%s\n' "$sess" > "$SESSION_FILE"; chmod 600 "$SESSION_FILE"
+        sess="$(new_session "$_role")" || fail 500 "会话生成失败"
         header_json "Set-Cookie: ruinyan_session=$sess; HttpOnly; Path=/; SameSite=Strict"
-        printf '{"ok":true}\n'
+        printf '{"ok":true,"role":"%s","api_version":1}\n' "$_role"
         ;;
     logout)
-        rm -f "$SESSION_FILE"
+        _tok="$(session_token)"
+        case "$_tok" in ''|*[!A-Za-z0-9_-]*) ;; *) rm -f "$SESSION_DIR/$_tok" ;; esac
+        if [ -f "$SESSION_FILE" ] && [ "$(cat "$SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
+            rm -f "$SESSION_FILE"
+        fi
         header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
         printf '{"ok":true}\n'
         ;;
@@ -661,9 +718,65 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
+    status|tools|tool|config|set-port|tailscale|change-password|readonly-password|wizard|validate|api-info|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
         authed || fail 401 "先登录"
+        # 只读角色：只放行查看类动作，写操作服务端直接拦（前端禁用只是提示）
+        if ! is_admin; then
+            case "$action" in
+                status|tools|config|hosts|notify|terminal-state|diagnose|validate|api-info) ;;
+                tool) readonly_tool_op_ok "$(param op)" \
+                    || fail 403 "只读账号只能看，不能改" ;;
+                tailscale) [ "$(param cmd)" = "check-update" ] \
+                    || fail 403 "只读账号只能看，不能改" ;;
+                *) fail 403 "只读账号只能看，不能改" ;;
+            esac
+        fi
         case "$action" in
+            api-info)
+                header_json
+                printf '{"ok":true,"api_version":1,"role":"%s","resources":"%s","datatypes":["port","web-port","ipv4","ipv6","cidr","mac","hostname","domain","url","email","bool","uint","uint:min:max","int:min:max","time","ssid","password","text:N","chat-id","channel-id","select:a,b,c"],"readonly_ops":"status list check logs diff registry catalog health policy"}\n' \
+                    "$(session_role)" "$API_RESOURCES"
+                ;;
+            validate)
+                need_lib
+                _vt="$(param type)"; _vv="$(param value)"
+                case "$_vt" in *[!A-Za-z0-9:_.,-]*|'') fail 400 "校验类型不合法" ;; esac
+                if [ "$(param optional)" = "1" ]; then
+                    _err="$(validate_optional "$_vt" "$_vv")"; _rc=$?
+                else
+                    _err="$(validate_value "$_vt" "$_vv")"; _rc=$?
+                fi
+                header_json
+                printf '{"ok":true,"valid":%s,"error":"%s"}\n' \
+                    "$([ "$_rc" = "0" ] && echo true || echo false)" "$(json_escape "$_err")"
+                ;;
+            readonly-password)
+                need_lib; need_post; need_admin
+                if [ "$(param disable)" = "1" ]; then
+                    out="$(disable_readonly)" || fail 400 "$out"
+                    drop_sessions readonly
+                else
+                    out="$(set_readonly_password "$(param new_password)")" || fail 400 "$out"
+                    drop_sessions readonly
+                fi
+                header_json
+                printf '{"ok":true,"readonly_enabled":%s,"message":"%s"}\n' \
+                    "$(readonly_enabled && echo true || echo false)" "$(json_escape "$out")"
+                ;;
+            wizard)
+                need_lib
+                if [ "${REQUEST_METHOD:-GET}" = "POST" ]; then
+                    need_admin
+                    out="$(wizard_set "$(param done)" "$(param step)")" || fail 400 "$out"
+                fi
+                header_json
+                printf '{"ok":true,"needed":%s,"done":%s,"step":%s,"password_is_default":%s,"readonly_enabled":%s}\n' \
+                    "$(wizard_needed && echo true || echo false)" \
+                    "$([ "$(cfg_get wizard_done '')" = "1" ] && echo true || echo false)" \
+                    "$(cfg_get wizard_step 0)" \
+                    "$(password_is_default && echo true || echo false)" \
+                    "$(readonly_enabled && echo true || echo false)"
+                ;;
             status)
                 mem_total="$(awk '/^MemTotal:/{print $2}' "$PROC_MEMINFO" 2>/dev/null)"
                 mem_avail="$(awk '/^MemAvailable:/{print $2}' "$PROC_MEMINFO" 2>/dev/null)"
@@ -730,6 +843,7 @@ case "$action" in
                 # 未启用也放行，标注才看得见、切得动（tick 仍受开关管）
                 if [ "$(tool_kind "$tid")" = "switch" ] && [ "$top" != "enable" ] \
                     && ! tool_enabled "$tid" \
+                    && [ "$top" != "status" ] && [ "$top" != "logs" ] \
                     && ! { [ "$tid" = "firmware-api" ] && { [ "$top" = "check" ] || [ "$top" = "set-mode" ]; }; }; then
                     fail 400 "先启用这个工具"
                 fi
@@ -959,6 +1073,7 @@ case "$action" in
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
                     web-ui:status) set -- status ;;
+                    *:status|*:logs) set -- "$top" ;;
                     *) fail 400 "不支持的操作" ;;
                 esac
                 extra=""
@@ -1165,7 +1280,11 @@ $cron_note"
                 for _c in $NOTIFY_CHANNELS; do
                     _ns="$_ns,\"${_c}_enabled\":$(bool_json "$(notify_get "${_c}_enabled" 0)")"
                 done
-                printf '{"ok":true,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"home":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{%s}}\n' \
+                printf '{"ok":true,"api_version":1,"role":"%s","readonly_enabled":%s,"wizard_needed":%s,"wizard_step":%s,"placeholder":false,"port":%s,"actual_port":%s,"password_is_default":%s,"home":%s,"hosts":{"path":"%s","exists":%s,"entries":%s,"applied":%s},"notify":{%s}}\n' \
+                    "$(session_role)" \
+                    "$(readonly_enabled && echo true || echo false)" \
+                    "$(wizard_needed && echo true || echo false)" \
+                    "$(cfg_get wizard_step 0)" \
                     "$(cfg_get port 18080)" \
                     "$actual_port" \
                     "$(password_is_default && echo true || echo false)" \
@@ -1187,11 +1306,10 @@ $cron_note"
                 need_lib; need_post
                 out="$(change_password "$(param old_password)" "$(param new_password)")" \
                     || fail 400 "$out"
-                # 换新会话 token，旧 cookie 立刻失效
+                # 换新会话 token，其他管理员旧会话立刻失效（只读会话不受影响）
                 mkdir -p "$STATE_DIR"
-                sess="$(new_token)"
-                [ -n "$sess" ] || fail 500 "会话生成失败"
-                printf '%s\n' "$sess" > "$SESSION_FILE"; chmod 600 "$SESSION_FILE"
+                drop_sessions admin
+                sess="$(new_session admin)" || fail 500 "会话生成失败"
                 header_json "Set-Cookie: ruinyan_session=$sess; HttpOnly; Path=/; SameSite=Strict"
                 printf '{"ok":true,"message":"%s"}\n' "$(json_escape "$out")"
                 ;;

@@ -1120,3 +1120,134 @@ notify_send_enabled() {
     done
     return $_fail
 }
+
+# ---------- 统一表单校验（datatype）----------
+# validate_value <类型> <值>：ok rc=0；不合法打印原因 rc=1。
+# 类型：port web-port ipv4 ipv6 cidr mac hostname domain url email
+#       bool uint uint:min:max int:min:max time ssid password text:N
+#       chat-id channel-id select:a,b,c
+# 前端 index.html 有同名同规则的 JS 版做即时提示，服务端这份是最终把关。
+validate_value() {
+    _vt="$1"; _vv="$2"
+    case "$_vv" in *"
+"*) echo "不能带换行"; return 1 ;; esac
+    case "$_vt" in
+        port)
+            case "$_vv" in ''|*[!0-9]*) echo "端口须是数字"; return 1 ;; esac
+            [ "$_vv" -ge 1 ] && [ "$_vv" -le 65535 ] || { echo "端口须在 1-65535"; return 1; } ;;
+        web-port)
+            valid_web_port "$_vv" || { echo "端口须是 1024-65535 的数字"; return 1; } ;;
+        ipv4)
+            printf '%s' "$_vv" | awk -F. 'NF==4{for(i=1;i<=4;i++){if($i!~/^[0-9]+$/||$i>255)exit 1;if(length($i)>1&&substr($i,1,1)=="0")exit 1}exit 0}{exit 1}' \
+                || { echo "IPv4 地址不合法"; return 1; } ;;
+        ipv6)
+            case "$_vv" in *[!0-9A-Fa-f:.]*|'') echo "IPv6 地址不合法"; return 1 ;; esac
+            case "$_vv" in *:*) ;; *) echo "IPv6 地址不合法"; return 1 ;; esac
+            case "$_vv" in *:::*|.*|*.) echo "IPv6 地址不合法"; return 1 ;; esac ;;
+        cidr)
+            _ip="${_vv%/*}"; _pfx="${_vv##*/}"
+            [ "$_ip" != "$_vv" ] || { echo "CIDR 须写成 地址/前缀，如 192.168.31.0/24"; return 1; }
+            case "$_pfx" in ''|*[!0-9]*) echo "CIDR 前缀须是数字"; return 1 ;; esac
+            if validate_value ipv4 "$_ip" >/dev/null 2>&1; then
+                [ "$_pfx" -le 32 ] || { echo "IPv4 CIDR 前缀须在 0-32"; return 1; }
+            elif validate_value ipv6 "$_ip" >/dev/null 2>&1; then
+                [ "$_pfx" -le 128 ] || { echo "IPv6 CIDR 前缀须在 0-128"; return 1; }
+            else echo "CIDR 地址部分不合法"; return 1; fi ;;
+        mac)
+            printf '%s' "$_vv" | grep -qiE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' \
+                || { echo "MAC 须是 aa:bb:cc:dd:ee:ff 形式"; return 1; } ;;
+        hostname|domain)
+            [ -n "$_vv" ] && [ "${#_vv}" -le 253 ] || { echo "域名不合法"; return 1; }
+            printf '%s' "$_vv" | grep -qE '^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?)*$' \
+                || { echo "域名不合法"; return 1; } ;;
+        url)
+            case "$_vv" in http://*|https://*) ;; *) echo "地址须以 http:// 或 https:// 开头"; return 1 ;; esac
+            case "$_vv" in *' '*|*'"'*|*'<'*|*'>'*) echo "地址里不能有空格或引号"; return 1 ;; esac
+            _host="$(printf '%s' "$_vv" | sed 's#^[a-z]*://##; s#[:/?].*##')"
+            [ -n "$_host" ] || { echo "地址缺主机名"; return 1; }
+            validate_value hostname "$_host" >/dev/null 2>&1 \
+                || validate_value ipv4 "$_host" >/dev/null 2>&1 \
+                || { echo "地址主机名不合法"; return 1; } ;;
+        email)
+            printf '%s' "$_vv" | grep -qE '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' \
+                || { echo "邮箱不合法"; return 1; } ;;
+        bool)
+            case "$_vv" in 0|1|true|false|on|off) ;; *) echo "只能是 0/1"; return 1 ;; esac ;;
+        uint)
+            case "$_vv" in ''|*[!0-9]*) echo "须是非负整数"; return 1 ;; esac ;;
+        uint:*)
+            _rest="${_vt#uint:}"; _min="${_rest%%:*}"; _max="${_rest##*:}"
+            case "$_vv" in ''|*[!0-9]*) echo "须是 $_min-$_max 的整数"; return 1 ;; esac
+            [ "$_vv" -ge "$_min" ] && [ "$_vv" -le "$_max" ] \
+                || { echo "须在 $_min-$_max 之间"; return 1; } ;;
+        int:*)
+            _rest="${_vt#int:}"; _min="${_rest%%:*}"; _max="${_rest##*:}"
+            case "$_vv" in -*) _abs="${_vv#-}" ;; *) _abs="$_vv" ;; esac
+            case "$_abs" in ''|*[!0-9]*) echo "须是 $_min-$_max 的整数"; return 1 ;; esac
+            [ "$_vv" -ge "$_min" ] && [ "$_vv" -le "$_max" ] \
+                || { echo "须在 $_min-$_max 之间"; return 1; } ;;
+        time)
+            printf '%s' "$_vv" | grep -qE '^([01][0-9]|2[0-3]):[0-5][0-9]$' \
+                || { echo "时间须是 HH:MM（24 小时）"; return 1; } ;;
+        ssid)
+            [ -n "$_vv" ] && [ "${#_vv}" -le 32 ] || { echo "SSID 须是 1-32 字符"; return 1; } ;;
+        password)
+            [ "${#_vv}" -ge 6 ] || { echo "密码至少 6 位"; return 1; } ;;
+        text:*)
+            _max="${_vt#text:}"
+            [ "${#_vv}" -le "$_max" ] || { echo "太长了（上限 $_max 字符）"; return 1; } ;;
+        chat-id)
+            case "$_vv" in
+                @*) printf '%s' "$_vv" | grep -qE '^@[A-Za-z0-9_]{4,}$' || { echo "Chat ID 格式不对"; return 1; } ;;
+                -*) case "${_vv#-}" in ''|*[!0-9]*) echo "Chat ID 格式不对"; return 1 ;; esac ;;
+                ''|*[!0-9]*) echo "Chat ID 格式不对"; return 1 ;;
+            esac ;;
+        channel-id)
+            case "$_vv" in ''|*[!0-9]*) echo "频道 ID 须是数字"; return 1 ;; esac ;;
+        select:*)
+            _opts=",${_vt#select:},"
+            case "$_opts" in *,"$_vv",*) ;; *) echo "只能选：${_vt#select:}"; return 1 ;; esac ;;
+        *) echo "未知校验类型 $_vt"; return 1 ;;
+    esac
+    return 0
+}
+# validate_optional <类型> <值>：空值放行（留空不改/可选字段）
+validate_optional() {
+    [ -n "$2" ] || return 0
+    validate_value "$1" "$2"
+}
+
+# ---------- 只读账号 ----------
+# 管理员密码 password_sha256；只读密码 readonly_password_sha256，
+# 两者不能相同（相同就分不清角色）。只读会话只能看、不能改，
+# 服务端 api.sh 按角色拦写操作，前端禁用只是提示层。
+readonly_enabled() { [ -n "$(cfg_get_from "$WEB_CONF" readonly_password_sha256 '')" ]; }
+set_readonly_password() { # set_readonly_password <新密码>（管理员会话/SSH 调用）
+    validate_value password "$1" || return 1
+    [ "$(sha256_of "$1")" != "$(cfg_get_from "$WEB_CONF" password_sha256 '')" ] \
+        || { echo "只读密码不能和管理员密码一样"; return 1; }
+    cfg_set_in "$WEB_CONF" readonly_password_sha256 "$(sha256_of "$1")" \
+        || { echo "写入配置失败（权限？）"; return 1; }
+    echo "只读密码已设置，用它登录只能看不能改"
+}
+disable_readonly() {
+    cfg_set_in "$WEB_CONF" readonly_password_sha256 "" \
+        || { echo "写入配置失败（权限？）"; return 1; }
+    echo "只读账号已关闭"
+}
+
+# ---------- 首次向导 ----------
+# wizard_done=1 完成；新装（配置新建/默认密码）未完成时登录后弹向导，
+# 老用户已改过密码又没标记的视为已完成、不打扰（配置页可重开）。
+wizard_needed() {
+    [ "$(cfg_get_from "$WEB_CONF" wizard_done '')" = "1" ] && return 1
+    [ "$(cfg_get_from "$WEB_CONF" wizard_done '')" = "0" ] && return 0
+    password_is_default
+}
+wizard_set() { # wizard_set <done 0|1> <step>
+    case "$1" in 0|1) ;; *) echo "wizard done 只能是 0/1"; return 1 ;; esac
+    validate_value uint:0:9 "${2:-0}" || return 1
+    cfg_set_in "$WEB_CONF" wizard_done "$1" || return 1
+    cfg_set_in "$WEB_CONF" wizard_step "${2:-0}" || return 1
+    echo "向导状态已保存"
+}

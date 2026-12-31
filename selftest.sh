@@ -287,7 +287,7 @@ out="$(printf 'password=wrong' | cgi POST 'action=login' 14)"
 case "$out" in *"401"*) ok "web 错密码 401" ;; *) bad "web 错密码 401" ;; esac
 out="$(printf 'password=testpass' | cgi POST 'action=login' 17)"
 case "$out" in *"ruinyan_session="*'"ok":true'*) ok "web 登录成功发 cookie" ;; *) bad "web 登录成功发 cookie" ;; esac
-token="$(cat "$TMP/webstate/web-session")"
+token="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([^;]*\).*/\1/p')"
 out="$(cgi GET 'action=status' 0 "ruinyan_session=$token")"
 case "$out" in *'"mem_total_kb":262144'*'phone-1'*) ok "web 状态含内存与在线设备" ;; *) bad "web 状态含内存与在线设备" ;; esac
 case "$out" in *'"name":"未知设备（随机MAC）","name_kind":"random"'*) ok "web 设备名随机MAC兜底" ;; *) bad "web 设备名随机MAC兜底" ;; esac
@@ -643,7 +643,7 @@ out="$(post_cgi change-password 'old_password=testpass&new_password=short')"
 case "$out" in *"至少 6 位"*) ok "web 新密码太短拒绝" ;; *) bad "web 新密码太短拒绝" ;; esac
 out="$(post_cgi change-password 'old_password=testpass&new_password=newpass99')"
 case "$out" in *'"ok":true'*) ok "web 改密码成功" ;; *) bad "web 改密码成功" ;; esac
-old_token="$token"; token="$(cat "$TMP/webstate/web-session")"
+old_token="$token"; token="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([^;]*\).*/\1/p')"
 [ "$token" != "$old_token" ] && ok "web 改密码轮换会话" || bad "web 改密码轮换会话"
 out="$(cgi GET 'action=status' 0 "ruinyan_session=$old_token")"
 case "$out" in *"401"*) ok "web 旧会话失效" ;; *) bad "web 旧会话失效" ;; esac
@@ -2231,6 +2231,45 @@ if tar -xzOf "$RP_TMP"/backup/ruinyan-migrate-*.tar.gz ./config/notify.conf >/de
   bad "迁移包不带敏感配置"; else ok "迁移包不带敏感配置"; fi
 check "service-watchdog 可选服务保存" env RUINYAN_ROUTER_CONFIG="$RP_TMP/config" \
   sh "$ROOT/tools/service-watchdog/service-watchdog.sh" set services "web-ui dnsmasq"
+
+
+# --- 只读账号/首次向导/表单校验/统一API ---
+WA_TMP="$TMP/web-access"; mkdir -p "$WA_TMP/config" "$WA_TMP/state"
+wa_hash() { printf '%s' "$1" | sha256sum | awk '{print $1}'; }
+printf 'enabled=1\nport=18080\npassword_sha256=%s\nreadonly_password_sha256=%s\nwizard_done=0\nwizard_step=0\n' \
+  "$(wa_hash adminpw)" "$(wa_hash readpw)" > "$WA_TMP/config/web-ui.conf"
+wa_cgi() { printf '%s' "$4" | env RUINYAN_ROUTER_CONFIG="$WA_TMP/config" \
+  RUINYAN_ROUTER_WEB_STATE="$WA_TMP/state" RUINYAN_TOOLS_DIR="$ROOT/tools" \
+  REQUEST_METHOD="$1" QUERY_STRING="$2" HTTP_COOKIE="$3" CONTENT_LENGTH=${#4} \
+  sh "$ROOT/tools/web-ui/www/cgi-bin/api.sh"; }
+out="$(wa_cgi POST "action=api&v=1&resource=login" "" "password=adminpw")"
+case "$out" in *'"role":"admin"'*) ok "统一API管理员登录" ;; *) bad "统一API管理员登录" ;; esac
+wa_atok="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([A-Za-z0-9_-]*\).*/\1/p')"
+out="$(wa_cgi POST "action=login" "" "password=readpw")"
+case "$out" in *'"role":"readonly"'*) ok "只读密码登录分角色" ;; *) bad "只读密码登录分角色" ;; esac
+wa_rtok="$(printf '%s' "$out" | sed -n 's/.*ruinyan_session=\([A-Za-z0-9_-]*\).*/\1/p')"
+out="$(wa_cgi POST "action=api&v=1&resource=set-port" "ruinyan_session=$wa_rtok" "port=18081")"
+case "$out" in *"403"*"只读账号只能看"*) ok "只读写操作服务端拦截" ;; *) bad "只读写操作服务端拦截" ;; esac
+out="$(wa_cgi POST "action=tool" "ruinyan_session=$wa_rtok" "tool=firmware-plus&op=status")"
+case "$out" in *'"ok":true'*) ok "只读可看工具状态" ;; *) bad "只读可看工具状态" ;; esac
+out="$(wa_cgi GET "action=api&v=1&resource=validate&type=cidr&value=192.168.31.0%2F24" "ruinyan_session=$wa_atok" "")"
+case "$out" in *'"valid":true'*) ok "表单校验 cidr 通过" ;; *) bad "表单校验 cidr 通过" ;; esac
+out="$(wa_cgi GET "action=validate&type=web-port&value=80" "ruinyan_session=$wa_atok" "")"
+case "$out" in *'"valid":false'*) ok "表单校验坏端口拦截" ;; *) bad "表单校验坏端口拦截" ;; esac
+out="$(wa_cgi GET "action=wizard" "ruinyan_session=$wa_atok" "")"
+case "$out" in *'"needed":true'*) ok "首次向导待完成" ;; *) bad "首次向导待完成" ;; esac
+wa_cgi POST "action=wizard" "ruinyan_session=$wa_atok" "done=1&step=4" >/dev/null
+out="$(wa_cgi GET "action=wizard" "ruinyan_session=$wa_atok" "")"
+case "$out" in *'"needed":false'*'"done":true'*) ok "首次向导完成落盘" ;; *) bad "首次向导完成落盘" ;; esac
+out="$(wa_cgi GET "action=api&v=1&resource=api-info" "ruinyan_session=$wa_atok" "")"
+case "$out" in *'"api_version":1'*'"datatypes"'*) ok "统一API api-info" ;; *) bad "统一API api-info" ;; esac
+grep -q 'wizard-modal' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'validateValue' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'action=api&v=1&resource=' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"readonlyTitle"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"wizardTitle"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"validateBad"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "只读/向导/校验前端与四语" || bad "只读/向导/校验前端与四语"
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
