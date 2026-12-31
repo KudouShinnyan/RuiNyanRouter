@@ -2188,6 +2188,9 @@ echo "$out" | grep -q 'enabled=0' && echo "$out" | grep -q 'bin=missing' \
   && grep -q '"tool-zzz-helper"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q '"genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'afdian.com/a/RuiNyan' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'github.com/KudouShinnyan/RuiNyanRouter' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'gitee.com/KudouShinnyan/RuiNyanRouter' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"aboutRepo"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q 'genshin-helper:signin' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'signinNow' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'signin-enable' "$ROOT/tools/mihoyo-helper/mihoyo-helper.sh" \
@@ -2280,6 +2283,15 @@ out="$(sc run nas pwd 2>&1)"; case "$out" in *默认关*) ok "ssh-client 默认�
 sc enable >/dev/null; sc add nas 192.168.31.10 22 root >/dev/null; sc keygen nas >/dev/null
 out="$(sc run nas 'cd sub && pwd')"; case "$out" in *"$SC_TMP/home/sub"*"路径=$SC_TMP/home/sub"*) ok "ssh-client 远程 cd 记路径" ;; *) bad "ssh-client 远程 cd 记路径" ;; esac
 out="$(sc run nas pwd)"; case "$out" in *"$SC_TMP/home/sub"*) ok "ssh-client 下一条还在原路径" ;; *) bad "ssh-client 下一条还在原路径" ;; esac
+# 密码登录：假 dbclient 验 DROPBEAR_PASSWORD 喂入且不回显密码
+sc add nas2 192.168.31.11 22 root >/dev/null; sc password-set nas2 's3cret-test' >/dev/null
+printf '#!/bin/sh\n[ "$DROPBEAR_PASSWORD" = "s3cret-test" ] || exit 9\nfor a in "$@"; do last="$a"; done\nHOME="%s" sh -c "$last"\n' "$SC_TMP/home" > "$SC_TMP/bin/dbclient"; chmod +x "$SC_TMP/bin/dbclient"
+out="$(sc connect nas2)"; case "$out" in *"root@192.168.31.11"*已连接*) ok "ssh-client 密码登录连接" ;; *) bad "ssh-client 密码登录连接" ;; esac
+case "$out" in *s3cret-test*) bad "ssh-client 密码不回显" ;; *) ok "ssh-client 密码不回显" ;; esac
+out="$(sc history nas2)"; case "$out" in *whoami*) ok "ssh-client 命令历史" ;; *) bad "ssh-client 命令历史" ;; esac
+out="$(sc list)"; case "$out" in *nas2*密码*) ok "ssh-client 列表标密码登录" ;; *) bad "ssh-client 列表标密码登录" ;; esac
+grep -q 'ssh-client:password-set' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" && grep -q 'fieldSshPass' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "ssh-client 密码卡片接线" || bad "ssh-client 密码卡片接线"
 grep -q 'ssh-client:run' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" && grep -q '"ssh-client"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'termCwd' "$ROOT/tools/web-ui/www/index.html" && grep -q '__RR_PWD__' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && ok "ssh-client 卡片与终端路径接线" || bad "ssh-client 卡片与终端路径接线"

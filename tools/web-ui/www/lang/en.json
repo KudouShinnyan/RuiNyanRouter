@@ -1,4 +1,5 @@
 {
+ "aboutRepo": "GitHub repository",
  "aboutSupport": "Support on Afdian",
  "aboutTitle": "About",
  "actualPort": "Actual port",
@@ -721,5 +722,10 @@
  "opkgRemove": "Remove",
  "opkgUpgrade": "Upgrade",
  "opkgUseStart": "Start service",
- "opkgUseStop": "Stop service"
+ "opkgUseStop": "Stop service",
+ "fieldSshPass": "Login password (stored locally, blank = unchanged)",
+ "sshSavePass": "Save password",
+ "sshClearPass": "Delete password",
+ "sshConnect": "Connect",
+ "sshHistory": "History"
 }

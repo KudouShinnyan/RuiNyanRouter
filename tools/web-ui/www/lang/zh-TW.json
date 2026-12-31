@@ -1,4 +1,5 @@
 {
+ "aboutRepo": "GitHub 倉庫",
  "aboutSupport": "愛發電支持",
  "aboutTitle": "關於",
  "actualPort": "實際連接埠",
@@ -714,5 +715,10 @@
  "opkgRemove": "解除安裝",
  "opkgUpgrade": "升級",
  "opkgUseStart": "啟動服務",
- "opkgUseStop": "停止服務"
+ "opkgUseStop": "停止服務",
+ "fieldSshPass": "登入密碼（存本機，留空不改）",
+ "sshSavePass": "存密碼",
+ "sshClearPass": "刪密碼",
+ "sshConnect": "連接",
+ "sshHistory": "歷史"
 }

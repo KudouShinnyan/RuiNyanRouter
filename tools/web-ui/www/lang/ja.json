@@ -1,4 +1,5 @@
 {
+ "aboutRepo": "GitHub リポジトリ",
  "aboutSupport": "爱发电で支援",
  "aboutTitle": "について",
  "actualPort": "実際のポート",
@@ -714,5 +715,10 @@
  "opkgRemove": "削除",
  "opkgUpgrade": "アップグレード",
  "opkgUseStart": "サービス開始",
- "opkgUseStop": "サービス停止"
+ "opkgUseStop": "サービス停止",
+ "fieldSshPass": "ログインパスワード（本機に保存、空欄は変更なし）",
+ "sshSavePass": "パスワード保存",
+ "sshClearPass": "パスワード削除",
+ "sshConnect": "接続",
+ "sshHistory": "履歴"
 }

@@ -845,7 +845,7 @@ case "$action" in
                     extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
-                    ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:remove|ssh-client:key-import)
+                    ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 开关类工具未启用只许 enable，其余操作先启用；
@@ -1092,8 +1092,9 @@ case "$action" in
                     stock-watch:remove) set -- remove "$a1" ;;
                     ssh-client:enable|ssh-client:disable|ssh-client:status|ssh-client:list|ssh-client:logs) set -- "$top" ;;
                     ssh-client:add) set -- add "$a1" "$a2" "${a3:-22}" "${a4:-root}" ;;
-                    ssh-client:remove|ssh-client:keygen|ssh-client:pubkey|ssh-client:test) set -- "$top" "$a1" ;;
+                    ssh-client:remove|ssh-client:keygen|ssh-client:pubkey|ssh-client:test|ssh-client:connect|ssh-client:history|ssh-client:password-clear) set -- "$top" "$a1" ;;
                     ssh-client:key-import) set -- key-import "$a1" "$a2" ;;
+                    ssh-client:password-set) set -- password-set "$a1" "$a2" ;;
                     ssh-client:run) set -- run "$a1" "$a2" ;;
                     opkg:enable|opkg:disable|opkg:update|opkg:list-installed) set -- "$top" ;;
                     opkg:search) set -- search "$a1" ;;
