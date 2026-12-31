@@ -55,6 +55,17 @@ run_bin() {
     MIHOYO_HELPER_DIR="$DATA_DIR" NOTIFY_CONF="$NOTIFY_CONF" "$bin" "$@"
 }
 
+# 邮件配置非密钥字段给网页回填（收信密码只报已存/未存，不回显）
+mail_cfg_fields() {
+    cfg="$DATA_DIR/config.json"
+    [ -f "$cfg" ] || return 0
+    for pair in mail_imap_host:imap_host mail_user:user mail_smtp_host:smtp_host; do
+        k="${pair%%:*}"; jk="${pair##*:}"
+        v="$(sed -n "s/.*\"$jk\": \"\([^\"]*\)\".*/\1/p" "$cfg" | head -n 1)"
+        [ -n "$v" ] && echo "$k=$v"
+    done
+    if grep -q '"pass": "[^"]' "$cfg"; then echo "mail_pass_set=1"; else echo "mail_pass_set=0"; fi
+}
 usage() { cat <<EOF
 用法: $TOOL.sh <命令>
   status                 状态（开关/二进制/渠道/登记/扫信/最近结果）
@@ -88,6 +99,7 @@ case "${1:-status}" in
         if bin="$(find_bin)"; then
             echo "bin=installed $bin"
             run_bin status --game "$GAME"
+            mail_cfg_fields
         else
             echo "bin=missing"
             echo "二进制还没装：去「软件包」装 mihoyo-helper 后这张卡才能管渠道/登记/兑换。"

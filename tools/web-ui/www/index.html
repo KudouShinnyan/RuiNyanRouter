@@ -342,7 +342,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <div id="sources-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
 <h3 id="sources-title"></h3>
-<h4 id="players-title"></h4><div id="players-list"></div><h4 id="sources-list-title"></h4><div id="sources-list"></div>
+<h4 id="sources-list-title"></h4><div id="sources-list"></div>
 <h4 id="sources-form-title"></h4>
 <div class="field-row"><label id="sources-name-label"></label><input id="sources-name" type="text" autocomplete="off"></div>
 <div class="field-row"><label id="sources-url-label"></label><input id="sources-url" type="text" placeholder="https://…" autocomplete="off" data-validate="url" data-validate-optional="1"></div>
@@ -350,6 +350,47 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <div class="modal-btns">
 <button class="act ghost" id="sources-close"></button>
 <button class="act" id="sources-add"></button>
+</div></div></div>
+<div id="players-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
+<h3 id="players-title"></h3>
+<div id="players-list"></div>
+<details id="signkey-box" hidden>
+<summary id="signkey-title"></summary>
+<p class="muted" id="signkey-note"></p>
+<div class="field-row"><label id="signkey-label"></label><input id="signkey-input" type="password" autocomplete="new-password" readonly></div>
+<div class="modal-btns"><button class="act" id="signkey-save"></button></div>
+</details>
+<p id="players-msg" class="muted"></p>
+<div class="modal-btns">
+<button class="act" id="players-add"></button>
+<button class="act ghost" id="players-close"></button>
+</div></div></div>
+<div id="player-form-modal" class="modal" hidden style="z-index:11">
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:460px;max-height:90vh;overflow:auto">
+<h3 id="player-form-title"></h3>
+<div id="player-form-fields"></div>
+<p id="player-form-msg" class="muted"></p>
+<div class="modal-btns">
+<button class="act ghost" id="player-form-cancel"></button>
+<button class="act" id="player-form-save"></button>
+</div></div></div>
+<div id="mail-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
+<h3 id="mail-title"></h3>
+<p class="muted" id="mail-note"></p>
+<div id="mail-fields"></div>
+<p id="mail-msg" class="muted"></p>
+<div class="modal-btns" style="text-align:left">
+<button class="act ghost" id="mail-enable"></button>
+<button class="act ghost" id="mail-disable"></button>
+<button class="act ghost" id="mail-scan"></button>
+<button class="act ghost" id="mail-template"></button>
+<button class="act ghost" id="mail-copy"></button>
+</div>
+<div class="modal-btns">
+<button class="act ghost" id="mail-close"></button>
+<button class="act" id="mail-save"></button>
 </div></div></div>
 <div id="nodes-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
@@ -481,7 +522,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
 "tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
 "tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转；手动备份与逐份列表/删除/恢复在备份管理卡。",
-"tool-genshin-helper":"原神助手","desc-genshin-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-starrail-helper":"星铁助手","desc-starrail-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-zzz-helper":"绝区零助手","desc-zzz-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-bh3-helper":"崩坏三助手","desc-bh3-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutRepo":"GitHub 仓库","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","tool-subscribe-watch":"订阅巡检","desc-subscribe-watch":"GitHub/Gitee Release、RSS/Atom、网页变化巡检，有更新走提醒通道通知。二进制在软件包装 subscribe-watch。","tool-stock-watch":"股票盯盘","desc-stock-watch":"A股/ETF 网格价位到价提醒，只提醒不下单；交易时段每分钟查。二进制在软件包装 stock-watch。","fieldSubUrl":"订阅地址","fieldIntervalMin":"巡查间隔(分钟)","fieldStockCode":"股票/ETF代码","fieldBuyPrice":"买入价","fieldSellPrice":"卖出价","fieldNearPct":"接近提醒(%)","subAdd":"添加订阅","subRemove":"删除订阅","stockAdd":"添加登记","stockRemove":"删除登记","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","signinNow":"每日签到","signinEnable":"开启每日签到","signinDisable":"关闭每日签到","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceManage":"渠道管理","mailFold":"邮件登记设置（不填复用通知邮件）","playerList":"登记列表（ID 只露后四位）","playerEmpty":"还没有登记。","sourceList":"渠道列表","sourceAddForm":"添加 / 编辑渠道（同名保存即覆盖，保存时试拉）","sourceEdit":"编辑","sourceSupported":"支持","sourceUnsupported":"不支持","sourceEmpty":"还没有渠道（或二进制未装，装好后这里列现有渠道）。","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","mailTemplate":"邮件登记模板","mailTemplateCopy":"复制登记模板","mailTemplateNoAddr":"先在下面填收信账号（或配置页通知邮件发件邮箱），再点模板；模板已复制，可直接粘贴发送。","mailTemplateCopied":"登记模板已复制，粘贴到邮件里填好发送即可。","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
+"tool-genshin-helper":"原神助手","desc-genshin-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-starrail-helper":"星铁助手","desc-starrail-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-zzz-helper":"绝区零助手","desc-zzz-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-bh3-helper":"崩坏三助手","desc-bh3-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutRepo":"GitHub 仓库","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","tool-subscribe-watch":"订阅巡检","desc-subscribe-watch":"GitHub/Gitee Release、RSS/Atom、网页变化巡检，有更新走提醒通道通知。二进制在软件包装 subscribe-watch。","tool-stock-watch":"股票盯盘","desc-stock-watch":"A股/ETF 网格价位到价提醒，只提醒不下单；交易时段每分钟查。二进制在软件包装 stock-watch。","fieldSubUrl":"订阅地址","fieldIntervalMin":"巡查间隔(分钟)","fieldStockCode":"股票/ETF代码","fieldBuyPrice":"买入价","fieldSellPrice":"卖出价","fieldNearPct":"接近提醒(%)","subAdd":"添加订阅","subRemove":"删除订阅","stockAdd":"添加登记","stockRemove":"删除登记","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","signinNow":"每日签到","signinEnable":"开启每日签到","signinDisable":"关闭每日签到","redeemNow":"手动兑一次","resultsNow":"最近结果","playerManage":"登记管理","mailManage":"邮件登记设置","playerCount":"已登记","playerUnit":"人","sourceCount":"渠道","mailScanState":"扫信登记","recentResult":"最近结果","playerEdit":"编辑登记","playerDeleteConfirm":"删除登记 {name}（...{tail}）？","playerEditHint":"玩家ID 不回显，重新填完整 ID 保存即覆盖同 ID 登记；改 ID 会新增一条，旧的在列表里删。","cookieEditHint":"cookie 不回显，重新粘贴保存即更新登记。","playerFormNeed":"玩家ID 和区号/王国都要填。","cookieFormNeed":"cookie 要填。","signKeyAdvanced":"高级设置：签名密钥（一般不用填）","signKeyNote":"兑换接口的固定签名密钥，一般不用填；只有接口换密钥时才需要在这里覆盖，填了存本机（600），删空保存即清空。没填时只巡查报码、不自动兑。","mailPassSetHint":"已存，填新密码才改；留空不改","mailSaved":"收信配置已保存。","playerAdd":"添加登记","playerRemove":"删除登记","sourceManage":"渠道管理","mailFold":"邮件登记设置（不填复用通知邮件）","playerList":"登记列表（ID 只露后四位）","playerEmpty":"还没有登记。","sourceList":"渠道列表","sourceAddForm":"添加 / 编辑渠道（同名保存即覆盖，保存时试拉）","sourceEdit":"编辑","sourceSupported":"支持","sourceUnsupported":"不支持","sourceEmpty":"还没有渠道（或二进制未装，装好后这里列现有渠道）。","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","mailTemplate":"邮件登记模板","mailTemplateCopy":"复制登记模板","mailTemplateNoAddr":"先在下面填收信账号（或配置页通知邮件发件邮箱），再点模板；模板已复制，可直接粘贴发送。","mailTemplateCopied":"登记模板已复制，粘贴到邮件里填好发送即可。","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
 "tool-temp-alert":"温度告警","desc-temp-alert":"温度过阈提醒，没传感器明说未知。",
 "tool-exposure-audit":"暴露审计","desc-exposure-audit":"只查 UPnP/敏感端口暴露，不自动改。",
 "tool-firmware-ssh-check":"固件/SSH 固化检测","desc-firmware-ssh-check":"固件变了提醒复查 SSH 固化。",
@@ -578,24 +619,30 @@ function usageCard(title,avail,total){
 // 窗口拉大小时按新位置重锚，卡片排第几还是第几。
 // 拖标题栏可自由移动：拖过后 pos 记下位置，后续刷新/结果回来/拉窗口都不拽回，
 // 只把位置夹回页面内防丢；双击标题栏清 pos 回到跟随；新一次执行 showToolOut 也清 pos 重新跟随。
-let toolOutState={tool:null,text:"",visible:false,pos:null,stickBottom:true,scrollTop:0};
+let toolOutState={tool:null,text:"",visible:false,pos:null,stickBottom:true,scrollTop:0,anchorCard:null,progScrollUntil:0};
 // 日志框跟随：贴底（距底<40px）才自动滚到底，用户往上翻看历史不强拽；
 // 新开/新结果强制贴底；刷新重渲染只恢复原滚动位置不重置到顶部。
 // X 浏览器布局未完成时直接设 scrollTop 会被吞，requestAnimationFrame 后再设。
+function applyToolOutScroll(){
+  const out=document.getElementById("tool-out");
+  if(!out)return;
+  // Cent Browser 等 Chromium 内核：textContent 重设后布局未完成时设 scrollTop
+  // 会被吞或触发 scroll 事件把贴底判定冲掉。程序滚动期间屏蔽贴底判定，
+  // rAF 后再补一帧+延时各设一次，确保真滚到底/恢复原位。
+  toolOutState.progScrollUntil=Date.now()+300;
+  const set=()=>{out.scrollTop=toolOutState.stickBottom?out.scrollHeight:(toolOutState.scrollTop||0);
+    if(toolOutState.stickBottom)toolOutState.scrollTop=out.scrollTop;};
+  set();
+  requestAnimationFrame(()=>{set();requestAnimationFrame(set);});
+  setTimeout(set,60);
+}
 function scrollToolOutToBottom(){
-  const out=document.getElementById("tool-out");
-  if(!out)return;
   toolOutState.stickBottom=true;
-  requestAnimationFrame(()=>{out.scrollTop=out.scrollHeight;toolOutState.scrollTop=out.scrollTop;});
+  applyToolOutScroll();
 }
-function restoreToolOutScroll(){
-  const out=document.getElementById("tool-out");
-  if(!out)return;
-  requestAnimationFrame(()=>{
-    out.scrollTop=toolOutState.stickBottom?out.scrollHeight:(toolOutState.scrollTop||0);
-  });
-}
+function restoreToolOutScroll(){applyToolOutScroll();}
 document.getElementById("tool-out").addEventListener("scroll",e=>{
+  if(Date.now()<(toolOutState.progScrollUntil||0))return;
   const out=e.target;
   toolOutState.scrollTop=out.scrollTop;
   toolOutState.stickBottom=(out.scrollHeight-out.scrollTop-out.clientHeight)<40;
@@ -607,8 +654,11 @@ function toolOutTitle(id){
 }
 function findToolAnchor(){
   if(!toolOutState.tool)return null;
-  return [...document.querySelectorAll("[data-tool-card]")]
-    .find(el=>el.dataset.toolCard===toolOutState.tool)||null;
+  // 分组卡（寒霜/无尽、米哈游四款）分区不是 data-tool-card，刷新后按
+  // data-tool-section 找分区、再退到记录的整卡，别丢锚点跳到页面角落。
+  return document.querySelector('[data-tool-card="'+toolOutState.tool+'"]')
+    ||document.querySelector('[data-tool-section="'+toolOutState.tool+'"]')
+    ||(toolOutState.anchorCard?document.querySelector('[data-tool-card="'+toolOutState.anchorCard+'"]'):null);
 }
 function positionToolOut(anchor){
   const card=document.getElementById("tool-out-card");
@@ -637,20 +687,29 @@ function positionToolOut(anchor){
   const anchorTop=rect.top-pageRect.top;
   const maxLeft=Math.max(12,page.clientWidth-width-12);
   card.style.left=Math.min(Math.max(12,anchorLeft),maxLeft)+"px";
-  const above=anchorTop-card.offsetHeight-12;
-  card.style.top=(above>=8?above:anchorTop+anchor.offsetHeight+12)+"px";
+  // 优先锚在卡片上方，但整卡很高/锚点不在视口内时夹回当前视口，
+  // 别让日志框跑到卡片最下或页面外像一张新卡片对齐。
+  const viewTop=(window.scrollY||0)-pageRect.top+8;
+  const viewBottom=viewTop+window.innerHeight-card.offsetHeight-16;
+  let top=anchorTop-card.offsetHeight-12;
+  if(top<viewTop)top=Math.min(anchorTop+anchor.offsetHeight+12,Math.max(viewTop,viewBottom));
+  top=Math.max(viewTop,Math.min(top,Math.max(viewTop,viewBottom)));
+  card.style.top=top+"px";
 }
 function placeToolOut(){
   const card=document.getElementById("tool-out-card");
   if(!card)return;
   if(!toolOutState.visible){card.hidden=true;return;}
   document.getElementById("tool-out-title").textContent=toolOutTitle(toolOutState.tool);
-  document.getElementById("tool-out").textContent=toolOutState.text;
+  const outEl=document.getElementById("tool-out");
+  if(outEl.textContent!==toolOutState.text)outEl.textContent=toolOutState.text;
   positionToolOut(findToolAnchor());
   restoreToolOutScroll();
 }
 function showToolOut(tool,text,anchor){
-  toolOutState={tool,text:String(text??""),visible:true,pos:null,stickBottom:true,scrollTop:0};
+  const anchorCardEl=anchor&&anchor.closest?anchor.closest("[data-tool-card]"):null;
+  toolOutState={tool,text:String(text??""),visible:true,pos:null,stickBottom:true,scrollTop:0,
+    anchorCard:anchorCardEl?anchorCardEl.dataset.toolCard:null,progScrollUntil:0};
   loadTermState();renderTerm();
   document.getElementById("tool-out-title").textContent=toolOutTitle(tool);
   document.getElementById("tool-out").textContent=toolOutState.text;
@@ -1472,24 +1531,18 @@ const TOOL_META={
 "extras":{fields:[["component","fieldExtrasComponent","text",""]],
  ops:[["list","extrasList"],["install","extrasInstall",1,["component"]],
  ["uninstall","extrasUninstall",1,["component"]]]},
-"genshin-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"starrail-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"zzz-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"bh3-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"wos-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWos","text",""],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"wjdr-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWjdr","text",""],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
- ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"genshin-helper":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["signin-enable","signinEnable"],["signin-disable","signinDisable"],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
+"starrail-helper":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["signin-enable","signinEnable"],["signin-disable","signinDisable"],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
+"zzz-helper":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["signin-enable","signinEnable"],["signin-disable","signinDisable"],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
+"bh3-helper":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["signin-enable","signinEnable"],["signin-disable","signinDisable"],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
+"wos-redeem":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
+"wjdr-redeem":{fields:[["code","fieldRedeemCode","text",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
 "subscribe-watch":{fields:[["sname","fieldName","text",""],["surl","fieldSubUrl","text","https://github.com/owner/repo"],["interval","fieldIntervalMin","number","30"]],
  ops:[["poll","pollNow"],["results","resultsNow"],
  ["@act","optOtherOps",0,[["add","subAdd",0,["sname","surl"]],["remove","subRemove",0,["sname"]],["set-interval","saveSetting",0,["interval"]]]]]},
@@ -1819,6 +1872,16 @@ function toolCard(it,section){
       }
     }
     if(meta.fields&&meta.fields.length&&!clashNoCore){
+    if(["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem"].includes(it.id)){
+      const d=it.detail||"",kv=parseDetail(d);
+      const recent=(d.match(/^\s*结果\s+(.+)$/m)||[])[1]||"";
+      const row=(k,v)=>`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+      body+=row(dict.playerCount||"已登记",(kv.players??"0")+" "+(dict.playerUnit||"人"))
+        +row(dict.sourceCount||"渠道",(kv.sources??"0"))
+        +row(dict.mailScanState||"扫信登记",kv.mail_enabled==="true"?(dict.enabledState||"已启用"):(dict.disabledState||"未启用"))
+        +(kv.sign_key!==undefined?row(dict.fieldSignKey||"签名密钥",kv.sign_key):"")
+        +(recent?row(dict.recentResult||"最近结果",recent):"");
+    }
       const MAIL_TOOLS=["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem"];
       const isMail=f=>["mailinterval","imaphost","mailuser","smtphost","mailpass"].includes(f[0]);
       const fieldHtml=f=>{
@@ -1852,6 +1915,8 @@ function toolCard(it,section){
     body+=(clashNoCore?[]:(meta.ops||[])).map(o=>{
       if(o[0]==="@mailto"||o[0]==="@mailcopy")return `<button class="act ghost" data-mail-template="${esc(it.id)}" data-mail-mode="${o[0]==="@mailto"?"open":"copy"}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@sources")return `<button class="act ghost" data-sources="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="@players")return `<button class="act ghost" data-players="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="@mailset")return `<button class="act ghost" data-mailset="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@nodes")return `<button class="act" data-nodes="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@saveform")return `<button class="act" data-save-form="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
       if(o[0]==="@act"){
@@ -1897,7 +1962,7 @@ function mailTemplate(tid){
   if(tid==="wos-redeem")body="游戏：寒霜\n昵称：\n玩家ID：\n区号：\n";
   else if(tid==="wjdr-redeem")body="游戏：无尽\n昵称：\n玩家ID：\n王国：\n";
   else body="游戏："+game+"\n昵称：\ncookie：\n（把米游社 cookie 粘贴在 cookie：后面；不写游戏名则四款都查、有角色的登记）\n";
-  const addrEl=document.getElementById("f-"+tid+"-mailuser");
+  const addrEl=document.getElementById("mailset-mailuser")||document.getElementById("f-"+tid+"-mailuser");
   let addr=addrEl?addrEl.value.trim():"";
   if(!addr){const f=document.getElementById("em-from");addr=f?f.value.trim():"";}
   if(!addr){const u=document.getElementById("em-user");addr=u?u.value.trim():"";}
@@ -1923,19 +1988,7 @@ function parseSources(tid){
 }
 let sourcesTid=null;
 
-function renderPlayers(){
-  const el=document.getElementById("players-list");
-  const rows=[];
-  (TOOL_DETAIL[sourcesTid]||"").split("\n").forEach(l=>{
-    const m=l.match(/^\s*登记\s+(\S+)\s+\.\.\.(\S{1,4})\s*(.*?)\s*$/);
-    if(m)rows.push({name:m[1],tail:m[2],extra:(m[3]||"").replace(/\s*cookie=\S+/,"")});
-  });
-  el.innerHTML=rows.length?rows.map(x=>
-    `<div class="kv"><span>${esc(x.name)}</span><span>...${esc(x.tail)}${x.extra?" · "+esc(x.extra):""}</span></div>`).join("")
-    :`<p class="muted">${esc(dict.playerEmpty||"还没有登记。")}</p>`;
-}
 function renderSources(){
-  renderPlayers();
   const list=document.getElementById("sources-list");
   const srcs=parseSources(sourcesTid);
   list.innerHTML=srcs.length?srcs.map((x,i)=>
@@ -1970,7 +2023,6 @@ async function runSourceOp(op,args){
 function openSources(tid){
   sourcesTid=tid;
   document.getElementById("sources-title").textContent=(dict["tool-"+tid]||tid)+" · "+(dict.sourceManage||"渠道管理");
-  document.getElementById("players-title").textContent=dict.playerList||"登记列表（ID 只露后四位）";
   document.getElementById("sources-list-title").textContent=dict.sourceList||"渠道列表";
   document.getElementById("sources-form-title").textContent=dict.sourceAddForm||"添加 / 编辑渠道（同名保存即覆盖，保存时试拉）";
   document.getElementById("sources-name-label").textContent=dict.fieldSourceName||"渠道名称";
@@ -1991,6 +2043,186 @@ function openSources(tid){
     const urlEl=document.getElementById("sources-url");
     if(!name||!url||!validateField(urlEl)){urlEl.focus();return;}
     runSourceOp("source-add",[name,url]);
+  };
+}
+
+// 登记管理：列表行内编辑/删除，添加/编辑再弹表单对话框（嵌套，关表单回列表）
+let playersTid=null,playerEdit=null;
+const REDEEM_WOS=["wos-redeem","wjdr-redeem"];
+function parsePlayers(tid){
+  const rows=[];
+  (TOOL_DETAIL[tid]||"").split("\n").forEach(l=>{
+    const m=l.match(/^\s*登记\s+(\S+)\s+\.\.\.(\S{1,4})\s*(.*?)\s*$/);
+    if(m)rows.push({name:m[1],tail:m[2],extra:(m[3]||"").replace(/\s*cookie=\S+/,"")});
+  });
+  return rows;
+}
+async function redeemPost(tid,op,args){
+  const params={tool:tid,op,confirm:"1"};
+  (args||[]).forEach((a,i)=>params["arg"+(i+1)]=a);
+  return post("tool",params);
+}
+function renderPlayers(){
+  const el=document.getElementById("players-list");
+  const rows=parsePlayers(playersTid);
+  el.innerHTML=rows.length?rows.map((x,i)=>
+    `<div class="kv"><span>${esc(x.name)}</span><span>...${esc(x.tail)}${x.extra?" · "+esc(x.extra):""} `
+    +`<button class="act ghost" data-player-edit="${i}">${esc(dict.sourceEdit||"编辑")}</button>`
+    +`<button class="act ghost" data-player-del="${i}">${esc(dict.sourceRemove||"删除")}</button></span></div>`).join("")
+    :`<p class="muted">${esc(dict.playerEmpty||"还没有登记。")}</p>`;
+  el.querySelectorAll("[data-player-edit]").forEach(b=>b.onclick=()=>openPlayerForm(rows[+b.dataset.playerEdit]));
+  el.querySelectorAll("[data-player-del]").forEach(b=>b.onclick=async()=>{
+    const x=rows[+b.dataset.playerDel];
+    if(!confirm((dict.playerDeleteConfirm||"删除登记 {name}（...{tail}）？").replace("{name}",x.name).replace("{tail}",x.tail)))return;
+    const msg=document.getElementById("players-msg");msg.textContent=dict.runningCmd||"";
+    try{const r=await redeemPost(playersTid,"player-remove",[x.name]);
+      msg.textContent=(r.output||r.error||"").trim();}
+    catch(e){msg.textContent=dict.cmdFailed||"";}
+    await refresh(true);renderPlayers();
+  });
+}
+function playerFormFields(){
+  if(REDEEM_WOS.includes(playersTid))
+    return [["pname","fieldName","text"],["pid","fieldPlayerId","text"],
+      ["kid",playersTid==="wjdr-redeem"?"fieldKidWjdr":"fieldKidWos","text"]];
+  return [["pname","fieldName","text"],["cookie","fieldCookie","password"]];
+}
+function openPlayerForm(edit){
+  playerEdit=edit||null;
+  const modal=document.getElementById("player-form-modal");
+  document.getElementById("player-form-title").textContent=
+    (edit?(dict.playerEdit||"编辑登记"):(dict.playerAdd||"添加登记"))+" · "+(dict["tool-"+playersTid]||playersTid);
+  const kidVal=edit?((edit.extra||"").match(/(\d+)\s*$/)||[])[1]||"":"";
+  const vals={pname:edit?edit.name:"",pid:"",kid:kidVal,cookie:""};
+  document.getElementById("player-form-fields").innerHTML=playerFormFields().map(f=>
+    `<div class="field-row"><label for="pf-${f[0]}">${esc(dict[f[1]]||f[1])}</label>`
+    +`<input id="pf-${f[0]}" name="x-pf-${f[0]}" type="${f[2]}" value="${esc(vals[f[0]]||"")}" autocomplete="${f[2]==="password"?"new-password":"off"}"${f[2]==="password"?" readonly":""} autocapitalize="off" spellcheck="false"></div>`).join("")
+    +(edit?`<p class="muted">${esc(REDEEM_WOS.includes(playersTid)?(dict.playerEditHint||"玩家ID 不回显，重新填完整 ID 保存即覆盖同 ID 登记；改 ID 会新增一条，旧的在列表里删。"):(dict.cookieEditHint||"cookie 不回显，重新粘贴保存即更新登记。"))}</p>`:"");
+  document.getElementById("player-form-msg").textContent="";
+  document.getElementById("player-form-cancel").textContent=dict.cancel||"取消";
+  document.getElementById("player-form-save").textContent=dict.saveSetting||"保存";
+  enhancePasswordFields(modal);
+  modal.hidden=false;
+  const close=()=>{modal.hidden=true;};
+  document.getElementById("player-form-cancel").onclick=close;
+  modal.onclick=e=>{if(e.target===modal)close();};
+  document.getElementById("player-form-save").onclick=async()=>{
+    const v=n=>{const el=document.getElementById("pf-"+n);return el?el.value.trim():"";};
+    const msg=document.getElementById("player-form-msg");
+    let op,args;
+    if(REDEEM_WOS.includes(playersTid)){
+      if(!v("pid")||!v("kid")){msg.textContent=dict.playerFormNeed||"玩家ID 和区号/王国都要填。";return;}
+      op="player-add";args=[v("pname"),v("pid"),v("kid")];
+    }else{
+      if(!v("cookie")){msg.textContent=dict.cookieFormNeed||"cookie 要填。";return;}
+      op="cookie-add";args=[v("pname"),v("cookie")];
+    }
+    msg.textContent=dict.runningCmd||"";
+    try{const r=await redeemPost(playersTid,op,args);
+      const out=(r.output||r.error||"").trim();
+      if(r.error){msg.textContent=out;return;}
+      close();
+      document.getElementById("players-msg").textContent=out;
+    }catch(e){msg.textContent=dict.cmdFailed||"";return;}
+    await refresh(true);renderPlayers();
+  };
+}
+async function openPlayers(tid){
+  playersTid=tid;
+  document.getElementById("players-title").textContent=(dict["tool-"+tid]||tid)+" · "+(dict.playerManage||"登记管理");
+  document.getElementById("players-add").textContent=dict.playerAdd||"添加登记";
+  document.getElementById("players-close").textContent=dict.cancel||"关闭";
+  document.getElementById("players-msg").textContent="";
+  const isWos=REDEEM_WOS.includes(tid);
+  document.getElementById("signkey-box").hidden=!isWos;
+  renderPlayers();
+  const modal=document.getElementById("players-modal");
+  modal.hidden=false;
+  document.getElementById("players-close").onclick=()=>{modal.hidden=true;};
+  modal.onclick=e=>{if(e.target===modal)modal.hidden=true;};
+  document.getElementById("players-add").onclick=()=>openPlayerForm(null);
+  if(isWos){
+    document.getElementById("signkey-title").textContent=dict.signKeyAdvanced||"高级设置：签名密钥（一般不用填）";
+    document.getElementById("signkey-note").textContent=dict.signKeyNote||"兑换接口的固定签名密钥，一般不用填；只有接口换密钥时才需要在这里覆盖，填了存本机（600），删空保存即清空。没填时只巡查报码、不自动兑。";
+    document.getElementById("signkey-label").textContent=dict.fieldSignKey||"签名密钥";
+    document.getElementById("signkey-save").textContent=dict.setSignKey||"保存签名密钥";
+    const inp=document.getElementById("signkey-input");
+    inp.value="";inp.dataset.init="";
+    enhancePasswordFields(modal);
+    try{const r=await redeemPost(tid,"sign-key-show",[]);
+      inp.value=(r.output||"").trim();inp.dataset.init=inp.value;}catch(e){}
+    document.getElementById("signkey-save").onclick=async()=>{
+      const msg=document.getElementById("players-msg");
+      if(inp.value===inp.dataset.init){msg.textContent=dict.saveNothing||"没有改动，不用保存。";return;}
+      if(!inp.value&&!confirm(dict.clearSecretConfirm||"删空保存即真清空，继续？"))return;
+      msg.textContent=dict.runningCmd||"";
+      try{const r=await redeemPost(tid,inp.value?"set-sign-key":"clear-sign-key",inp.value?[inp.value]:[]);
+        msg.textContent=(r.output||r.error||"").trim();
+        if(!r.error)inp.dataset.init=inp.value;
+      }catch(e){msg.textContent=dict.cmdFailed||"";}
+      await refresh(true);renderPlayers();
+    };
+  }
+}
+// 邮件登记设置对话框：字段+开关/扫信/模板，主卡片不摊
+let mailTid=null;
+function openMailSet(tid){
+  mailTid=tid;
+  const kv=parseDetail(TOOL_DETAIL[tid]||"");
+  document.getElementById("mail-title").textContent=(dict["tool-"+tid]||tid)+" · "+(dict.mailManage||"邮件登记设置");
+  document.getElementById("mail-note").textContent=dict.mailFold||"邮件登记设置（不填复用通知邮件）";
+  const fields=[["mailinterval","fieldMailInterval","number",kv.mail_interval_min||"10"],
+    ["imaphost","fieldImapHost","text",kv.mail_imap_host||""],
+    ["mailuser","fieldMailUser","text",kv.mail_user||""],
+    ["smtphost","fieldSmtpHost","text",kv.mail_smtp_host||""],
+    ["mailpass","fieldMailPass","password",""]];
+  document.getElementById("mail-fields").innerHTML=fields.map(f=>
+    `<div class="field-row"><label for="mailset-${f[0]}">${esc(dict[f[1]]||f[1])}</label>`
+    +`<input id="mailset-${f[0]}" name="x-mailset-${f[0]}" type="${f[2]}" value="${esc(f[3])}" data-init="${esc(f[3])}" placeholder="${f[0]==="mailpass"&&kv.mail_pass_set==="1"?esc(dict.mailPassSetHint||"已存，填新密码才改；留空不改"):""}" autocomplete="${f[2]==="password"?"new-password":"off"}"${f[2]==="password"?" readonly":""} autocapitalize="off" spellcheck="false"></div>`).join("");
+  const modal=document.getElementById("mail-modal");
+  enhancePasswordFields(modal);
+  document.getElementById("mail-msg").textContent="";
+  const btn=(id,key,fb)=>document.getElementById(id).textContent=dict[key]||fb;
+  btn("mail-enable","mailEnable","开启扫信登记");btn("mail-disable","mailDisable","关闭扫信登记");
+  btn("mail-scan","mailScanNow","当场扫信");btn("mail-template","mailTemplate","邮件登记模板");
+  btn("mail-copy","mailTemplateCopy","复制登记模板");btn("mail-close","cancel","关闭");
+  btn("mail-save","saveSetting","保存设置");
+  modal.hidden=false;
+  document.getElementById("mail-close").onclick=()=>{modal.hidden=true;};
+  modal.onclick=e=>{if(e.target===modal)modal.hidden=true;};
+  const run=async(op,args)=>{
+    const msg=document.getElementById("mail-msg");msg.textContent=dict.runningCmd||"";
+    try{const r=await redeemPost(mailTid,op,args||[]);
+      msg.textContent=(r.output||r.error||"").trim();}
+    catch(e){msg.textContent=dict.cmdFailed||"";}
+    await refresh(true);
+  };
+  document.getElementById("mail-enable").onclick=()=>run("mail-enable");
+  document.getElementById("mail-disable").onclick=()=>run("mail-disable");
+  document.getElementById("mail-scan").onclick=()=>run("mail-scan");
+  const tpl=async mode=>{
+    const t=mailTemplate(mailTid),msg=document.getElementById("mail-msg");
+    if(mode==="copy"||!t.addr){try{await navigator.clipboard.writeText(t.text);}catch(e){}
+      msg.textContent=(t.addr?(dict.mailTemplateCopied||""):(dict.mailTemplateNoAddr||""))+"\n\n"+t.text;return;}
+    location.href="mailto:"+encodeURIComponent(t.addr)+"?subject="+encodeURIComponent(t.subject)+"&body="+encodeURIComponent(t.body);
+  };
+  document.getElementById("mail-template").onclick=()=>tpl("open");
+  document.getElementById("mail-copy").onclick=()=>tpl("copy");
+  document.getElementById("mail-save").onclick=async()=>{
+    const v=n=>document.getElementById("mailset-"+n).value.trim();
+    const init=n=>document.getElementById("mailset-"+n).dataset.init||"";
+    const msg=document.getElementById("mail-msg");msg.textContent=dict.runningCmd||"";
+    try{
+      if(v("mailinterval")!==init("mailinterval"))
+        await redeemPost(mailTid,"mail-set-interval",[v("mailinterval")]);
+      if(["imaphost","mailuser","smtphost"].some(n=>v(n)!==init(n))){
+        const r=await redeemPost(mailTid,"mail-set",[v("imaphost"),v("mailuser"),v("smtphost")]);
+        if(r.error)throw new Error(r.error);
+      }
+      if(v("mailpass"))await redeemPost(mailTid,"mail-set-pass",[v("mailpass")]);
+      msg.textContent=dict.mailSaved||"收信配置已保存。";
+    }catch(e){msg.textContent=dict.cmdFailed||"";}
+    await refresh(true);
   };
 }
 let nodesState={manual:[],sub:[],groups:[],apiGroups:{},group:"",running:false};
@@ -2186,6 +2418,8 @@ function bindToolOps(root){
   root.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>runToolOp(b));
   root.querySelectorAll("[data-mail-template]").forEach(b=>b.onclick=()=>openMailTemplate(b));
   root.querySelectorAll("[data-sources]").forEach(b=>b.onclick=()=>openSources(b.dataset.sources));
+  root.querySelectorAll("[data-players]").forEach(b=>b.onclick=()=>openPlayers(b.dataset.players));
+  root.querySelectorAll("[data-mailset]").forEach(b=>b.onclick=()=>openMailSet(b.dataset.mailset));
   root.querySelectorAll("[data-nodes]").forEach(b=>b.onclick=()=>openNodes());
 }
 async function runToolOp(b){

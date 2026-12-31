@@ -53,6 +53,28 @@ run_bin() {
     WOS_REDEEM_DIR="$DATA_DIR" NOTIFY_CONF="$NOTIFY_CONF" "$bin" "$@"
 }
 
+# 邮件配置非密钥字段给网页回填（收信密码只报已存/未存，不回显）
+mail_cfg_fields() {
+    cfg="$DATA_DIR/config.json"
+    [ -f "$cfg" ] || return 0
+    for pair in mail_imap_host:imap_host mail_user:user mail_smtp_host:smtp_host; do
+        k="${pair%%:*}"; jk="${pair##*:}"
+        v="$(sed -n "s/.*\"$jk\": \"\([^\"]*\)\".*/\1/p" "$cfg" | head -n 1)"
+        [ -n "$v" ] && echo "$k=$v"
+    done
+    if grep -q '"pass": "[^"]' "$cfg"; then echo "mail_pass_set=1"; else echo "mail_pass_set=0"; fi
+}
+# 签名密钥读/清：只给登录后网页高级设置回填/清空，不进 status 详情
+sign_key_value() {
+    cfg="$DATA_DIR/config.json"
+    [ -f "$cfg" ] || return 0
+    awk -v game="$GAME" '
+        $0 ~ "^ \"" game "\":" {insec=1; next}
+        /^ "[a-z]+":/ {insec=0}
+        insec && /"sign_key":/ {gsub(/.*"sign_key": "|".*/,""); print; exit}
+    ' "$cfg"
+}
+
 usage() { cat <<EOF
 用法: $TOOL.sh <命令>
   status                 状态（开关/二进制/渠道/登记/扫信/最近结果）
@@ -85,6 +107,7 @@ case "${1:-status}" in
         if bin="$(find_bin)"; then
             echo "bin=installed $bin"
             run_bin status --game "$GAME"
+            mail_cfg_fields
         else
             echo "bin=missing"
             echo "二进制还没装：去「软件包」装 wos-redeem 后这张卡才能管渠道/登记/兑换。"
@@ -111,7 +134,7 @@ case "${1:-status}" in
         run_bin redeem --game "$GAME" --code "$1" ;;
     player-add) shift; run_bin player-add --game "$GAME" \
         --name "${1:-}" --id "${2:-}" --kid "${3:-}" ;;
-    player-remove) shift; run_bin player-remove --game "$GAME" --id "${1:-}" ;;
+    player-remove) shift; run_bin player-remove --game "$GAME" --id "${1:-}" --name "${1:-}" ;;
     source-add) shift; run_bin source-add --game "$GAME" \
         --name "${1:-}" --url "${2:-}" ;;
     source-remove) shift; run_bin source-remove --game "$GAME" --name "${1:-}" ;;
@@ -120,6 +143,19 @@ case "${1:-status}" in
         else run_bin source-check --game "$GAME"; fi ;;
     set-sign-key) run_bin set-sign-key --game "$GAME" ;;
     set-sign-key-stdin) shift; printf '%s' "${1:-}" | run_bin set-sign-key --game "$GAME" ;;
+    sign-key-show) sign_key_value ;;
+    clear-sign-key)
+        cfg="$DATA_DIR/config.json"
+        if [ -f "$cfg" ]; then
+            tmp="$cfg.tmp.$$"
+            awk -v game="$GAME" '
+                $0 ~ "^ \"" game "\":" {insec=1}
+                /^ "[a-z]+":/ && $0 !~ "^ \"" game "\":" {insec=0}
+                insec && /"sign_key":/ {sub(/"sign_key": "[^"]*"/, "\"sign_key\": \"\"")}
+                {print}
+            ' "$cfg" > "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$cfg" && chmod 600 "$cfg"
+        fi
+        echo "$GAME_NAME 签名密钥已清空（只巡查报码，不自动兑）" ;;
     results) run_bin results --game "$GAME" ;;
     mail-enable) run_bin mail-enable ;;
     mail-disable) run_bin mail-disable ;;

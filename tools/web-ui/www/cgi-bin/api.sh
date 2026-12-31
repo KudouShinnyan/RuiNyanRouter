@@ -1304,6 +1304,7 @@ case "$action" in
                     wos-redeem:source-remove|wjdr-redeem:source-remove) set -- source-remove "$a1" ;;
                     wos-redeem:source-check|wjdr-redeem:source-check) set -- source-check "$a1" ;;
                     wos-redeem:set-sign-key|wjdr-redeem:set-sign-key) set -- set-sign-key-stdin "$a1" ;;
+                    wos-redeem:sign-key-show|wjdr-redeem:sign-key-show|wos-redeem:clear-sign-key|wjdr-redeem:clear-sign-key) set -- "$top" ;;
                     wos-redeem:mail-scan|wjdr-redeem:mail-scan) set -- mail-scan --force ;;
                     wos-redeem:mail-set-interval|wjdr-redeem:mail-set-interval) set -- mail-set-interval "$a1" ;;
                     wos-redeem:mail-set|wjdr-redeem:mail-set) set -- mail-set "$a1" "" "$a2" "$a3" "" "" ;;
