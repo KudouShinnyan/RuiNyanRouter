@@ -853,5 +853,6 @@
  "sourceEmpty": "還沒有渠道（或二進制未裝，裝好後這裡列現有渠道）。",
  "playerList": "登記列表（ID 只露後四位）",
  "playerEmpty": "還沒有登記。",
- "sourceList": "渠道列表"
+ "sourceList": "渠道列表",
+ "mailFold": "郵件登記設置（不填複用通知郵件）"
 }

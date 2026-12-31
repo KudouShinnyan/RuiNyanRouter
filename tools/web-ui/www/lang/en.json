@@ -859,5 +859,6 @@
  "sourceEmpty": "No sources yet (or binary not installed; existing sources list here once installed).",
  "playerList": "Registered IDs (last 4 only)",
  "playerEmpty": "No registrations yet.",
- "sourceList": "Sources"
+ "sourceList": "Sources",
+ "mailFold": "Mail registration settings (blank reuses notify mail)"
 }

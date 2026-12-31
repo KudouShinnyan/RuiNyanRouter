@@ -853,5 +853,6 @@
  "sourceEmpty": "まだ源がありません（二進制未導入の場合は導入後にここに表示）。",
  "playerList": "登録一覧（IDは末尾4桁のみ）",
  "playerEmpty": "まだ登録がありません。",
- "sourceList": "源一覧"
+ "sourceList": "源一覧",
+ "mailFold": "メール登録設定（空欄なら通知メールを流用）"
 }
