@@ -11,8 +11,19 @@ TOOLS_DIR="$(cd "$WEB_DIR/.." && pwd)"
 CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 CONFIG="$CONFIG_DIR/web-ui.conf"
 STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
-SESSION_FILE="$STATE_DIR/web-session"
-SESSION_DIR="$STATE_DIR/web-sessions"
+# 会话存 /data 持久目录：路由器重启不踢登录（缓存仍在 /tmp，重启冷启动
+# 只慢一次）。测试显式给 RUINYAN_ROUTER_WEB_STATE 时会话跟它走。
+if [ -n "${RUINYAN_ROUTER_SESSION_STATE:-}" ]; then
+    SESSION_STATE_DIR="$RUINYAN_ROUTER_SESSION_STATE"
+elif [ -n "${RUINYAN_ROUTER_WEB_STATE:-}" ]; then
+    SESSION_STATE_DIR="$RUINYAN_ROUTER_WEB_STATE"
+else
+    SESSION_STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}/web"
+fi
+SESSION_FILE="$SESSION_STATE_DIR/web-session"
+SESSION_DIR="$SESSION_STATE_DIR/web-sessions"
+LEGACY_SESSION_FILE="/tmp/ruinyan-router/web-session"
+LEGACY_SESSION_DIR="/tmp/ruinyan-router/web-sessions"
 CARD="${TAILSCALE_CARD:-$TOOLS_DIR/tailscale-card/tailscale-card.sh}"
 # uhttpd 的 $0 可能不是文件系统路径，上面算出的卡片不存在时逐个回退
 if [ ! -f "$CARD" ] && [ -n "${SCRIPT_FILENAME:-}" ]; then
@@ -116,6 +127,16 @@ session_role() {
     if [ -f "$SESSION_FILE" ] && [ "$(cat "$SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
         printf 'admin\n'; return 0
     fi
+    # 升级前会话在 /tmp：仍认，升级不踢现有登录（新登录写持久目录）
+    if [ "$SESSION_DIR" != "$LEGACY_SESSION_DIR" ] && [ -f "$LEGACY_SESSION_DIR/$_tok" ]; then
+        _role="$(cat "$LEGACY_SESSION_DIR/$_tok" 2>/dev/null)"
+        case "$_role" in admin|readonly) printf '%s\n' "$_role"; return 0 ;; esac
+    fi
+    if [ "$SESSION_FILE" != "$LEGACY_SESSION_FILE" ] \
+        && [ -f "$LEGACY_SESSION_FILE" ] \
+        && [ "$(cat "$LEGACY_SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
+        printf 'admin\n'; return 0
+    fi
     return 1
 }
 authed() { session_role >/dev/null 2>&1; }
@@ -129,12 +150,17 @@ new_session() { # new_session <role> -> token（多会话并存，互不踢）
     printf '%s\n' "$1" > "$SESSION_DIR/$_tok" && chmod 600 "$SESSION_DIR/$_tok" || return 1
     printf '%s' "$_tok"
 }
-drop_sessions() { # drop_sessions <role|all>
-    if [ "$1" = "all" ]; then rm -rf "$SESSION_DIR" "$SESSION_FILE"; return 0; fi
-    for _f in "$SESSION_DIR"/*; do
-        [ -f "$_f" ] && [ "$(cat "$_f" 2>/dev/null)" = "$1" ] && rm -f "$_f"
+drop_sessions() { # drop_sessions <role|all>（持久目录+旧 /tmp 一起清）
+    if [ "$1" = "all" ]; then
+        rm -rf "$SESSION_DIR" "$SESSION_FILE" "$LEGACY_SESSION_DIR" "$LEGACY_SESSION_FILE"
+        return 0
+    fi
+    for _d in "$SESSION_DIR" "$LEGACY_SESSION_DIR"; do
+        for _f in "$_d"/*; do
+            [ -f "$_f" ] && [ "$(cat "$_f" 2>/dev/null)" = "$1" ] && rm -f "$_f"
+        done
     done
-    [ "$1" = "admin" ] && rm -f "$SESSION_FILE"
+    if [ "$1" = "admin" ]; then rm -f "$SESSION_FILE" "$LEGACY_SESSION_FILE"; fi
     return 0
 }
 # 只读可做的工具 op 白名单（纯查看类）；其余一律拦
@@ -813,18 +839,21 @@ case "$action" in
         elif [ -n "$(cfg_get readonly_password_sha256 '')" ] \
             && [ "$_hash" = "$(cfg_get readonly_password_sha256 '')" ]; then _role=readonly
         else fail 401 "密码不对"; fi
-        mkdir -p "$STATE_DIR"
+        mkdir -p "$SESSION_STATE_DIR" && chmod 700 "$SESSION_STATE_DIR" 2>/dev/null
         sess="$(new_session "$_role")" || fail 500 "会话生成失败"
         header_json "Set-Cookie: ruinyan_session=$sess; HttpOnly; Path=/; SameSite=Strict"
         printf '{"ok":true,"role":"%s","api_version":1}\n' "$_role"
         ;;
     logout)
         _tok="$(session_token)"
-        case "$_tok" in ''|*[!A-Za-z0-9_-]*) ;; *) rm -f "$SESSION_DIR/$_tok" ;; esac
+        case "$_tok" in ''|*[!A-Za-z0-9_-]*) ;; *) rm -f "$SESSION_DIR/$_tok" "$LEGACY_SESSION_DIR/$_tok" ;; esac
         if [ -f "$SESSION_FILE" ] && [ "$(cat "$SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
             rm -f "$SESSION_FILE"
         fi
-        header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; Max-Age=0"
+        if [ -f "$LEGACY_SESSION_FILE" ] && [ "$(cat "$LEGACY_SESSION_FILE" 2>/dev/null)" = "$_tok" ]; then
+            rm -f "$LEGACY_SESSION_FILE"
+        fi
+        header_json "Set-Cookie: ruinyan_session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
         printf '{"ok":true}\n'
         ;;
     wifi-qr|wifi-qr-svg)

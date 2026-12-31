@@ -13,6 +13,15 @@ SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 CONFIG="$CONFIG_DIR/web-ui.conf"
 STATE_DIR="${RUINYAN_ROUTER_WEB_STATE:-/tmp/ruinyan-router}"
+# 会话在 /data 持久目录（与 api.sh 同口径），重启/停网页不踢登录；
+# 只有 reset-password / 关只读才清对应会话。旧 /tmp 一并清防残留。
+if [ -n "${RUINYAN_ROUTER_SESSION_STATE:-}" ]; then
+    SESSION_STATE_DIR="$RUINYAN_ROUTER_SESSION_STATE"
+elif [ -n "${RUINYAN_ROUTER_WEB_STATE:-}" ]; then
+    SESSION_STATE_DIR="$RUINYAN_ROUTER_WEB_STATE"
+else
+    SESSION_STATE_DIR="${RUINYAN_ROUTER_STATE:-/data/ruinyan-router/state}/web"
+fi
 PID_FILE="$STATE_DIR/web-ui.pid"
 PORT_DEFAULT=18080
 
@@ -317,7 +326,8 @@ case "${1:-status}" in
         # 一键回默认 ruinyan 并踢掉现有会话；不自动启用/启动网页。
         cfg_set password_sha256 "$(sha256_of ruinyan)" || exit 1
         cfg_set wizard_done 0; cfg_set wizard_step 0
-        rm -rf "$STATE_DIR/web-sessions" "$STATE_DIR/web-session"
+        rm -rf "$SESSION_STATE_DIR/web-sessions" "$SESSION_STATE_DIR/web-session" \
+            /tmp/ruinyan-router/web-sessions /tmp/ruinyan-router/web-session
         echo "密码已重置为默认 ruinyan，现有登录会话已失效。"
         echo "用 ruinyan 登录后请马上到配置页改掉；网页没启用/没启动的话先 enable 再 start。"
         ;;
@@ -329,15 +339,19 @@ case "${1:-status}" in
             IFS= read -r pw; stty echo 2>/dev/null || true; echo >&2
         fi
         set_readonly_password "$pw" || exit 1
-        for f in "$STATE_DIR/web-sessions"/*; do
-            [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+        for d in "$SESSION_STATE_DIR/web-sessions" /tmp/ruinyan-router/web-sessions; do
+            for f in "$d"/*; do
+                [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+            done
         done
         ;;
     disable-readonly)
         need_lib
         disable_readonly || exit 1
-        for f in "$STATE_DIR/web-sessions"/*; do
-            [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+        for d in "$SESSION_STATE_DIR/web-sessions" /tmp/ruinyan-router/web-sessions; do
+            for f in "$d"/*; do
+                [ -f "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "readonly" ] && rm -f "$f"
+            done
         done
         ;;
     wizard-reset)
@@ -437,7 +451,7 @@ case "${1:-status}" in
             case "$pid" in ''|*[!0-9]*|0|1) continue ;; esac
             kill "$pid" 2>/dev/null || true
         done
-        rm -rf "$PID_FILE" "$STATE_DIR/web-ui.port" "$STATE_DIR/web-session" "$STATE_DIR/web-sessions"
+        rm -rf "$PID_FILE" "$STATE_DIR/web-ui.port"  # 会话保留，重启网页不踢登录
         echo "已停。"
         ;;
     help|-h|--help) usage ;;

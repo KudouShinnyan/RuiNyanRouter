@@ -859,11 +859,26 @@ function render(page){
     if(rs)rs.textContent=lastConfig.readonly_enabled?(dict.readonlyOn||"已开启"):(dict.readonlyOffState||"未开启");
   }
 }
+let sessionExpired=false;
+function showLogin(){
+  // 会话失效/退出：清壳清缓存立即跳登录，不留空白卡片页
+  sessionExpired=true;
+  lastStatus=null;lastTools=null;lastConfig=null;lastHosts=null;lastNotify=null;
+  Object.keys(dataAt).forEach(k=>delete dataAt[k]);
+  Object.keys(toolsAt).forEach(k=>delete toolsAt[k]);
+  document.cookie="ruinyan_session=; Path=/; Max-Age=0; SameSite=Strict";
+  document.getElementById("app").hidden=true;
+  document.getElementById("login").hidden=false;
+}
 async function api(action,opts={},query=""){
   let r;
-  try{r=await fetch("cgi-bin/api.sh?action=api&v=1&resource="+encodeURIComponent(action)+query,opts);}
+  const ctl=("AbortController" in window)?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;  // 15 秒超时，不无限等
+  try{r=await fetch("cgi-bin/api.sh?action=api&v=1&resource="+encodeURIComponent(action)+query,
+    ctl?{...opts,signal:ctl.signal}:opts);}
   catch(e){return {ok:false,error:dict.requestFailed};}
-  if(r.status===401&&action!=="login"){document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;}
+  finally{if(timer)clearTimeout(timer);}
+  if(r.status===401&&action!=="login")showLogin();
   return r.json().catch(()=>({ok:false,error:dict.requestFailed}));
 }
 const post=(action,params)=>api(action,{method:"POST",
@@ -1149,6 +1164,7 @@ async function refresh(force){
     jobs.push(fetchTools(currentPage,force));
   if(currentPage==="config"){jobs.push(fetchData("config",force));jobs.push(loadConfigPage(force));}
   const results=await Promise.all(jobs);
+  if(sessionExpired){showLogin();return;}
   const st=results.find(r=>r&&r.tailscale&&r.devices);
   if((currentPage==="home"||currentPage==="devices")&&st&&!st.ok&&!lastStatus){
     document.getElementById("login").hidden=false;document.getElementById("app").hidden=true;return;
@@ -1173,9 +1189,9 @@ function prefetchPages(){
 }
 document.getElementById("do-login").onclick=async()=>{
   const r=await post("login",{password:document.getElementById("pw").value});
-  if(r.ok){if(r.role)currentRole=r.role;refresh();} else document.getElementById("login-err").textContent=r.error||dict.badPw;
+  if(r.ok){sessionExpired=false;if(r.role)currentRole=r.role;refresh();} else document.getElementById("login-err").textContent=r.error||dict.badPw;
 };
-document.getElementById("logout").onclick=async()=>{await post("logout",{});location.reload()};
+document.getElementById("logout").onclick=async()=>{try{await post("logout",{});}catch(e){}showLogin();};
 const TOP_PAGES=["home","devices","network","proxy","extras","files","tools","config"];
 let currentPage=localStorage.getItem("rr-page")||"home";
 if(currentPage==="wifi")currentPage="network";
