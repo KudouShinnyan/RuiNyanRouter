@@ -720,5 +720,7 @@
  "sshSavePass": "存密碼",
  "sshClearPass": "刪密碼",
  "sshConnect": "連接",
- "sshHistory": "歷史"
+ "sshHistory": "歷史",
+ "notifyExpand": "點擊展開",
+ "notifyOnCount": "已開 {n} 個"
 }

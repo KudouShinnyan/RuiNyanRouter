@@ -366,7 +366,7 @@ case "$out" in *'400'*) ok "web 工具操作白名单拒绝自由命令" ;; *) b
 # 官方设置不复刻：无 WiFi 顶层页、WiFi 工具并入网络、官方跳转按 hostname 去端口、写接口白名单已撤
 grep -q 'id="official-ui-link"' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"http://"+location.hostname+"/"' "$ROOT/tools/web-ui/www/index.html" \
-    && grep -q 'network:\["wifi-qr","channel-scan","guest-ssid","guest-portal","wifi-schedule"' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'network:\["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal"' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q 'page-wifi' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q '"wifi-settings"' "$ROOT/tools/web-ui/www/index.html" \
     && ! grep -q '"network-settings"' "$ROOT/tools/web-ui/www/index.html" \
@@ -2333,7 +2333,7 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'acme:issue' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'fail2ban:scan' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && grep -q '"acme","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"acme","cert-manager","fail2ban"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'smartmontools hdparm' "$ROOT/tools/extras/extras.sh" \
   && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
@@ -2353,6 +2353,16 @@ printf '%s' "$out" | grep -q 'enabled=0' && printf '%s' "$out" | grep -q 'bin=mi
   && grep -q '"tool-opkg"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && ok "opkg 卡默认关/没装明说/登记" || bad "opkg 卡"
 rm -rf "$OPKG_T"
+python3 - "$ROOT/tools/web-ui/www/index.html" <<'PYEOF' && ok "提醒默认折叠/关于到底/各页重排" || bad "折叠排序"
+import sys
+s=open(sys.argv[1]).read()
+assert '<details class="notify-group card" id="notify-details"><summary>' in s
+assert 'notifyExpand' in s and 'notify-enabled-count' in s
+assert s.index('id="cards-config"') < s.index('id="notify-details"') < s.index('id="rr-uninstall"') < s.index('data-i18n="aboutTitle"')
+assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc-enabled"') < s.index('id="wh-enabled"')
+assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","wol","topology"' in s
+assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
+PYEOF
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

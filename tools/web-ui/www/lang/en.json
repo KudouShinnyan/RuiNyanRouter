@@ -727,5 +727,7 @@
  "sshSavePass": "Save password",
  "sshClearPass": "Delete password",
  "sshConnect": "Connect",
- "sshHistory": "History"
+ "sshHistory": "History",
+ "notifyExpand": "tap to expand",
+ "notifyOnCount": "{n} on"
 }

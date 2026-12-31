@@ -720,5 +720,7 @@
  "sshSavePass": "パスワード保存",
  "sshClearPass": "パスワード削除",
  "sshConnect": "接続",
- "sshHistory": "履歴"
+ "sshHistory": "履歴",
+ "notifyExpand": "タップで開く",
+ "notifyOnCount": "{n} 件オン"
 }
