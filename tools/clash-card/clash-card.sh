@@ -560,11 +560,23 @@ split_fw_kind(){ # nft 优先（新固件），否则 iptables+ipset；都没有
   if command -v nft >/dev/null 2>&1; then echo nft
   elif command -v iptables >/dev/null 2>&1 && command -v ipset >/dev/null 2>&1; then echo iptables
   else echo none; fi; }
-split_fetch(){ # split_fetch <url> <输出>
-  if [ -n "${CLASH_SPLIT_FETCH_CMD:-}" ]; then "$CLASH_SPLIT_FETCH_CMD" "$1" > "$2" 2>/dev/null; return $?; fi
-  if command -v curl >/dev/null 2>&1; then curl -fsSL -m 60 "$1" -o "$2" 2>/dev/null
+split_fetch_one(){ # split_fetch_one <url> <输出>
+  if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 6 -m 60 "$1" -o "$2" 2>/dev/null
   elif command -v wget >/dev/null 2>&1; then wget -q -T 30 -O "$2" "$1" 2>/dev/null
   else echo "没 curl/wget，拉不了分流规则。" >&2; return 1; fi; }
+split_fetch(){ # split_fetch <github url> <输出>；规则在 GitHub 仓，
+  # 拉取走镜像口径（与内核/密钥获取一致）：镜像优先、直连兜底
+  if [ -n "${CLASH_SPLIT_FETCH_CMD:-}" ]; then "$CLASH_SPLIT_FETCH_CMD" "$1" > "$2" 2>/dev/null; return $?; fi
+  mirrors="${MIRRORS:-https://gh-proxy.com/ https://ghproxy.net/ https://mirror.ghproxy.com/ DIRECT}"
+  for prefix in $mirrors; do
+    if [ "$prefix" = "DIRECT" ]; then url="$1"; else url="${prefix}$1"; fi
+    rm -f "$2"
+    if split_fetch_one "$url" "$2" && [ -s "$2" ]; then
+      echo "规则拉取源：$([ "$prefix" = "DIRECT" ] && echo GitHub直连 || echo "镜像 $prefix")"
+      return 0
+    fi
+  done
+  rm -f "$2"; return 1; }
 split_gen(){ # 拉规则（或复用 RAM 缓存）生成 dnsmasq/防火墙配置；不启用
   mkdir -p "$SPLIT_DIR" || return 1
   chn_url="$(cfg_get split_chnroute_url "$CHNROUTE_URL_DEFAULT")"
@@ -572,10 +584,16 @@ split_gen(){ # 拉规则（或复用 RAM 缓存）生成 dnsmasq/防火墙配置
   if [ "${1:-}" = "--cached" ] && [ -s "$SPLIT_DIR/chnroute.txt" ] && [ -s "$SPLIT_DIR/gfwlist.domains" ]; then
     echo "复用 RAM 规则缓存（$SPLIT_DIR）。"
   else
-    split_fetch "$chn_url" "$SPLIT_DIR/chnroute.raw" \
-      || { echo "chnroute 拉取失败（$chn_url），旧缓存保留、没覆盖。" >&2; return 1; }
-    split_fetch "$gfw_url" "$SPLIT_DIR/gfwlist.raw" \
-      || { echo "gfwlist 拉取失败（$gfw_url），旧缓存保留、没覆盖。" >&2; return 1; }
+    if ! split_fetch "$chn_url" "$SPLIT_DIR/chnroute.raw" \
+        || ! split_fetch "$gfw_url" "$SPLIT_DIR/gfwlist.raw"; then
+      rm -f "$SPLIT_DIR/chnroute.raw" "$SPLIT_DIR/gfwlist.raw"
+      if [ -s "$SPLIT_DIR/chnroute.txt" ] && [ -s "$SPLIT_DIR/gfwlist.domains" ]; then
+        echo "分流规则拉取失败（镜像+GitHub直连都试过），用 RAM 旧缓存继续生成（上次更新 $(state_get split_rules_updated never)），没覆盖旧规则。" >&2
+        split_gen --cached; return $?
+      fi
+      echo "分流规则拉取失败（镜像+GitHub直连都试过）且没有旧缓存，没生成、没启用。" >&2
+      return 1
+    fi
     # chnroute：只留 IPv4 CIDR 行
     grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' "$SPLIT_DIR/chnroute.raw" \
       > "$SPLIT_DIR/chnroute.txt.tmp" && mv "$SPLIT_DIR/chnroute.txt.tmp" "$SPLIT_DIR/chnroute.txt"

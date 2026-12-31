@@ -76,7 +76,11 @@ API 可达即时生效，否则改配置、重启内核生效并明说。
   REDIRECT 进内核。规则（chnroute/gfwlist）只缓存 RAM
   `/tmp/ruinyan-router/clash-split/`，启用开关（hybrid 定时）
   管 tick 定时更新（默认 24 小时，`split_update_hours` 可改），
-  规则源可在配置改 `split_chnroute_url`/`split_gfwlist_url`。
+  规则源是 GitHub 仓（chnroutes2/gfwlist），每次启用/定时更新拉取、
+  只缓存 RAM；拉取走镜像口径（gh-proxy.com/ghproxy.net/
+  mirror.ghproxy.com 优先、GitHub 直连兜底，与内核获取一致），
+  拉不到用 RAM 旧缓存并明说。源可在配置改
+  `split_chnroute_url`/`split_gfwlist_url`。
   `split-gen` 只生成配置不改现网；`split-apply --confirm` 或
   内核 start 时真启用（装 dnsmasq 片段+自有防火墙链/表）；
   切回全代理/订阅规则、stop、disable 时干净撤掉自有规则。

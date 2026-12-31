@@ -2296,6 +2296,11 @@ grep -q '\[\["global","splitGlobal"\],\["ipset","splitIpset"\]\]' "$ROOT/tools/w
   && grep -q 'single-proxy:set-split-mode' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q '没有订阅规则档' "$ROOT/tools/single-proxy/single-proxy.sh" \
   && ok "其它代理卡分流只露全代理+ipset/api白名单" || bad "其它代理卡分流显隐"
+grep -q 'gh-proxy.com/' "$ROOT/tools/clash-card/clash-card.sh" \
+  && grep -q 'ghproxy.net/' "$ROOT/tools/clash-card/clash-card.sh" \
+  && grep -q 'mirror.ghproxy.com/' "$ROOT/tools/clash-card/clash-card.sh" \
+  && grep -q '用 RAM 旧缓存继续生成' "$ROOT/tools/clash-card/clash-card.sh" \
+  && ok "clash 分流规则镜像优先直连兜底+失败用旧缓存明说" || bad "clash 分流拉取口径"
 ! grep -rq 'PLACEHOLDER1234' "$ROOT/tools/clash-card" "$ROOT/README.md" \
   && grep -q '订阅不入仓' "$ROOT/tools/clash-card/README.md" \
   && ok "clash 订阅不入仓（仓内只有占位）" || bad "clash 订阅不入仓（仓内只有占位）"
