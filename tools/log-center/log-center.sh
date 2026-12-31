@@ -1,0 +1,34 @@
+#!/bin/sh
+# 日志中心：各工具日志汇总/筛选/导出，敏感串打码。默认关只读。
+set -u
+TOOL="log-center"
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${RUINYAN_INSTALL_DIR:-$(cd "$SELF_DIR/../.." && pwd)}"
+CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-$ROOT/config}"
+CONF="$CONFIG_DIR/$TOOL.conf"
+kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
+kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
+is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
+need_on() { is_enabled || { echo "$TOOL 没启用，先 enable（默认关）。" >&2; exit 1; }; }
+
+LOG_DIRS="${LOG_CENTER_DIRS:-/tmp/ruinyan-router $ROOT/state $CONFIG_DIR}"
+redact() { sed -E 's/((token|password|passwd|secret|authorization|cookie|key)[=: ]+)[^ ,;"]+/\1***/Ig' | cut -c1-500; }
+collect() { # 汇总全部来源最近行，带来源前缀
+  if command -v logread >/dev/null 2>&1; then logread 2>/dev/null | tail -n 100 | sed 's/^/[system] /'; fi
+  for d in $LOG_DIRS; do for f in "$d"/*.log; do [ -f "$f" ] || continue
+    tail -n 100 "$f" 2>/dev/null | sed "s|^|[$(basename "$f")] |"; done; done
+}
+cmd="${1:-status}"; shift 2>/dev/null || true
+case "$cmd" in
+ status) echo "tool=$TOOL"; echo "enabled=$(kv_get "$CONF" enabled 0)"; echo "dirs=$LOG_DIRS" ;;
+ enable) kv_set "$CONF" enabled 1; echo "日志中心已启用。" ;;
+ disable) kv_set "$CONF" enabled 0; echo "日志中心已关闭。" ;;
+ list) need_on; echo "system 系统日志"
+   for d in $LOG_DIRS; do for f in "$d"/*.log; do [ -f "$f" ] && echo "$(basename "$f") $(wc -c < "$f")B $f"; done; done ;;
+ show) need_on; kw="${1:-}"; n="${2:-100}"; case "$n" in ''|*[!0-9]*) n=100;; esac; [ "$n" -gt 500 ] && n=500
+   if [ -n "$kw" ]; then collect | grep -i -F "$kw" | tail -n "$n" | redact
+   else collect | tail -n "$n" | redact; fi ;;
+ level) need_on; lv="${1:-error}"; collect | grep -i -E "$lv" | tail -n 200 | redact ;;
+ export) need_on; echo "# RuiNyanRouter 日志导出 $(date '+%Y-%m-%d %H:%M:%S')（已打码）"; collect | redact ;;
+ *) echo "用法: log-center.sh status|enable|disable|list|show [关键词] [行数]|level <error|warn|info>|export" >&2; exit 2 ;;
+esac

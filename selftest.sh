@@ -2480,7 +2480,10 @@ printf '%s' "$out" | grep -q 'aGkK' && printf '%s' "$out2" | grep -q 'password=\
   && grep -q '"tool-storage-clean"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q 'files:\["file-manager"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q '"connections","exposure-audit"' "$ROOT/tools/web-ui/www/index.html" \
-  && ok "五件 文件/日志/连接/定时/存储+排序归位+四语" || bad "五件"
+  && grep -q 'TOOL_GROUPS' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'mihoyo-helper-group' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'wos-redeem-group' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && ok "五件 文件/日志/连接/定时/存储+排序归位+合并卡+四语" || bad "五件"
 unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_ROOTS LOG_CENTER_DIRS RUINYAN_CRONTAB_FILE STORAGE_DATA_ROOT; rm -rf "$FIVE_T"
 
 echo "selftest: $PASS passed, $FAIL failed"
