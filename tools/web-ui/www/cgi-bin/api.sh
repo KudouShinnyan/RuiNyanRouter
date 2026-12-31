@@ -1058,9 +1058,11 @@ case "$action" in
                 esac
                 # 开关类工具未启用只许 enable，其余操作先启用；
                 # 例外 firmware-api 的 check/set-mode 只是探测/切模式，
-                # 未启用也放行，标注才看得见、切得动（tick 仍受开关管）
+                # 未启用也放行，标注才看得见、切得动（tick 仍受开关管）；
+                # extras 的开关只管 RAM 包开机恢复，查更新/装卸/启停
+                # 不受它管（否则没开开机恢复就查不了更新、全显示未出包）
                 if [ "$(tool_kind "$tid")" = "switch" ] && [ "$top" != "enable" ] \
-                    && ! tool_enabled "$tid" \
+                    && ! tool_enabled "$tid" && [ "$tid" != "extras" ] \
                     && [ "$top" != "status" ] && [ "$top" != "logs" ] \
                     && ! { [ "$tid" = "firmware-api" ] && { [ "$top" = "check" ] || [ "$top" = "set-mode" ]; }; }; then
                     fail 400 "先启用这个工具"

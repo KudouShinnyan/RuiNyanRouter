@@ -110,9 +110,21 @@ RELEASE_CACHE="$STATE_DIR/extras-releases.tsv"
 # 一次查 Releases 全部 tag 并缓存，列表只读缓存不联网；没出包明说。
 do_check_updates(){
   api="https://api.github.com/repos/KudouShinnyan/RuiNyanRouter-Extras/releases?per_page=100"
-  tmp="$(mktemp 2>/dev/null || echo /tmp/extras-api.$$)"; out="$(mktemp 2>/dev/null || echo /tmp/extras-rel.$$)"; : > "$out"
+  tmp="$(mktemp 2>/dev/null || echo /tmp/extras-api.$$)"; out="$(mktemp 2>/dev/null || echo /tmp/extras-rel.$$)"; : > "$out"; : > "$tmp"
   if [ -n "${EXTRAS_RELEASES_FILE:-}" ]; then cp "$EXTRAS_RELEASES_FILE" "$tmp" 2>/dev/null || { echo "查更新失败：读不到样本" >&2; return 1; }
-  elif ! fetch_one "$api" "$tmp"; then rm -f "$tmp" "$out"; echo "查更新失败：连不上 GitHub，列表保留旧缓存。" >&2; return 1; fi
+  else
+    # Releases 超过 100 条时老组件的最新版会掉出第一页、误报未出包，
+    # 分页拉到空页为止（最多 5 页）；直连不通走镜像兜底
+    page=1; got=0
+    while [ "$page" -le 5 ]; do
+      pg="$(mktemp 2>/dev/null || echo /tmp/extras-page.$$)"; 
+      if fetch_one "$api&page=$page" "$pg" || fetch_mirrored "$api&page=$page" "$pg"; then
+        if grep -q '"tag_name"' "$pg"; then cat "$pg" >> "$tmp"; got=1; rm -f "$pg"; page=$((page+1)); continue; fi
+      fi
+      rm -f "$pg"; break
+    done
+    [ "$got" = 1 ] || { rm -f "$tmp" "$out"; echo "查更新失败：连不上 GitHub，列表保留旧缓存。" >&2; return 1; }
+  fi
   for c in $COMPONENTS; do
     v="$(grep -o "\"tag_name\": *\"$c-slim-[^\"]*\"" "$tmp" | head -n 1 | sed "s/.*$c-slim-//; s/\"$//")"
     printf '%s\t%s\n' "$c" "$v" >> "$out"

@@ -827,6 +827,8 @@
  "bmAutoOn": "自動整理オン",
  "bmAutoOff": "自動整理オフ",
  "pkgUseRun": "1回実行",
+ "pkgCheckSummary": "パッケージ：公開 {n} 件、更新あり {m} 件",
+ "pkgCheckUpdatesList": "更新あり：",
  "pkgUseDedicated": "専用カードは各ページ",
  "showPw": "表示",
  "hidePw": "非表示",

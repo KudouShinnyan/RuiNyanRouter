@@ -833,6 +833,8 @@
  "bmAutoOn": "Auto-clean on",
  "bmAutoOff": "Auto-clean off",
  "pkgUseRun": "Run once",
+ "pkgCheckSummary": "Packages: {n} published, {m} with updates",
+ "pkgCheckUpdatesList": "Updates: ",
  "pkgUseDedicated": "Dedicated card on its page",
  "showPw": "Show",
  "hidePw": "Hide",
