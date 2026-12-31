@@ -105,6 +105,7 @@ usage(){ cat <<'EOF'
   uninstall-core --confirm [--purge-config --confirm-purge-config]
                          删内核（保留配置；连配置删要再单独确认）
   update-subscription    拉订阅生成配置（剥掉订阅里的控制器/端口设置）
+  clear-subscription --confirm  删订阅链接与订阅节点（手动单节点保留）
   start --confirm        启动内核（须已 enable+已装+有配置）
   stop                   停止内核
   proxies                节点/策略组列表（external-controller API）
@@ -147,7 +148,10 @@ mask_url(){ u="$1"; [ -n "$u" ] || { echo none; return; }
   printf '%s://***…%s（已存，掩码）\n' "$scheme" "$tail4"; }
 ensure_ctl_key(){ s="$(cfg_get ctl_key '')"
   if [ -z "$s" ]; then
-    s="$(head -c 18 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+    # busybox 常没 od：hexdump/openssl/md5sum 逐个兜底，别用时间+pid 弱随机
+    s="$(head -c 18 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"' 2>/dev/null)"
+    [ -n "$s" ] || s="$(openssl rand -hex 18 2>/dev/null)"
+    [ -n "$s" ] || s="$(head -c 32 /dev/urandom 2>/dev/null | md5sum 2>/dev/null | awk '{print $1}')"
     [ -n "$s" ] || s="rr$(date +%s)$$"
     cfg_set ctl_key "$s"; fi; echo "$s"; }
 api(){ # api <方法> <路径> [body]；走回环控制器+secret
@@ -197,9 +201,19 @@ NODES_FILE="$CONFIG_DIR/clash-card-nodes.conf"
 b64d(){ v="$(printf '%s' "$1" | tr '_-' '/+' | tr -d ' \n')"
   pad=$(( (4 - ${#v} % 4) % 4 )); i=0; while [ $i -lt $pad ]; do v="$v="; i=$((i+1)); done
   printf '%s' "$v" | base64 -d 2>/dev/null; }
-urldec(){ printf '%s' "$1" | sed 's/%20/ /g; s/%2F/\//g; s/%3A/:/g; s/%40/@/g; s/+/ /g'; }
-qget(){ # qget <query> <key>
-  printf '%s' "$1" | tr '&' '\n' | sed -n "s/^$2=//p" | head -n 1; }
+urldec(){ # 百分号解码（含 UTF-8 节点名）：awk 逐字节还原，dash/busybox 都通
+  printf '%s' "$1" | sed 's/+/ /g' | awk '
+    BEGIN{ for(i=0;i<16;i++){ h[sprintf("%x",i)]=i; h[sprintf("%X",i)]=i } }
+    { s=$0; out=""
+      while(match(s,/%[0-9A-Fa-f][0-9A-Fa-f]/)){
+        out=out substr(s,1,RSTART-1)
+        hex=substr(s,RSTART+1,2)
+        out=out sprintf("%c", h[substr(hex,1,1)]*16+h[substr(hex,2,1)])
+        s=substr(s,RSTART+3) }
+      printf "%s", out s }'; }
+qget(){ # qget <query> <key>；值做 URL 解码（path/host/alpn 常见 %2F 等）
+  v="$(printf '%s' "$1" | tr '&' '\n' | sed -n "s/^$2=//p" | head -n 1)"
+  printf '%s' "$v" | sed 's/%2F/\//g; s/%2f/\//g; s/%3F/?/g; s/%3f/?/g; s/%3D/=/g; s/%3d/=/g; s/%26/\&/g; s/%2C/,/g; s/%2c/,/g; s/%20/ /g; s/+/ /g'; }
 node_save(){ # name type server port secret extra
   case "$1" in ''|*'|'*) echo "节点名不能为空/不能带 |" >&2; return 2;; esac
   case "$4" in ''|*[!0-9]*) echo "端口不对：$4（要数字）" >&2; return 2;; esac
@@ -246,9 +260,17 @@ parse_link(){ link="$1"; scheme="${link%%://*}"; rest="${link#*://}"
         vless) extra="uuid=1${extra:+;$extra}"
           flow="$(qget "$query" flow)"; [ -n "$flow" ] && extra="$extra;flow=$flow"
           pbk="$(qget "$query" pbk)"; [ -n "$pbk" ] && extra="$extra;reality-pbk=$pbk;reality-sid=$(qget "$query" sid)"
-          [ "$(qget "$query" security)" = "tls" ] && extra="$extra;tls=true"
+          case "$(qget "$query" security)" in tls|reality) extra="$extra;tls=true";; esac
+          [ "$(qget "$query" type)" = "ws" ] && extra="$extra;network=ws;ws-path=$(qget "$query" path);ws-host=$(qget "$query" host)"
+          [ "$(qget "$query" type)" = "grpc" ] && extra="$extra;network=grpc;grpc-service=$(qget "$query" serviceName)"
+          alpn="$(qget "$query" alpn)"; [ -n "$alpn" ] && extra="$extra;alpn=$alpn"
+          fp="$(qget "$query" fp)"; [ -n "$fp" ] && extra="$extra;fingerprint=$fp"
+          case "$(qget "$query" insecure)$(qget "$query" allowInsecure)" in *1*|*true*) extra="$extra;skip-cert-verify=true";; esac
           node_save "${name:-vless-$server}" vless "$server" "$port" "$cred" "$extra" ;;
-        trojan) node_save "${name:-trojan-$server}" trojan "$server" "$port" "$cred" "$extra" ;;
+        trojan) [ "$(qget "$query" type)" = "ws" ] && extra="${extra:+$extra;}network=ws;ws-path=$(qget "$query" path);ws-host=$(qget "$query" host)"
+          alpn="$(qget "$query" alpn)"; [ -n "$alpn" ] && extra="${extra:+$extra;}alpn=$alpn"
+          case "$(qget "$query" insecure)$(qget "$query" allowInsecure)" in *1*|*true*) extra="${extra:+$extra;}skip-cert-verify=true";; esac
+          node_save "${name:-trojan-$server}" trojan "$server" "$port" "$cred" "$extra" ;;
         hysteria2|hy2) obfs="$(qget "$query" obfs-password)"
           [ -n "$obfs" ] && extra="${extra:+$extra;}obfs=salamander;obfs-password=$obfs"
           node_save "${name:-hy2-$server}" hysteria2 "$server" "$port" "$cred" "$extra" ;;
@@ -275,7 +297,13 @@ node_yaml(){ # 输出全部手动节点的 proxies 条目
               sni) [ -n "$v" ] && printf '    servername: %s\n' "$v" ;;
               flow) [ -n "$v" ] && printf '    flow: %s\n' "$v" ;;
               network) printf '    network: %s\n' "$v" ;;
-              ws-path) printf '    ws-opts:\n      path: "%s"\n' "$v" ;;
+              ws-path) printf '    ws-opts:\n      path: "%s"\n' "$v"
+                wh="$(printf '%s' "$extra" | tr ';' '\n' | sed -n 's/^ws-host=//p')"
+                [ -n "$wh" ] && printf '      headers:\n        Host: %s\n' "$wh" ;;
+              grpc-service) printf '    grpc-opts:\n      grpc-service-name: "%s"\n' "$v" ;;
+              alpn) [ -n "$v" ] && printf '    alpn: [%s]\n' "$(printf '%s' "$v" | sed 's/,/, /g')" ;;
+              fingerprint) [ -n "$v" ] && printf '    client-fingerprint: %s\n' "$v" ;;
+              skip-cert-verify) [ "$v" = true ] && printf '    skip-cert-verify: true\n' ;;
               reality-pbk) printf '    reality-opts:\n      public-key: "%s"\n' "$v" ;;
               reality-sid) [ -n "$v" ] && printf '      short-id: "%s"\n' "$v" ;;
             esac; done ;;
@@ -297,13 +325,14 @@ node_yaml(){ # 输出全部手动节点的 proxies 条目
     esac
   done < "$NODES_FILE"; }
 node_names(){ [ -f "$NODES_FILE" ] && cut -d'|' -f1 "$NODES_FILE" | grep -v '^$'; }
+join_csv(){ tr '\n' ',' | sed 's/,$//'; } # busybox 常没 paste
 build_config(){ # 头+订阅体(剥端口)+手动节点合并进 proxies 与策略组
   mkdir -p "$WORK"; chmod 700 "$WORK" 2>/dev/null || true
   body="$WORK/subscription.yaml"
   { gen_header
     if [ -f "$body" ]; then
       # 手动节点插入 proxies: 段头，名字并入 flow 风格策略组的 proxies 列表
-      names="$(node_names | paste -sd, - 2>/dev/null)"
+      names="$(node_names | join_csv)"
       awk -v names="$names" '
         /^proxies:/ && !done { print; done=1; while ((getline line < "/dev/stdin") > 0) print line; next }
         { print }' "$body" <<EOF2
@@ -313,12 +342,12 @@ EOF2
     else
       echo "proxies:"; node_yaml
       echo "proxy-groups:"
-      printf '  - {name: PROXY, type: select, proxies: [%s]}\n' "$(node_names | paste -sd, -)"
+      printf '  - {name: PROXY, type: select, proxies: [%s]}\n' "$(node_names | join_csv)"
       echo "rules:"; echo "  - MATCH,PROXY"
     fi
   } > "$CFG_YAML.tmp.$$"
   # flow 风格策略组并入手动节点名（同组可选）
-  names="$(node_names | paste -sd, - 2>/dev/null)"
+  names="$(node_names | join_csv)"
   if [ -n "$names" ] && [ -f "$body" ]; then
     awk -v names="$names" '/proxies: \[/ && /proxy-groups|name:/ {
         sub(/\]}/, ", " names "]}"); sub(/\]$/, ", " names "]") } { print }' \
@@ -341,8 +370,17 @@ do_update_sub(){ url="$(cfg_get subscription '')"
   if ! grep -qE '^(proxies|proxy-groups|proxy-providers):' "$tmp"; then
     rm -f "$tmp"; echo "订阅内容不像 Clash 配置（没 proxies/proxy-groups），没覆盖旧配置。" >&2; return 1; fi
   [ -f "$CFG_YAML" ] && cp "$CFG_YAML" "$CFG_YAML.bak" && chmod 600 "$CFG_YAML.bak"
-  # 剥掉订阅自带的端口/控制器/secret/bind，防止把代理口开到公网
-  grep -vE '^(mixed-port|port|socks-port|redir-port|tproxy-port|allow-lan|bind-address|external-controller|external-ui|secret|mode|log-level|ipv6|unified-delay|tcp-concurrent|geodata-mode|geo-auto-update):' "$tmp" > "$WORK/subscription.yaml"
+  # 剥掉订阅自带的端口/控制器/secret/bind，防止把代理口开到公网；
+  # 整段剥 tun/dns/listeners/sniffer/profile 等：dns 会抢 53 端口、
+  # listeners 会另开入站口，tun/sniffer/profile 与生成头重复键。
+  # 只留 proxies/proxy-groups/rules/rule-providers 等节点与规则段。
+  awk '
+    /^[A-Za-z][A-Za-z0-9_-]*:/ {
+      key=$0; sub(/:.*/, "", key)
+      skip = (key ~ /^(mixed-port|port|socks-port|redir-port|tproxy-port|allow-lan|bind-address|external-controller|external-controller-cors|external-ui|external-ui-url|external-ui-name|secret|mode|log-level|ipv6|unified-delay|tcp-concurrent|geodata-mode|geo-auto-update|geox-url|find-process-mode|keep-alive-interval|keep-alive-idle|test-url|tun|dns|listeners|sniffer|profile|experimental|authentication|skip-auth-prefixes|hosts)$/)
+    }
+    !skip { print }
+  ' "$tmp" > "$WORK/subscription.yaml"
   chmod 600 "$WORK/subscription.yaml"; rm -f "$tmp"
   build_config quiet
   state_set last_update "$(now_str)"; state_set last_result ok
@@ -382,9 +420,9 @@ do_start(){ [ "${1:-}" = "--confirm" ] || { echo "start 要 --confirm（启动�
   if [ "$(cfg_get core mihomo-slim)" = "sing-box-slim" ]; then
     [ -s "$NODES_FILE" ] || { echo "sing-box 不吃 Clash 订阅 YAML：先加单节点（add-link/add-node）再 start，或切回 mihomo 用订阅。" >&2; return 1; }
     build_singbox_config || return 1
-    nohup "$b" run -c "$WORK/sing-box.json" >> "$LOG_FILE" 2>&1 &
+    ( trap '' HUP; exec "$b" run -c "$WORK/sing-box.json" ) >> "$LOG_FILE" 2>&1 < /dev/null & # busybox 常没 nohup/setsid
   else
-    nohup "$b" -d "$WORK" -f "$CFG_YAML" >> "$LOG_FILE" 2>&1 &
+    ( trap '' HUP; exec "$b" -d "$WORK" -f "$CFG_YAML" ) >> "$LOG_FILE" 2>&1 < /dev/null &
   fi
   echo $! > "$WORK/core.pid"; sleep 1
   if [ -n "$(core_pid)" ]; then echo "代理内核已启动 pid=$(core_pid)（代理口 $([ "$(cfg_get allow_lan 0)" = 1 ] && echo 局域网 || echo 回环)，控制器 127.0.0.1:$(cfg_get controller_port 9090)）。"
@@ -535,10 +573,10 @@ case "${1:-status}" in
     echo "core=$(cfg_get core none)"; echo "core_version=$(cfg_get core_version none)"
     echo "core_arch=$(cfg_get core_arch none)"; echo "core_dir=$(cfg_get core_dir /data/clash-bin)"
     echo "controller=127.0.0.1:$(cfg_get controller_port 9090)"
-    if [ -f "$NODES_FILE" ]; then echo "manual_nodes=$(cut -d'|' -f1 "$NODES_FILE" | paste -sd, -)"
+    if [ -f "$NODES_FILE" ]; then echo "manual_nodes=$(cut -d'|' -f1 "$NODES_FILE" | join_csv)"
     else echo "manual_nodes="; fi
     if [ -f "$WORK/subscription.yaml" ]; then
-      echo "sub_nodes=$(grep -E '^[[:space:]]*-?[[:space:]]*name:' "$WORK/subscription.yaml" | sed -E 's/^[[:space:]]*-?[[:space:]]*name:[[:space:]]*//; s/^["'\'']//; s/["'\'']$//' | head -n 50 | paste -sd, -)"
+      echo "sub_nodes=$(grep -E '^[[:space:]]*-?[[:space:]]*name:' "$WORK/subscription.yaml" | sed -E 's/^[[:space:]]*-?[[:space:]]*name:[[:space:]]*//; s/^["'\'']//; s/["'\'']$//' | head -n 50 | join_csv)"
     else echo "sub_nodes="; fi
     echo "api=$([ -n "$p" ] && api_ok && echo reachable || echo unreachable)"
     [ -n "$b" ] || echo "hint=未安装内核：install-core --confirm 从 RuiNyanRouter-Extras 按需拉精简版（镜像优先+sha256），或自备完整版 set bin。" ;;
@@ -563,6 +601,9 @@ case "${1:-status}" in
   install-core) shift; do_install_core "$@" ;;
   uninstall-core) shift; do_uninstall_core "$@" ;;
   update-subscription) do_update_sub ;;
+  clear-subscription) [ "${2:-}" = "--confirm" ] || { echo "clear-subscription 要 --confirm（删订阅链接与订阅节点，手动节点保留）。" >&2; exit 2; }
+    cfg_set subscription ""; rm -f "$WORK/subscription.yaml" "$CFG_YAML.bak"
+    build_config quiet; echo "订阅已删（链接与订阅节点清掉），手动单节点保留，配置已按单节点重建。" ;;
   start) shift; do_start "$@" ;;
   stop) do_stop ;;
   proxies) if api_ok; then api GET /proxies | head -c 8000; echo

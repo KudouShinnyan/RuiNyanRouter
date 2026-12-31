@@ -2076,6 +2076,15 @@ mixed-port: 1080
 allow-lan: true
 external-controller: 0.0.0.0:9999
 secret: 'abc'
+tun:
+  enable: true
+dns:
+  enable: true
+  listen: 0.0.0.0:53
+listeners:
+  - {name: SS-IN, type: shadowsocks, listen: '::', port: 10000, password: placeholder}
+sniffer:
+  enable: true
 proxies:
   - {name: node-a, type: direct}
 proxy-groups:
@@ -2112,6 +2121,10 @@ grep -q 'external-controller: 127.0.0.1:' "$CL_T/state/clash-card/config.yaml" \
   && ! grep -q "secret: 'abc'" "$CL_T/state/clash-card/config.yaml" \
   && grep -q 'bind-address: .127.0.0.1.' "$CL_T/state/clash-card/config.yaml" \
   && grep -q 'tun:' "$CL_T/state/clash-card/config.yaml" \
+  && [ "$(grep -c '^tun:' "$CL_T/state/clash-card/config.yaml")" = "1" ] \
+  && ! grep -q '^dns:' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q '^listeners:' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q '0.0.0.0:53' "$CL_T/state/clash-card/config.yaml" \
   && [ "$(stat -c %a "$CL_T/state/clash-card/config.yaml" 2>/dev/null || stat -f %Lp "$CL_T/state/clash-card/config.yaml")" = "600" ] \
   && ok "clash 生成配置剥订阅端口/控制器回环/精简头/600" || bad "clash 生成配置剥订阅端口/控制器回环/精简头/600"
 clash_run start --confirm >/dev/null 2>&1; [ $? -ne 0 ] \
@@ -2160,6 +2173,20 @@ clash_run rename-node ss-node ss-renamed >/dev/null \
   && clash_run remove-node ss-renamed >/dev/null \
   && ! clash_run list-nodes | grep -q 'ss-renamed' \
   && ok "clash 节点改名/删除" || bad "clash 节点改名/删除"
+clash_run add-link 'vless://00000000-0000-4000-8000-000000000009@example.com:443?security=tls&type=ws&path=%2Fws%3Fed%3D2048&host=cdn.example.com&sni=cdn.example.com&alpn=http%2F1.1&fp=chrome&insecure=1#vl-ws' >/dev/null
+grep -q 'network: ws' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'path: "/ws?ed=2048"' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'Host: cdn.example.com' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'client-fingerprint: chrome' "$CL_T/state/clash-card/config.yaml" \
+  && grep -q 'skip-cert-verify: true' "$CL_T/state/clash-card/config.yaml" \
+  && ok "clash vless+ws 单节点字段齐全" || bad "clash vless+ws 单节点字段齐全"
+clash_run clear-subscription --confirm >/dev/null
+out="$(clash_run status)"
+echo "$out" | grep -q '^subscription=none' && echo "$out" | grep -q '^sub_nodes=$' \
+  && echo "$out" | grep -q 'vl-ws' \
+  && grep -q 'name: "vl-ws"' "$CL_T/state/clash-card/config.yaml" \
+  && ! grep -q 'node-a' "$CL_T/state/clash-card/config.yaml" \
+  && ok "clash 删订阅保留手动单节点" || bad "clash 删订阅保留手动单节点"
 clash_run delay vl-node >/dev/null && grep -q '/proxies/vl-node/delay' "$CL_T/api.log" \
   && ok "clash 节点测延迟走 API" || bad "clash 节点测延迟走 API"
 grep -q 'add-link' "$ROOT/tools/web-ui/www/index.html" \

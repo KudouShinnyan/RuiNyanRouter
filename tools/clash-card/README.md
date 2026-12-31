@@ -27,7 +27,9 @@ Clash/mihomo 的轻量管理层，参考 Tailscale 卡片的包装模式：状�
   external-controller 只绑回环。
 - **不开公网代理口**：external-controller 只绑 `127.0.0.1`，
   secret 本地随机生成存配置 600；订阅配置里自带的端口/控制器/
-  secret/bind 设置在生成时剥掉，换成我们管的头。代理口默认只绑
+  secret/bind 设置在生成时剥掉，tun/dns/listeners/sniffer/
+  profile 等整段也剥（dns 会抢 53、listeners 会另开入站口），
+  只留节点/策略组/规则段，换成我们管的头。代理口默认只绑
   回环，`set allow-lan on` 才绑局域网（明说靠防火墙挡公网、
   别做端口转发暴露它）。
 
