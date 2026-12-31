@@ -825,5 +825,7 @@
  "bmRestore": "この件を復元",
  "bmPrune": "超過分を整理",
  "bmAutoOn": "自動整理オン",
- "bmAutoOff": "自動整理オフ"
+ "bmAutoOff": "自動整理オフ",
+ "pkgUseRun": "1回実行",
+ "pkgUseDedicated": "専用カードは各ページ"
 }

@@ -825,5 +825,7 @@
  "bmRestore": "還原該份",
  "bmPrune": "清理超出份數",
  "bmAutoOn": "開自動清理",
- "bmAutoOff": "關自動清理"
+ "bmAutoOff": "關自動清理",
+ "pkgUseRun": "執行一次",
+ "pkgUseDedicated": "專屬卡在對應頁"
 }

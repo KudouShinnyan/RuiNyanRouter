@@ -1013,7 +1013,7 @@ case "$action" in
                     qos:enable|qos:disable|usb-share:enable|usb-share:samba|usb-share:ftp|\
                     vpn-client:enable|vpn-client:up|vpn-client:down|vpn-client:openvpn|\
                     clash-card:enable|clash-card:start|clash-card:install-core|clash-card:uninstall-core|\
-                    extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|\
+                    extras:enable|extras:install|extras:uninstall|extras:check-updates|extras:use-start|extras:use-stop|extras:use-run|\
                     device-control:limit|device-control:unblock|\
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
@@ -1188,7 +1188,7 @@ case "$action" in
                     extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
                     extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
-                    extras:use-start|extras:use-stop|extras:use-status) set -- "$top" "$a1" ;;
+                    extras:use-start|extras:use-stop|extras:use-status|extras:use-run) set -- "$top" "$a1" ;;
                     git-sync:enable|git-sync:disable|git-sync:preview|git-sync:push|git-sync:pull-preview|\
                     cloud-sync:enable|cloud-sync:disable|cloud-sync:upload|cloud-sync:download-preview|\
                     cert-manager:enable|cert-manager:disable|cert-manager:check|cert-manager:renew|\

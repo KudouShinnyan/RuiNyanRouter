@@ -2453,7 +2453,8 @@ assert '<details class="notify-group card" id="notify-details"><summary>' in s
 assert 'notifyExpand' in s and 'notify-enabled-count' in s
 assert s.index('id="cards-config"') < s.index('id="notify-details"') < s.index('id="rr-uninstall"') < s.index('data-i18n="aboutTitle"')
 assert s.index('id="tg-enabled"') < s.index('id="em-enabled"') < s.index('id="wc-enabled"') < s.index('id="wh-enabled"')
-assert 'tools:["genshin-helper"' in s and 'devices:["device-watch","topology","wol"' in s
+assert 'tools:["genshin-helper"' in s and 'devices:["topology","device-watch","wol"' in s
+assert '"qbittorrent-nox":"files"' in s and 'PKG_DEDICATED' in s and 'PKG_ONESHOT' in s and 'use-run' in s
 assert '["pkgGroupTools",["opkg","mihoyo-helper"' in s
 PYEOF
 # opkg 服务 + 统一自启 + 任务管理器

@@ -832,5 +832,7 @@
  "bmRestore": "Restore item",
  "bmPrune": "Prune excess",
  "bmAutoOn": "Auto-clean on",
- "bmAutoOff": "Auto-clean off"
+ "bmAutoOff": "Auto-clean off",
+ "pkgUseRun": "Run once",
+ "pkgUseDedicated": "Dedicated card on its page"
 }

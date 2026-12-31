@@ -46,7 +46,7 @@ usage() { cat <<EOF
   uninstall <组件> --confirm [--purge-config --confirm-purge-config]
                          删除组件（闪存/RAM 都一样）；默认保留配置，
                          连配置一起删要再单独确认
-  use-start|use-stop|use-status <组件>  已装组件通用启停/状态（pidfile+日志）
+  use-start|use-stop|use-status|use-run <组件>  通用启停/状态/一次性运行（专属卡组件不裸跑）
 组件：$COMPONENTS
 成品在 RuiNyanRouter-Extras Releases；没发布的组件会明说还没出包。
 装到 $EXTRAS_DIR/<组件>/，本卡不自动启动组件。
@@ -224,6 +224,8 @@ pkg_bin() { # <comp> -> 可执行路径
 }
 do_use() { action="$1"; comp="${2:-}"
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
+    case "$comp" in clash-mihomo|sing-box|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay)
+        [ "$action" = "use-status" ] || { echo "$comp 有专属卡（代理/工具/网络页），不在这里裸跑二进制，去专属卡操作。" >&2; return 1; } ;; esac
     [ -n "$(cfg_get "installed_$comp" '')" ] || { echo "$comp 还没装，先在软件包里装。" >&2; return 1; }
     mkdir -p "$STATE_DIR/extras" 2>/dev/null || true
     pidfile="$STATE_DIR/extras/$comp.pid"; logfile="$STATE_DIR/extras/$comp.log"
@@ -245,6 +247,16 @@ do_use() { action="$1"; comp="${2:-}"
             else
                 echo "$comp 启动后退出了，看日志尾巴：" >&2; tail -n 10 "$logfile" >&2; return 1
             fi ;;
+        use-run)
+            bin="$(pkg_bin "$comp")" || { echo "$comp 找不到可执行文件，没运行。" >&2; return 1; }
+            case "$comp" in
+                router-diag) "$bin" diagnose 2>&1 | head -n 60 ;;
+                smartmontools) "$bin" --scan 2>&1 | head -n 30; [ -x "$(dirname "$bin")/smartctl" ] && "$(dirname "$bin")/smartctl" --scan 2>&1 | head -n 30 ;;
+                hdparm) "$bin" --help 2>&1 | head -n 20 ;;
+                wireguard-tools) "$bin" --help 2>&1 | head -n 20 ;;
+                tcpdump) "$bin" --version 2>&1 | head -n 5 ;;
+                *) "$bin" --help 2>&1 | head -n 30 ;;
+            esac ;;
         use-stop)
             if [ "$running" = 1 ]; then kill "$pid" 2>/dev/null; rm -f "$pidfile"; echo "$comp 已停";
             else echo "$comp 本来就没在跑"; fi ;;
@@ -277,7 +289,7 @@ case "${1:-status}" in
         echo "最新版读 check-updates 缓存；没出包不给安装。" ;;
     check-updates) do_check_updates ;;
     install) shift; do_install "$@" ;;
-    use-start|use-stop|use-status) do_use "$1" "${2:-}" ;;
+    use-start|use-stop|use-status|use-run) do_use "$1" "${2:-}" ;;
     uninstall) shift; do_uninstall "$@" ;;
     boot|tick)
         # 开机恢复 ram 模式：文件不在了就重新下载校验；失败明说，不假装运行
