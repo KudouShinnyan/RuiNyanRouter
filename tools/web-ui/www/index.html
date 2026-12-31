@@ -217,6 +217,13 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div>
 </div>
 
+<details class="notify-group card" id="ssh-guide"><summary><b>怎么开 SSH（小米 / Padavan / OpenWrt / 极路由 / 通用 Linux）</b> <span class="muted">点击展开</span></summary>
+<details><summary>小米 AX3000T 原厂（XMiR-Patcher）</summary><p class="muted">下载 XMiR-Patcher（GitHub 搜 openwrt-xiaomi/xmir-patcher）运行 run.bat/run.sh；IP 非默认先选 1 改 IP；选 2 输入后台密码临时开 SSH；选 6 固化；ssh root@192.168.31.1，密码默认 root。WinSCP 选 SCP。</p></details>
+<details><summary>Padavan（老毛子）</summary><p class="muted">后台（常见 192.168.123.1）系统管理 → 服务 → 启用 SSH 服务（22），保存应用；ssh root@192.168.123.1，密码为后台管理员密码。持久目录常用 /etc/storage。</p></details>
+<details><summary>OpenWrt</summary><p class="muted">默认已开 dropbear（LAN 22），先在 LuCI 系统 → 管理权设 root 密码；没开在同页 SSH 访问启用，或 /etc/init.d/dropbear enable &amp;&amp; /etc/init.d/dropbear start；ssh root@192.168.1.1。不要开放到 WAN。</p></details>
+<details><summary>极路由（HiWiFi）</summary><p class="muted">用 hiwifi-ssh-launcher（GitHub 搜 imcdd/hiwifi-ssh-launcher）填路由器 IP（默认 192.168.199.1）临时打开 22（约5分钟，固件太旧先升官方 1.4.x）；马上 ssh root@192.168.199.1，密码为后台密码，老 dropbear 加 -oKexAlgorithms=+diffie-hellman-group14-sha1 -oHostKeyAlgorithms=+ssh-rsa。长期用往 /etc/rc.local 加 dropbear -p 1022 一行重启后连 1022。</p></details>
+<details><summary>通用 Linux</summary><p class="muted">Debian/Ubuntu：sudo apt install openssh-server &amp;&amp; sudo systemctl enable --now ssh；防火墙放行 22；ssh 用户@IP，公钥放 ~/.ssh/authorized_keys（700/600）。</p></details>
+<p class="muted">开 SSH 风险自担，不要把 22 端口映射到公网。</p></details>
 <div id="cards-config"></div>
 <details class="notify-group card" id="notify-details"><summary><b data-i18n="notify">提醒通道</b> <span class="muted" data-i18n="notifyExpand">点击展开</span> <span class="badge off" id="notify-enabled-count"></span></summary>
 <p class="muted" data-i18n="notifyNote">默认全关。密钥只存路由器本地（600），页面只显示掩码；密钥框留空=不改。先保存，再点测试发送，通了打开开关再保存一次。</p>
