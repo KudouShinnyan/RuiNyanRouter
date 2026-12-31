@@ -172,12 +172,15 @@ gen_config(){ # 按当前 core+node 生成配置到 $WORK，打印路径
   case "$core" in
   xray)
     out="$WORK/xray.json"
+    # 现行 xray slim 移除了 settings.vnext/servers 数组，扁平 settings
     case "$type" in
-      ss) ob="{\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"method\":\"$(json_esc "$(extra_get "$extra" cipher)")\",\"password\":\"$(json_esc "$secret")\"}]}}" ;;
-      vmess) ob="{\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"users\":[{\"id\":\"$(json_esc "$secret")\",\"alterId\":$(extra_get "$extra" alterId | grep -E '^[0-9]+$' || echo 0),\"security\":\"auto\"}]}]}}" ;;
+      ss) cipher="$(extra_get "$extra" cipher)"; [ -n "$cipher" ] || cipher="aes-128-gcm"
+        ob="{\"protocol\":\"shadowsocks\",\"settings\":{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"method\":\"$(json_esc "$cipher")\",\"password\":\"$(json_esc "$secret")\"}}" ;;
+      vmess) aid="$(extra_get "$extra" alterId)"; case "$aid" in ''|*[!0-9]*) aid=0;; esac
+        ob="{\"protocol\":\"vmess\",\"settings\":{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"id\":\"$(json_esc "$secret")\",\"alterId\":$aid,\"security\":\"auto\"}}" ;;
       vless) flow="$(extra_get "$extra" flow)"
-        ob="{\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"users\":[{\"id\":\"$(json_esc "$secret")\",\"encryption\":\"none\"${flow:+,\"flow\":\"$(json_esc "$flow")\"}}]}]}}" ;;
-      trojan) ob="{\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"password\":\"$(json_esc "$secret")\"}]}}" ;;
+        ob="{\"protocol\":\"vless\",\"settings\":{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"id\":\"$(json_esc "$secret")\",\"encryption\":\"none\"${flow:+,\"flow\":\"$(json_esc "$flow")\"}}}" ;;
+      trojan) ob="{\"protocol\":\"trojan\",\"settings\":{\"address\":\"$(json_esc "$server")\",\"port\":$port,\"password\":\"$(json_esc "$secret")\"}}" ;;
     esac
     net="$(extra_get "$extra" network)"; [ -n "$net" ] || net="tcp"
     stream="\"network\":\"$net\""
@@ -187,7 +190,19 @@ gen_config(){ # 按当前 core+node 生成配置到 $WORK，打印路径
     if [ "$tls" = "reality" ]; then
       stream="$stream,\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"$(json_esc "$sni")\",\"fingerprint\":\"$(json_esc "$(extra_get "$extra" fp)")\",\"publicKey\":\"$(json_esc "$(extra_get "$extra" pbk)")\",\"shortId\":\"$(json_esc "$(extra_get "$extra" sid)")\"}"
     elif [ "$tls" = "true" ] || [ "$type" = "trojan" ]; then
-      stream="$stream,\"security\":\"tls\",\"tlsSettings\":{\"serverName\":\"$(json_esc "$sni")\",\"allowInsecure\":$insecure}"
+      # 现行 xray slim 移除了 allowInsecure：insecure 节点不再写该字段
+      # （自签证书节点需 pinnedPeerCertSha256，本卡暂不生成，明说不假装）
+      stream="$stream,\"security\":\"tls\",\"tlsSettings\":{\"serverName\":\"$(json_esc "$sni")\""
+      alpn="$(extra_get "$extra" alpn)"
+      if [ -n "$alpn" ]; then
+        alpn_json=""; oldifs="$IFS"; IFS=','
+        for a in $alpn; do [ -n "$a" ] && alpn_json="${alpn_json:+$alpn_json,}\"$(json_esc "$a")\""; done
+        IFS="$oldifs"
+        [ -n "$alpn_json" ] && stream="$stream,\"alpn\":[$alpn_json]"
+      fi
+      fp="$(extra_get "$extra" fp)"
+      [ -n "$fp" ] && stream="$stream,\"fingerprint\":\"$(json_esc "$fp")\""
+      stream="$stream}"
     fi
     # 把 streamSettings 拼进 outbound（去掉末尾 }} 再补）
     ob="${ob%\}},\"streamSettings\":{$stream}}"

@@ -2645,7 +2645,35 @@ sp_run status | grep -q 'enabled=0' && sp_run enable >/dev/null \
   && grep -q '"tool-single-proxy"' tools/web-ui/www/lang/zh-TW.json \
   && grep -q 'single-proxy' README.md && grep -q 'single-proxy' docs/tools-status.md \
   && ok "单节点代理卡/兼容矩阵/使用卡去重复/通用默认参数" || bad "单节点代理卡/使用卡审计"
+# xray 扁平 settings: 现行 slim 移除 vnext/servers/allowInsecure,生成不得再用
+sp_run enable >/dev/null \
+  && sp_run add-link 'vless://11111111-2222-3333-4444-555555555555@cdn.example.com:443?security=tls&type=ws&path=%2Fws%3Fed%3D2048&host=cdn.example.com&sni=cdn.example.com&alpn=http%2F1.1&fp=chrome&insecure=1#vl-ed' >/dev/null \
+  && sp_run set core xray >/dev/null && sp_run start --confirm >/dev/null \
+  && grep -q '"settings":{"address":"cdn.example.com","port":443,"id":' "$SP_T/state/single-proxy/xray.json" \
+  && ! grep -q 'vnext' "$SP_T/state/single-proxy/xray.json" \
+  && ! grep -q '"servers"' "$SP_T/state/single-proxy/xray.json" \
+  && ! grep -q 'allowInsecure' "$SP_T/state/single-proxy/xray.json" \
+  && grep -q '"path":"/ws?ed=2048"' "$SP_T/state/single-proxy/xray.json" \
+  && grep -q '"alpn":\["http/1.1"\]' "$SP_T/state/single-proxy/xray.json" \
+  && grep -q '"fingerprint":"chrome"' "$SP_T/state/single-proxy/xray.json" \
+  && sp_run stop >/dev/null && sp_run disable >/dev/null \
+  && ok "xray 扁平settings/无vnext-servers-allowInsecure/ed原样" || bad "xray 扁平settings"
 rm -rf "$SP_T"
+# sing-box 配置生成: vless/vmess/trojan tls+ws transport+ed 早数据拆分
+clash_run set core sing-box-slim >/dev/null && clash_run enable >/dev/null
+clash_run start --confirm >/dev/null 2>&1
+grep -q '"max_early_data":2048' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"early_data_header_name":"Sec-WebSocket-Protocol"' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"path":"/ws"' "$CL_T/state/clash-card/sing-box.json" \
+  && ! grep -q 'ed=2048' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"server_name":"cdn.example.com"' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"utls":{"enabled":true,"fingerprint":"chrome"}' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"insecure":true' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"transport":{"type":"ws"' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"type":"trojan"' "$CL_T/state/clash-card/sing-box.json" \
+  && grep -q '"type":"vmess"' "$CL_T/state/clash-card/sing-box.json" \
+  && ok "sing-box tls/ws/ed早数据拆分生成" || bad "sing-box tls/ws/ed生成"
+clash_run disable >/dev/null 2>&1; clash_run set core mihomo-slim >/dev/null
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

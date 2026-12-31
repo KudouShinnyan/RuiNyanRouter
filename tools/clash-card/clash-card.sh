@@ -386,6 +386,64 @@ do_update_sub(){ url="$(cfg_get subscription '')"
   state_set last_update "$(now_str)"; state_set last_result ok
   echo "订阅已更新，配置已生成（控制器回环+secret，订阅端口已剥，手动节点已合并同组）。" ; }
 json_esc(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+xget(){ printf '%s\n' "$1" | tr ';' '\n' | sed -n "s/^$2=//p" | head -n 1; }
+sb_alpn_json(){ # 逗号分隔 -> JSON 数组
+  printf '['; first_a=1
+  oldifs="$IFS"; IFS=','
+  for a in $1; do [ -n "$a" ] || continue
+    [ "$first_a" = 1 ] || printf ','; first_a=0
+    printf '"%s"' "$(json_esc "$a")"
+  done
+  IFS="$oldifs"; printf ']'; }
+sb_tls_json(){ # <extra> <server> <force 0|1>；不需要 tls 时不输出
+  tlsv="$(xget "$1" tls)"; pbk="$(xget "$1" reality-pbk)"
+  if [ "$3" != 1 ] && [ "$tlsv" != true ] && [ -z "$pbk" ]; then return 0; fi
+  sni="$(xget "$1" sni)"; [ -n "$sni" ] || sni="$2"
+  printf ',"tls":{"enabled":true,"server_name":"%s"' "$(json_esc "$sni")"
+  case "$(xget "$1" skip-cert-verify)$(xget "$1" insecure)" in *true*|*1*)
+    printf ',"insecure":true' ;; esac
+  alpn="$(xget "$1" alpn)"
+  [ -n "$alpn" ] && printf ',"alpn":%s' "$(sb_alpn_json "$alpn")"
+  fp="$(xget "$1" fingerprint)"; [ -n "$fp" ] || fp="$(xget "$1" fp)"
+  [ -n "$fp" ] && printf ',"utls":{"enabled":true,"fingerprint":"%s"}' "$(json_esc "$fp")"
+  if [ -n "$pbk" ]; then
+    printf ',"reality":{"enabled":true,"public_key":"%s"' "$(json_esc "$pbk")"
+    sid="$(xget "$1" reality-sid)"; [ -n "$sid" ] || sid="$(xget "$1" sid)"
+    [ -n "$sid" ] && printf ',"short_id":"%s"' "$(json_esc "$sid")"
+    printf '}'
+  fi
+  printf '}'; }
+sb_transport_json(){ # <extra>；ws（含 ed 早数据拆分）/grpc，其余不输出
+  net="$(xget "$1" network)"
+  case "$net" in
+    ws) wsp="$(xget "$1" ws-path)"; [ -n "$wsp" ] || wsp="/"
+      # sing-box 不吃 path 里的 ?ed=，拆成 max_early_data+早数据头
+      split="$(printf '%s' "$wsp" | awk '{
+        p=$0; ed=""
+        if (match(p, /[?&]ed=[0-9]+/)) {
+          seg=substr(p,RSTART,RLENGTH); ed=substr(seg,5)
+          p=substr(p,1,RSTART-1) substr(p,RSTART+RLENGTH)
+          sub(/^\?/, "?", p); sub(/&$/, "", p); sub(/\?$/, "", p)
+          if (substr(p,length(p))=="?") p=substr(p,1,length(p)-1)
+          if (index(p,"?")==0 && index(seg,"?")==1) { }
+          # ?ed=x&rest 删后剩 &rest，改回 ?rest
+          if (match(p, /&[^&]/) && index(p,"?")==0) sub(/&/, "?", p)
+        }
+        printf "%s\t%s", p, ed }')"
+      clean_path="${split%%	*}"; ed="${split##*	}"
+      [ "$clean_path" = "$split" ] && ed=""
+      [ -n "$clean_path" ] || clean_path="/"
+      printf ',"transport":{"type":"ws","path":"%s"' "$(json_esc "$clean_path")"
+      wh="$(xget "$1" ws-host)"
+      [ -n "$wh" ] && printf ',"headers":{"Host":"%s"}' "$(json_esc "$wh")"
+      case "$ed" in ''|*[!0-9]*) ;;
+        *) printf ',"max_early_data":%s,"early_data_header_name":"Sec-WebSocket-Protocol"' "$ed" ;; esac
+      printf '}' ;;
+    grpc) svc="$(xget "$1" grpc-service)"
+      printf ',"transport":{"type":"grpc"'
+      [ -n "$svc" ] && printf ',"service_name":"%s"' "$(json_esc "$svc")"
+      printf '}' ;;
+  esac; }
 build_singbox_config(){
   mkdir -p "$WORK"; out="$WORK/sing-box.json"; first=1; tags=""
   { printf '{"log":{"level":"info"},"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"%s","listen_port":%s}],"outbounds":[' \
@@ -393,14 +451,34 @@ build_singbox_config(){
     while IFS='|' read -r n t srv port sec extra; do
       [ -n "$n" ] || continue
       [ "$first" = 1 ] || printf ','; first=0
-      tags="$tags\"$n\","
+      tags="$tags\"$(json_esc "$n")\","
       case "$t" in
-        ss) cipher="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^cipher=//p')"
+        ss) cipher="$(xget "$extra" cipher)"
           printf '{"type":"shadowsocks","tag":"%s","server":"%s","server_port":%s,"method":"%s","password":"%s"}' "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "${cipher:-aes-128-gcm}" "$(json_esc "$sec")" ;;
-        vmess|vless) printf '{"type":"%s","tag":"%s","server":"%s","server_port":%s,"uuid":"%s"}' "$t" "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")" ;;
-        trojan|hysteria2) printf '{"type":"%s","tag":"%s","server":"%s","server_port":%s,"password":"%s","tls":{"enabled":true}}' "$t" "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")" ;;
-        tuic) uuid="$(printf '%s\n' "$extra" | tr ';' '\n' | sed -n 's/^uuid=//p')"
-          printf '{"type":"tuic","tag":"%s","server":"%s","server_port":%s,"uuid":"%s","password":"%s","tls":{"enabled":true}}' "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$uuid")" "$(json_esc "$sec")" ;;
+        vmess) aid="$(xget "$extra" alterId)"; case "$aid" in ''|*[!0-9]*) aid=0;; esac
+          printf '{"type":"vmess","tag":"%s","server":"%s","server_port":%s,"uuid":"%s","security":"auto","alter_id":%s' \
+            "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")" "$aid"
+          sb_tls_json "$extra" "$srv" 0; sb_transport_json "$extra"; printf '}' ;;
+        vless) flow="$(xget "$extra" flow)"
+          printf '{"type":"vless","tag":"%s","server":"%s","server_port":%s,"uuid":"%s"' \
+            "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")"
+          [ -n "$flow" ] && printf ',"flow":"%s"' "$(json_esc "$flow")"
+          sb_tls_json "$extra" "$srv" 0; sb_transport_json "$extra"; printf '}' ;;
+        trojan) printf '{"type":"trojan","tag":"%s","server":"%s","server_port":%s,"password":"%s"' \
+            "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")"
+          sb_tls_json "$extra" "$srv" 1; sb_transport_json "$extra"; printf '}' ;;
+        hysteria2) printf '{"type":"hysteria2","tag":"%s","server":"%s","server_port":%s,"password":"%s"' \
+            "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$sec")"
+          sb_tls_json "$extra" "$srv" 1
+          obfs="$(xget "$extra" obfs)"
+          [ -n "$obfs" ] && printf ',"obfs":{"type":"%s","password":"%s"}' \
+            "$(json_esc "$obfs")" "$(json_esc "$(xget "$extra" obfs-password)")"
+          printf '}' ;;
+        tuic) uuid="$(xget "$extra" uuid)"; cc="$(xget "$extra" congestion)"
+          printf '{"type":"tuic","tag":"%s","server":"%s","server_port":%s,"uuid":"%s","password":"%s"' \
+            "$(json_esc "$n")" "$(json_esc "$srv")" "$port" "$(json_esc "$uuid")" "$(json_esc "$sec")"
+          [ -n "$cc" ] && printf ',"congestion_control":"%s"' "$(json_esc "$cc")"
+          sb_tls_json "$extra" "$srv" 1; printf '}' ;;
         *) printf '{"type":"direct","tag":"%s"}' "$(json_esc "$n")" ;;
       esac
     done < "$NODES_FILE"
