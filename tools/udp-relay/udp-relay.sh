@@ -44,6 +44,8 @@ relay_bin() {
     b="$(cfg_get bin '')"
     [ -n "$b" ] && { printf '%s\n' "$b"; return; }
     for c in /data/voice-udp-relay/voice-udp-relay \
+             /data/extras/udp-relay/udp-relay-slim-* \
+             /tmp/extras/udp-relay/udp-relay-slim-* \
              /data/ruinyan-router/udp-relay/udp-relay; do
         [ -x "$c" ] && { printf '%s\n' "$c"; return; }
     done
@@ -56,6 +58,18 @@ token_file() {
     printf '%s\n' "$(dirname "$b")/token"
 }
 relay_addr() { cfg_get addr 127.0.0.1:1056; }
+relay_target() { cfg_get target ''; }  # 空=客户端每连接 AUTH 指定目标(语音模式);非空=固定目标 host:port
+relay_allow() { cfg_get allow ''; }    # 空=不限;非空=逗号分隔目标 IP 前缀白名单
+valid_target() { # host:port,host 为 IP 或域名
+    h="${1%:*}"; port="${1##*:}"
+    case "$port" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || return 1
+    case "$h" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
+    return 0
+}
+relay_env() { # 输出传给二进制的环境赋值(固定目标/白名单;旧二进制忽略不影响语音)
+    printf 'RELAY_TARGET=%s RELAY_ALLOW=%s' "$(relay_target)" "$(relay_allow)"
+}
 relay_pid() {
     b="$(relay_bin)"
     # /proc 扫 cmdline 认二进制路径，不靠 pid 文件（已有部署没 pid 文件）
@@ -63,6 +77,11 @@ relay_pid() {
         [ -r "$p/cmdline" ] || continue
         cmd="$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)"
         case " $cmd " in *" $b "*|*" $b") printf '%s\n' "${p#/proc/}"; return ;; esac
+    done
+}
+extras_bin() {
+    for c in /data/extras/udp-relay/udp-relay-slim-* /tmp/extras/udp-relay/udp-relay-slim-*; do
+        [ -x "$c" ] && { printf '%s\n' "$c"; return; }
     done
 }
 autostart_state() {
@@ -103,7 +122,7 @@ for p in /proc/[0-9]*; do
     cmd="\$(tr '\\0' ' ' < "\$p/cmdline" 2>/dev/null)"
     case " \$cmd " in *" $b "*|*" $b") exit 0 ;; esac
 done
-RELAY_TOKEN="\$(cat "$(token_file)" 2>/dev/null)" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
+RELAY_TOKEN="\$(cat "$(token_file)" 2>/dev/null)" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
 EOF
     chmod 700 "$dir/start.sh"
 }
@@ -133,7 +152,7 @@ do_start() {
     if [ -n "$pid" ]; then echo "UDP 中继已在跑（pid $pid，$(relay_addr)），不重复启。"; return 0; fi
     ensure_token || return 1
     dir="$(dirname "$b")"; mkdir -p "$dir"
-    RELAY_TOKEN="$(cat "$(token_file)")" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
+    RELAY_TOKEN="$(cat "$(token_file)")" RELAY_TARGET="$(relay_target)" RELAY_ALLOW="$(relay_allow)" nohup "$b" "$(relay_addr)" >> "$dir/relay.log" 2>&1 &
     sleep 1
     pid="$(relay_pid)"
     if [ -n "$pid" ]; then
@@ -162,13 +181,20 @@ usage() {
   start|stop          手动启停（stop 后守护 tick 不自动拉回，start 恢复）
   restart             重启
   set addr <ip:端口>  监听地址（只许回环/局域网/tailnet，默认 127.0.0.1:1056）
+  set port <端口>     只改监听端口（IP 不变）
+  set target <host:端口|off> 固定转发目标（off=客户端每连接指定，语音模式）
+  set allow <前缀,前缀|off>  目标 IP 前缀白名单（off=不限）
   set bin <路径>      中继二进制路径
+  token-rotate --confirm  换新 token（旧 token 立即失效，客户端要同步换）
+  autostart on|off --confirm  开机自启开关（与 enable 分开管）
+  migrate --confirm   切到软件包版 udp-relay（先装包；失败自动回退旧二进制）
+  migrate --dry-run   只看迁移计划，不动正在跑的中继
   tick                cron 用：已 enable 且没手动停、进程不在才拉起
 EOF
 }
 case "${1:-status}" in
     status)
-        b="$(relay_bin)"; pid="$(relay_pid)"
+        b="$(relay_bin)"; pid="$(relay_pid)"; a="$(relay_addr)"
         echo "tool=$TOOL"
         echo "enabled=$(cfg_get enabled 0)"
         echo "bin=$b"
@@ -176,6 +202,13 @@ case "${1:-status}" in
         echo "running=$([ -n "$pid" ] && echo 1 || echo 0)"
         [ -n "$pid" ] && echo "pid=$pid"
         echo "addr=$(relay_addr)"
+        echo "listen_port=${a##*:}" 2>/dev/null || true
+        echo "target=$(relay_target)"
+        echo "mode=$([ -n "$(relay_target)" ] && echo fixed-target || echo per-connection)"
+        echo "allow=$(relay_allow)"
+        echo "adopted=$([ "$b" = /data/voice-udp-relay/voice-udp-relay ] && echo voice-udp-relay || echo own)"
+        echo "extras_bin=$(extras_bin)"
+        echo "extras_installed=$([ -n "$(extras_bin)" ] && echo 1 || echo 0)"
         echo "autostart=$(autostart_state)"
         echo "token_file=$(token_file)（内容不回显）"
         ;;
@@ -197,8 +230,56 @@ case "${1:-status}" in
             bin)
                 [ -n "${3:-}" ] || { echo "用法: set bin <路径>" >&2; exit 2; }
                 cfg_set bin "$3"; echo "二进制路径已设 $3。" ;;
-            *) echo "用法: set addr|bin <值>" >&2; exit 2 ;;
+            port)
+                case "${3:-}" in ''|*[!0-9]*) echo "端口不合规：${3:-}" >&2; exit 2 ;; esac
+                [ "$3" -ge 1 ] && [ "$3" -le 65535 ] || { echo "端口超出范围：$3" >&2; exit 2; }
+                ip="$(relay_addr)"; ip="${ip%:*}"
+                cfg_set addr "$ip:$3"; echo "监听端口已设 $3（$ip:$3，restart 生效）。" ;;
+            target)
+                if [ "${3:-}" = "off" ]; then cfg_set target ""; echo "固定目标已关（客户端每连接指定目标）。";
+                else valid_target "${3:-}" || { echo "目标不合规：${3:-}（host:端口）" >&2; exit 2; }
+                     cfg_set target "$3"; echo "固定目标已设 $3（restart 生效；需新版二进制，旧版忽略此项仍按连接指定）。"; fi ;;
+            allow)
+                if [ "${3:-}" = "off" ]; then cfg_set allow ""; echo "目标白名单已关。";
+                else case "${3:-}" in ''|*[!0-9.,]*) echo "白名单不合规：${3:-}（IP前缀逗号分隔）" >&2; exit 2 ;; esac
+                     cfg_set allow "$3"; echo "目标白名单已设 $3（restart 生效）。"; fi ;;
+            *) echo "用法: set addr|port|target|allow|bin <值>" >&2; exit 2 ;;
         esac ;;
+    token-rotate)
+        [ "${2:-}" = "--confirm" ] || { echo "换 token 会让旧 token 立即失效，客户端要同步换。确认加 --confirm。" >&2; exit 2; }
+        tf="$(token_file)"; rm -f "$tf"; ensure_token || exit 1
+        log_msg "token rotated"
+        echo "token 已换新（存 $tf，600，不回显）。restart 后生效，客户端同步换同一份。" ;;
+    autostart)
+        [ "${3:-}" = "--confirm" ] || { echo "改开机自启须确认：autostart on|off --confirm" >&2; exit 2; }
+        case "${2:-}" in
+            on) set_autostart on; echo "开机自启已开。" ;;
+            off) set_autostart off; echo "开机自启已关（当前进程不动）。" ;;
+            *) echo "用法: autostart on|off --confirm" >&2; exit 2 ;;
+        esac ;;
+    migrate)
+        eb="$(extras_bin)"; cur="$(relay_bin)"
+        if [ "${2:-}" = "--dry-run" ]; then
+            echo "迁移计划：当前 $cur（running=$([ -n "$(relay_pid)" ] && echo 1 || echo 0)）"
+            echo "软件包版：${eb:-未装（先去软件包页装 udp-relay）}"
+            echo "切换时短暂重启中继，token/监听/目标不变，失败回退 $cur。"
+            exit 0
+        fi
+        [ "${2:-}" = "--confirm" ] || { echo "迁移须确认：migrate --confirm（先 migrate --dry-run 看计划）" >&2; exit 2; }
+        [ -n "$eb" ] || { echo "软件包版还没装：先去软件包页装 udp-relay，现有中继不动。" >&2; exit 1; }
+        [ "$cur" = "$eb" ] && { echo "已经在用软件包版（$eb）。"; exit 0; }
+        old_bin="$(cfg_get bin '')"
+        cfg_set bin "$eb"
+        do_stop >/dev/null 2>&1; state_set manual_stop 0
+        if do_start; then
+            set_autostart "$(autostart_state | sed 's/on/on/;s/off/off/;s/unknown/off/')" >/dev/null 2>&1 || true
+            log_msg "migrated to extras bin $eb"
+            echo "已切到软件包版 $eb，旧部署 $cur 保留未删。"
+        else
+            cfg_set bin "$old_bin"
+            state_set manual_stop 0; do_start || true
+            echo "软件包版启动失败，已回退 $cur。" >&2; exit 1
+        fi ;;
     tick)
         if ! is_enabled; then echo "udp-relay 默认关，tick 不执行。"; exit 0; fi
         [ "$(state_get manual_stop 0)" = "1" ] && { echo "手动停过，tick 不拉回。"; exit 0; }

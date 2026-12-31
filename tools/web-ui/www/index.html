@@ -424,7 +424,7 @@ fieldBootFile:"启动文件名",fieldServerIp:"服务器 IP",fieldPort:"端口",
 fieldUser:"用户名",fieldPass:"密码",fieldInterval:"间隔小时",fieldKeep:"保留份数",
 fieldUrls:"规则源 URL（空格分隔）",fieldOwnerMac:"主人 MAC（豁免）",
 fieldExtPort:"外部端口",fieldDestIp:"内网 IP",fieldDestPort:"内网端口",fieldProto:"协议",
-fieldAddr:"监听 ip:端口",fieldTime:"重启 HH:MM",fieldLogSource:"日志来源",fieldMode:"模式",modeAuto:"跟固件（自动）",modeApi:"固件API",modeCompat:"兼容模式",routeNone:"都不可用",featDevices:"设备",featWifi:"WiFi",featNetwork:"网络",featFirewall:"防火墙",featSystem:"系统",featLogs:"日志",fieldKeyword:"关键词",fieldLines:"行数",
+fieldAddr:"监听 ip:端口",fieldRelayTarget:"固定目标 host:端口（空/off=每连接指定）",fieldRelayAllow:"目标白名单前缀（空/off=不限）",relayAutostartOn:"开机自启开",relayAutostartOff:"开机自启关",relayTokenRotate:"换 token",fieldTime:"重启 HH:MM",fieldLogSource:"日志来源",fieldMode:"模式",modeAuto:"跟固件（自动）",modeApi:"固件API",modeCompat:"兼容模式",routeNone:"都不可用",featDevices:"设备",featWifi:"WiFi",featNetwork:"网络",featFirewall:"防火墙",featSystem:"系统",featLogs:"日志",fieldKeyword:"关键词",fieldLines:"行数",
 rebootNow:"立刻重启",showLog:"查看",searchLog:"搜索",addRule:"加规则",restartNow:"重启中继",
 fieldOnTime:"开 HH:MM",fieldOffTime:"关 HH:MM",fieldDays:"星期",fieldSchedule:"定时 HH:MM 或 off",
 shareLink:"直传链接（两台设备都打开）",shareHint:"还没启动，点「启动」生成直传链接，两台设备都打开同一条链接",copyLink:"复制链接",copiedLink:"已复制",openLink:"打开",wifiShareLink:"WiFi 分享链接（24 小时有效）",wifiShareHint:"点「生成分享页」生成可打开/复制的链接；二维码含密码，别公开挂。",wifiQrFail:"二维码生成失败：没拿到 SSID/密码，或载荷太长。",
@@ -452,7 +452,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-pxe":"PXE 网络启动","desc-pxe":"实验：dnsmasq TFTP+DHCP 启动选项，启动文件自备。",
 "tool-guest-ssid":"访客 SSID 定时","desc-guest-ssid":"按时段开/关访客 WiFi，只在变化时重载；没设 SSID 先去官方后台设。",
 "tool-custom-scripts":"自定义脚本","desc-custom-scripts":"主人专属：脚本以 root 跑，运行二次确认+审计；添加走 SSH，网页不收脚本内容。",
-"tool-udp-relay":"UDP 中继","desc-udp-relay":"UDP-over-TCP 中继卡片，只绑回环/局域网/tailnet，token 鉴权。",
+"tool-udp-relay":"UDP 中继","desc-udp-relay":"UDP-over-TCP 中继：UDP 出不去时经 TCP 代发（Discord/游戏语音、WireGuard 受限、DNS），只绑回环/局域网/tailnet，token 鉴权，默认关。",
 "tool-port-forward":"端口转发","desc-port-forward":"UCI 转发规则，没公网 IP 时外网连不进来。",
 "tool-scheduled-reboot":"定时重启","desc-scheduled-reboot":"到点重启，开机不满10分钟不重启防连环。",
 "tool-log-viewer":"日志查看","desc-log-viewer":"只读白名单日志，敏感串打码。",
@@ -1192,8 +1192,8 @@ const TOOL_META={
  ["set-days","saveSetting",0,["days"]],["@act","optOtherOps",0,[["on","guestOnNow",1,["minutes"]],["off","guestOffNow",1,["minutes"]],["auto","backAuto",0]]]]},
 "custom-scripts":{fields:[["name","fieldName","text",""],["schedule","fieldSchedule","text","07:30"]],
  ops:[["list","listNow"],["@act","optOtherOps",0,[["run","runNow",1,["name"]],["schedule","scheduleNow",0,["name","schedule"]],["remove","removeDevice",1,["name"]],["audit","auditNow",0]]]]},
-"udp-relay":{fields:[["addr","fieldAddr","text","127.0.0.1:1056"]],
- ops:[["@act","optOtherOps",0,[["start","startNow",0],["stop","stopNow",1],["restart","restartNow",1]]],["set-addr","saveSetting",0,["addr"]]]},
+"udp-relay":{fields:[["addr","fieldAddr","text","127.0.0.1:1056"],["target","fieldRelayTarget","text",""],["allow","fieldRelayAllow","text",""]],
+ ops:[["@act","optOtherOps",0,[["start","startNow",0],["stop","stopNow",1],["restart","restartNow",1],["autostart-on","relayAutostartOn",1],["autostart-off","relayAutostartOff",1],["token-rotate","relayTokenRotate",1]]],["set-addr","saveSetting",0,["addr"]],["set-target","saveSetting",0,["target"]],["set-allow","saveSetting",0,["allow"]]]},
 "port-forward":{fields:[["name","fieldName","text",""],["ext","fieldExtPort","number",""],
  ["dip","fieldDestIp","text",""],["dport","fieldDestPort","number",""],["proto","fieldProto","select","tcp",[["tcp","TCP"],["udp","UDP"],["tcpudp","TCP+UDP"]]]],
  ops:[["list","listNow"],["@act","optOtherOps",0,[["add","addRule",1,["name","ext","dip","dport","proto"]],["remove","removeDevice",0,["name"]],["apply-dry","applyDry",0],["apply","applyNow",1]]]]},
@@ -1354,13 +1354,13 @@ const PKG_GROUPS=[
  ["pkgGroupProxy",["clash-mihomo","sing-box","xray","hysteria","shadowsocks-rust","gost"]],
  ["pkgGroupDns",["adguardhome","mosdns","smartdns"]],
  ["pkgGroupFiles",["aria2","qbittorrent-nox","transmission","openlist","filebrowser","syncthing","webdav","minidlna"]],
- ["pkgGroupTools",["opkg","mihoyo-helper","wos-redeem","subscribe-watch","stock-watch","router-diag","smartmontools","hdparm","iperf3","tcpdump","ttyd","socat","udpxy"]]];
+ ["pkgGroupTools",["opkg","mihoyo-helper","wos-redeem","subscribe-watch","stock-watch","router-diag","udp-relay","smartmontools","hdparm","iperf3","tcpdump","ttyd","socat","udpxy"]]];
 const PKG_PIN=["tailscale","clash-mihomo","sing-box"];
 const PKG_USE_PAGE={"adguardhome":"network","mosdns":"network","smartdns":"network",
  "frp":"network","cloudflared":"network","easytier":"network","zerotier":"network","wireguard-tools":"network",
  "xray":"proxy","hysteria":"proxy","shadowsocks-rust":"proxy","gost":"proxy",
  "aria2":"files","transmission":"files","openlist":"files","filebrowser":"files","syncthing":"files","webdav":"files","minidlna":"files",
- "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools","smartmontools":"tools","hdparm":"tools","opkg":"tools"};
+ "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools","udp-relay":"network","smartmontools":"tools","hdparm":"tools","opkg":"tools"};
 const PKG_UI_PORT={"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
 function pkgInstalledMap(it){
   const installed={},modes={},sizes={},latest={},update={},published={};

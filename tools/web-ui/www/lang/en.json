@@ -162,7 +162,7 @@
  "desc-topology": "LAN layer only; does not invent switch hierarchy.",
  "desc-traffic-insight": "Daily interface traffic with threshold alert.",
  "desc-traffic-stats": "Interface counters and daily stats; optional per-device accounting.",
- "desc-udp-relay": "UDP-over-TCP relay card, loopback/LAN/tailnet only, token auth.",
+ "desc-udp-relay": "UDP-over-TCP relay: forwards UDP over TCP when UDP egress is blocked (Discord/game voice, restricted WireGuard, DNS). Loopback/LAN/tailnet only, token auth, off by default.",
  "desc-update-sentinel": "Notify on new RuiNyanRouter/Extras releases, no auto upgrade.",
  "desc-usb-share": "USB storage info; start/stop built-in Samba/FTP only.",
  "desc-vpn-client": "Start/stop existing WireGuard/OpenVPN; credentials via SSH.",
@@ -816,5 +816,10 @@
  "wanSavePass": "Save password",
  "wanApply": "Apply PPPoE",
  "storeProbe": "Test DNS",
- "storeApply": "Apply acceleration"
+ "storeApply": "Apply acceleration",
+ "fieldRelayTarget": "Fixed target host:port (empty/off = per-connection)",
+ "fieldRelayAllow": "Target allowlist prefixes (empty/off = any)",
+ "relayAutostartOn": "Autostart on",
+ "relayAutostartOff": "Autostart off",
+ "relayTokenRotate": "Rotate token"
 }

@@ -43,7 +43,7 @@
 | PXE | 实⁠验<br>默⁠认⁠关 | `tools/pxe/`，PXE 网络启动服务，管理器 `pxe` |
 | 访客 SSID 定时 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/guest-ssid/`，访客 SSID 按时段开关，管理器 `guest-ssid` |
 | 自定义脚本 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/custom-scripts/`，主人专属，二次确认+审计+超时，网页不收脚本内容，管理器 `custom` |
-| UDP 中继卡片 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/udp-relay/`，UDP-over-TCP 中继管理层，已有部署自动认领不打断，只绑回环/局域网/tailnet，token 鉴权，管理器 `udp-relay` |
+| UDP 中继卡片 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/udp-relay/`，UDP-over-TCP 中继（语音/WireGuard 受限/DNS），监听/目标/端口/token/自启可配，已有语音部署认领不打断，只绑回环/局域网/tailnet，管理器 `udp-relay` |
 | 端口转发 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/port-forward/`，UCI firewall redirect 只动自有前缀段，敏感端口须确认，没公网 IP 时明说外网连不进来，管理器 `forward` |
 | 定时重启 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/scheduled-reboot/`，按时段/星期重启，开机不满 10 分钟跳过、同日只重启一次，管理器 `reboot` |
 | 日志查看 | 已⁠实⁠装 | `tools/log-viewer/`，只读白名单来源（系统/内核/工具/中继），行数上限、敏感串打码，管理器 `logs` |

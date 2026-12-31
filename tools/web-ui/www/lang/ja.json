@@ -162,7 +162,7 @@
  "desc-topology": "LAN一層のみ。スイッチ階層は作らない。",
  "desc-traffic-insight": "日次通信量と上限通知。",
  "desc-traffic-stats": "インターフェース集計と日別統計。端末別は任意。",
- "desc-udp-relay": "UDP-over-TCPリレー。ループバック/LAN/tailnetのみ、トークン認証。",
+ "desc-udp-relay": "UDP-over-TCPリレー：UDPが出られない環境でTCP経由で代送（Discord/ゲーム音声、WireGuard制限、DNS）。ループバック/LAN/tailnetのみ、トークン認証、既定オフ。",
  "desc-update-sentinel": "新版を通知のみ、自動更新なし。",
  "desc-usb-share": "USB容量表示とSamba/FTP切替。",
  "desc-vpn-client": "既存VPNの開始/停止。",
@@ -809,5 +809,10 @@
  "wanSavePass": "パスワード保存",
  "wanApply": "PPPoE 適用",
  "storeProbe": "DNS 測定",
- "storeApply": "加速適用"
+ "storeApply": "加速適用",
+ "fieldRelayTarget": "固定宛先 host:port（空/off=接続ごと指定）",
+ "fieldRelayAllow": "宛先許可プレフィックス（空/off=制限なし）",
+ "relayAutostartOn": "自動起動オン",
+ "relayAutostartOff": "自動起動オフ",
+ "relayTokenRotate": "トークン更新"
 }

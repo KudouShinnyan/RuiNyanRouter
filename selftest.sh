@@ -1629,6 +1629,26 @@ case "$out" in *"$(cat "$TMP/relay-bin/token")"*) bad "udp-relay status 不回�
 sh "$ROOT/tools/udp-relay/udp-relay.sh" stop >/dev/null
 out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
 case "$out" in *"running=0"*) ok "udp-relay stop" ;; *) bad "udp-relay stop" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" set port 1057)"
+case "$out" in *"1057"*) ok "udp-relay set port" ;; *) bad "udp-relay set port" ;; esac
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" set target 8.8.8.8:53)"
+case "$out" in *"固定目标已设"*) ok "udp-relay set target" ;; *) bad "udp-relay set target" ;; esac
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" set target "bad target" >/dev/null 2>&1; then
+    bad "udp-relay 拒绝坏目标"; else ok "udp-relay 拒绝坏目标"; fi
+sh "$ROOT/tools/udp-relay/udp-relay.sh" set target off >/dev/null
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" status)"
+case "$out" in *"mode=per-connection"*"autostart="*) ok "udp-relay status mode/autostart" ;; *) bad "udp-relay status mode/autostart" ;; esac
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" token-rotate >/dev/null 2>&1; then
+    bad "udp-relay token-rotate 须确认"; else ok "udp-relay token-rotate 须确认"; fi
+old_tok="$(cat "$TMP/relay-bin/token")"
+sh "$ROOT/tools/udp-relay/udp-relay.sh" token-rotate --confirm >/dev/null
+[ "$(cat "$TMP/relay-bin/token")" != "$old_tok" ] && ok "udp-relay token 已轮换" || bad "udp-relay token 已轮换"
+out="$(sh "$ROOT/tools/udp-relay/udp-relay.sh" migrate --dry-run)"
+case "$out" in *"迁移计划"*) ok "udp-relay migrate dry-run" ;; *) bad "udp-relay migrate dry-run" ;; esac
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" migrate >/dev/null 2>&1; then
+    bad "udp-relay migrate 须确认"; else ok "udp-relay migrate 须确认"; fi
+if sh "$ROOT/tools/udp-relay/udp-relay.sh" autostart on >/dev/null 2>&1; then
+    bad "udp-relay autostart 须确认"; else ok "udp-relay autostart 须确认"; fi
 
 # port-forward：规则表/敏感端口/冲突/dry-run/默认关不apply
 out="$(sh "$ROOT/tools/port-forward/port-forward.sh" add web 18080 192.168.1.10 80 tcp)"

@@ -926,7 +926,7 @@ case "$action" in
                     pxe:enable|pxe:disable|pxe:apply|\
                     guest-ssid:enable|guest-ssid:disable|guest-ssid:apply|guest-ssid:on|guest-ssid:off|\
                     custom-scripts:enable|custom-scripts:disable|custom-scripts:run|custom-scripts:remove|\
-                    udp-relay:enable|udp-relay:disable|udp-relay:stop|udp-relay:restart|\
+                    udp-relay:enable|udp-relay:disable|udp-relay:stop|udp-relay:restart|udp-relay:token-rotate|udp-relay:autostart-on|udp-relay:autostart-off|\
                     port-forward:enable|port-forward:disable|port-forward:add|port-forward:apply|\
                     scheduled-reboot:enable|scheduled-reboot:reboot-now|\
                     dns-filter:apply|traffic-stats:setup-confirm|traffic-stats:teardown|\
@@ -1032,6 +1032,11 @@ case "$action" in
                     custom-scripts:remove) set -- remove "$a1" --confirm ;;
                     udp-relay:enable|udp-relay:disable|udp-relay:start|udp-relay:stop|udp-relay:restart) set -- "$top" ;;
                     udp-relay:set-addr) set -- set addr "$a1" ;;
+                    udp-relay:set-target) set -- set target "${a1:-off}" ;;
+                    udp-relay:set-allow) set -- set allow "${a1:-off}" ;;
+                    udp-relay:token-rotate) set -- token-rotate --confirm ;;
+                    udp-relay:autostart-on) set -- autostart on --confirm ;;
+                    udp-relay:autostart-off) set -- autostart off --confirm ;;
                     port-forward:enable|port-forward:disable|port-forward:list) set -- "$top" ;;
                     port-forward:add) set -- add "$a1" "$a2" "$a3" "$a4" "${a5:-tcp}" --confirm ;;
                     port-forward:remove) set -- remove "$a1" ;;

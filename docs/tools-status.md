@@ -32,7 +32,7 @@
 | DNS 广告过滤 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/dns-filter/`，白名单+条数上限+卸挂载，真机待验 |
 | DDNS（IPv4/IPv6） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/ddns/`，模板更新，私网/CGNAT 明说，真机待验 |
 | 自定义脚本/二进制 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/custom-scripts/`，主人专属：运行二次确认、超时、审计、名字白名单，网页不收脚本内容，真机待验 |
-| UDP 中继卡片 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/udp-relay/`，UDP-over-TCP 中继管理层，源码 main.go 自编译，已有部署认领，只绑私网+token 鉴权，守护 tick 拉起，真机待验 |
+| UDP 中继卡片 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/udp-relay/`，UDP-over-TCP 中继（Discord/游戏语音、WireGuard 受限、DNS），监听/固定目标/白名单/token 轮换/自启可配，已有语音部署认领不打断，只绑私网+token 鉴权 |
 | 端口转发 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/port-forward/`，UCI firewall redirect 只动 ruinyan_ 前缀，敏感端口确认，没公网 IP 明说，真机待验 |
 | 定时重启 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/scheduled-reboot/`，星期/时刻，开机不满10分钟跳过、同日只一次，真机待验 |
 | 日志查看 | 已⁠实⁠装 | `tools/log-viewer/`，只读白名单来源，行数上限+敏感串打码 |

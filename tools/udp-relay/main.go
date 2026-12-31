@@ -18,12 +18,20 @@ import (
 	"time"
 )
 
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version" || os.Args[1] == "-version") {
+		fmt.Println("udp-relay", version)
+		return
+	}
 	addr := "127.0.0.1:1056"
 	if len(os.Args) > 1 {
 		addr = os.Args[1]
 	}
 	token := os.Getenv("RELAY_TOKEN")
+	fixedTarget := os.Getenv("RELAY_TARGET") // host:port; empty = per-connection target
+	allow := os.Getenv("RELAY_ALLOW")        // comma IP prefixes; empty = any
 	if token == "" {
 		fmt.Fprintln(os.Stderr, "RELAY_TOKEN required")
 		os.Exit(1)
@@ -38,11 +46,11 @@ func main() {
 		if err != nil {
 			continue
 		}
-		go handle(c, token)
+		go handle(c, token, fixedTarget, allow)
 	}
 }
 
-func handle(c net.Conn, token string) {
+func handle(c net.Conn, token, fixedTarget, allow string) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(15 * time.Second))
 	r := bufio.NewReader(c)
@@ -54,11 +62,28 @@ func handle(c net.Conn, token string) {
 	if len(parts) != 4 || parts[0] != "AUTH" || parts[1] != token {
 		return
 	}
-	port, err := strconv.Atoi(parts[3])
+	host, portStr := parts[2], parts[3]
+	if fixedTarget != "" {
+		if h, p, err := net.SplitHostPort(fixedTarget); err == nil {
+			host, portStr = h, p
+		}
+	}
+	if allow != "" {
+		ok := false
+		for _, pre := range strings.Split(allow, ",") {
+			if pre != "" && strings.HasPrefix(host, pre) {
+				ok = true
+			}
+		}
+		if !ok {
+			return
+		}
+	}
+	port, err := strconv.Atoi(portStr)
 	if err != nil || port < 1 || port > 65535 {
 		return
 	}
-	udp, err := net.Dial("udp", net.JoinHostPort(parts[2], parts[3]))
+	udp, err := net.Dial("udp", net.JoinHostPort(host, portStr))
 	if err != nil {
 		return
 	}

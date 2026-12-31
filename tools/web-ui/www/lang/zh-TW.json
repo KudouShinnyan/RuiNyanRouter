@@ -162,7 +162,7 @@
  "desc-topology": "只看局域網一層，不編造交換機層級。",
  "desc-traffic-insight": "日流量統計，超上限提醒。",
  "desc-traffic-stats": "接口計數與日統計，可選每設備記賬。",
- "desc-udp-relay": "UDP-over-TCP 中繼卡片，只綁回環/區域網/tailnet，token 鑑權。",
+ "desc-udp-relay": "UDP-over-TCP 中繼：UDP 出不去時經 TCP 代發（Discord/遊戲語音、WireGuard 受限、DNS），只綁回環/區域網/tailnet，token 鑑權，預設關。",
  "desc-update-sentinel": "查新版只提醒，不自動升級。",
  "desc-usb-share": "外置儲存容量唯讀；Samba/FTP 只啟停韌體已裝服務。",
  "desc-vpn-client": "已有 WireGuard/OpenVPN 配置啟停，憑證走 SSH 自備。",
@@ -809,5 +809,10 @@
  "wanSavePass": "存密碼",
  "wanApply": "應用 PPPoE",
  "storeProbe": "測 DNS",
- "storeApply": "應用加速"
+ "storeApply": "應用加速",
+ "fieldRelayTarget": "固定目標 host:端口（空/off=每連線指定）",
+ "fieldRelayAllow": "目標白名單前綴（空/off=不限）",
+ "relayAutostartOn": "開機自啟開",
+ "relayAutostartOff": "開機自啟關",
+ "relayTokenRotate": "換 token"
 }
