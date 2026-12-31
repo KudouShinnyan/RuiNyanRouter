@@ -322,7 +322,72 @@ tool_detail() { # 已启用/手动工具的状态详情（脚本 status，截断
     [ -n "$_script" ] || return 0
     run_with_timeout 5 sh "$_script" status 2>&1 | head -c 4000
 }
+# 首屏加速：tailscale 卡 status/usage 真机各约 4 秒（精简二进制启动+
+# 查询），status 与 tools 各调一遍串行就是十几秒空白。结果缓存 20 秒
+# 到 /tmp，两接口共用；tailscale 写操作后清缓存（见 tailscale 分支）。
+CARD_CACHE_DIR="$STATE_DIR/card-cache"
+card_cached_json() { # $1=缓存名 $2..=命令
+    _name="$1"; shift
+    _f="$CARD_CACHE_DIR/$_name.json"; _ts="$CARD_CACHE_DIR/$_name.ts"
+    _now="$(date +%s 2>/dev/null || echo 0)"
+    if [ -s "$_f" ] && [ -f "$_ts" ]; then
+        _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 20 ]; then cat "$_f"; return 0; fi
+        # 20~180 秒先回旧值、后台刷新，下次登录不等卡片那 4 秒
+        if [ "$_age" -ge 20 ] && [ "$_age" -lt 180 ] && [ ! -f "$_f.refreshing" ]; then
+            : > "$_f.refreshing" 2>/dev/null
+            ( _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            cat "$_f"; return 0
+        fi
+    fi
+    _out="$("$@" 2>/dev/null)"
+    [ -n "$_out" ] || _out='{}'
+    mkdir -p "$CARD_CACHE_DIR" 2>/dev/null
+    printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
+    printf '%s' "$_now" > "$_ts" 2>/dev/null
+    printf '%s' "$_out"
+}
+card_status_json() { card_cached_json status sh "$CARD" status --json; }
+card_usage_json() { card_cached_json usage sh "$CARD" usage --json; }
+# 工具详情缓存：~50 个工具 status 串行跑是 tools 接口慢的主因，
+# 结果缓存 30 秒；工具写操作后清对应缓存（见 tool 分支）。
+DETAIL_CACHE_DIR="$STATE_DIR/tool-detail"
+tool_detail_cached() {
+    _f="$DETAIL_CACHE_DIR/$1.txt"; _ts="$DETAIL_CACHE_DIR/$1.ts"
+    _now="$(date +%s 2>/dev/null || echo 0)"
+    if [ -f "$_f" ] && [ -f "$_ts" ]; then
+        _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 30 ] && [ "$_age" -lt 300 ] && [ ! -f "$_f.refreshing" ]; then
+            : > "$_f.refreshing" 2>/dev/null
+            ( _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            cat "$_f"; return 0
+        fi
+    fi
+    _out="$(tool_detail "$1")"
+    mkdir -p "$DETAIL_CACHE_DIR" 2>/dev/null
+    printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
+    printf '%s' "$_now" > "$_ts" 2>/dev/null
+    printf '%s' "$_out"
+}
 tools_items_json() {
+    # 并行预热详情缓存（最多 8 路）：串行逐个跑 status 真机约 11 秒，
+    # 并行+30 秒缓存后首屏只剩最慢那个工具的时间量级。
+    _warm=""
+    for _id in $TOOL_IDS; do
+        case "$_id" in router-ssh|web-ui) continue ;; esac
+        _script="$(tool_script "$_id")"; [ -n "$_script" ] || continue
+        _kind="$(tool_kind "$_id")"
+        _en=0; [ "$_kind" = "manual" ] && _en=1; tool_enabled "$_id" && _en=1
+        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|boost|wan-import|store-accel) _en=1;; esac
+        [ "$_en" = "1" ] && _warm="$_warm $_id"
+    done
+    _n=0
+    for _id in $_warm; do
+        tool_detail_cached "$_id" >/dev/null 2>&1 &
+        _n=$((_n+1)); [ $((_n % 8)) = 0 ] && wait
+    done
+    wait
     _first=1
     for _id in $TOOL_IDS; do
         _kind="$(tool_kind "$_id")"
@@ -344,7 +409,7 @@ tools_items_json() {
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
                 case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
-                    _detail="$(tool_detail "$_id")"
+                    _detail="$(tool_detail_cached "$_id")"
                 fi
                 if [ "$_id" = "wifi-qr" ]; then
                     _sp="$(wifi_qr_share_path)"
@@ -363,6 +428,27 @@ share_path=$_sp"
             "$_id" "$_kind" "$_present" "$_enabled" "$_cron" \
             "$(json_escape_text "$_detail")"
     done
+}
+
+# tools 整体结果缓存：70 个工具逐个 fork 的累积开销是冷启动大头，
+# 30 秒内直接回、300 秒内先回旧值后台刷新；工具写操作后清缓存。
+tools_items_cached() {
+    _f="$STATE_DIR/tools-items.json"; _ts="$STATE_DIR/tools-items.ts"
+    _now="$(date +%s 2>/dev/null || echo 0)"
+    if [ -s "$_f" ] && [ -f "$_ts" ]; then
+        _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 30 ] && [ "$_age" -lt 300 ] && [ ! -f "$_f.refreshing" ]; then
+            : > "$_f.refreshing" 2>/dev/null
+            ( _o="$(tools_items_json)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            cat "$_f"; return 0
+        fi
+    fi
+    _out="$(tools_items_json)"
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
+    printf '%s' "$_now" > "$_ts" 2>/dev/null
+    printf '%s' "$_out"
 }
 
 # --- WiFi 二维码分享：卡片内直接出码，分享链接带随机令牌（24h）---
@@ -790,23 +876,32 @@ case "$action" in
                 [ -n "$mem_avail" ] || mem_avail="$(awk '/^MemFree:/{print $2}' "$PROC_MEMINFO" 2>/dev/null)"
                 flash="$(df -k "$DATA_DIR" 2>/dev/null | awk 'NR==2{print $2","$4}')"
                 uptime_s="$(awk '{print int($1)}' /proc/uptime 2>/dev/null)"
-                card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
-                devices="$(devices_json)"
+                _sd="$STATE_DIR/status-par.$$"; mkdir -p "$_sd"
+                card_status_json > "$_sd/card" 2>/dev/null &
+                devices_json > "$_sd/devices" 2>/dev/null &
+                network_json > "$_sd/network" 2>/dev/null &
+                offline_devices_json > "$_sd/offline" 2>/dev/null &
+                wait
+                card_json="$(cat "$_sd/card" 2>/dev/null)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
+                devices="$(cat "$_sd/devices" 2>/dev/null)"
+                _net="$(cat "$_sd/network" 2>/dev/null)"; [ -n "$_net" ] || _net='{}'
+                _off="$(cat "$_sd/offline" 2>/dev/null)"
+                rm -rf "$_sd"
                 header_json
                 printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s]}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
                     "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" \
-                    "$(network_json)" "$devices" "$(offline_devices_json)"
+                    "$_net" "$devices" "$_off"
                 ;;
             tools)
-                card_json="$(sh "$CARD" status --json 2>/dev/null || echo '{"form":"unknown"}')"
-                usage_json="$(sh "$CARD" usage --json 2>/dev/null || echo '{}')"
+                card_json="$(card_status_json)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
+                usage_json="$(card_usage_json)"; [ -n "$usage_json" ] || usage_json='{}'
                 card_json="$(printf '%s' "$card_json" | sed "s/}$/,\"usage\":$usage_json}/")"
                 ssh_state="not-installed"
                 [ -d "${ROUTER_SSH_DIR:-/data/router-ssh}" ] && ssh_state="installed"
                 header_json
                 printf '{"ok":true,"tailscale":%s,"router_ssh":"%s","web_ui":"running","items":[%s]}\n' \
-                    "$card_json" "$ssh_state" "$(tools_items_json)"
+                    "$card_json" "$ssh_state" "$(tools_items_cached)"
                 ;;
             tool)
                 need_post
@@ -1186,6 +1281,7 @@ $cron_note"
 $cron_note"
                 fi
                 [ -n "$out" ] || out="执行完成。"
+                rm -f "$DETAIL_CACHE_DIR/$tid.txt" "$DETAIL_CACHE_DIR/$tid.ts" "$STATE_DIR/tools-items.json" "$STATE_DIR/tools-items.ts" 2>/dev/null
                 header_json
                 printf '{"ok":%s,"output":"%s"%s}\n' \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
@@ -1615,6 +1711,7 @@ $cron_note"
                     "$([ "$rc" = "0" ] && echo true || echo false)" "$(json_escape "$out")"
                 ;;
             tailscale)
+                rm -rf "$CARD_CACHE_DIR" 2>/dev/null
                 cmd="$(param cmd)"
                 case "$cmd" in
                     install|check-update|update|uninstall|restart|stop|ping|routes|exit-node|exit-advertise|annotate|dismiss) ;;
