@@ -2230,8 +2230,8 @@ extras_run install gost >/dev/null 2>&1; [ $? -ne 0 ] \
   && extras_run install gost --confirm >/dev/null && [ -x "$EX_T/extrasdir/gost/gost" ] \
   && extras_run list | grep -q 'gost 已装' \
   && ok "extras 按需拉取+校验+确认" || bad "extras 按需拉取+校验+确认"
-printf '[{"tag_name":"gost-slim-v9.9.9"}]' > "$EX_T/rel.json"
-EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'latest_gost=v9.9.9' \
+printf '[\n {\n  "tag_name": "gost-slim-v9.9.9",\n  "assets": [\n   {\n    "name": "gost-slim-%s",\n    "size": 5242880\n   },\n   {\n    "name": "gost-slim-%s.sha256",\n    "size": 90\n   }\n  ]\n }\n]\n' "$TARCH" "$TARCH" > "$EX_T/rel.json"
+EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'latest_gost=v9.9.9' && EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'dl_size_kb_gost=5120' && grep -q 'dlSizes' "$ROOT/tools/web-ui/www/index.html" && grep -q 'fmtKb' "$ROOT/tools/web-ui/www/index.html" \
   && extras_run list | grep -q 'published_qbittorrent-nox=0' \
   && grep -q 'pkgCheckUpdates' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extras:check-updates' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \

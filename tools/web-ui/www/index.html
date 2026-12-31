@@ -1544,17 +1544,19 @@ const PKG_UI_PORT={"qbittorrent-nox":8080,"adguardhome":3000,"aria2":6800,"trans
 const PKG_DEDICATED={"clash-mihomo":1,"sing-box":1,"xray":1,"hysteria":1,"shadowsocks-rust":1,"gost":1,"mihoyo-helper":1,"wos-redeem":1,"subscribe-watch":1,"stock-watch":1,"opkg":1,"udp-relay":1};
 const PKG_ONESHOT={"router-diag":1,"smartmontools":1,"hdparm":1,"wireguard-tools":1,"tcpdump":1};
 function pkgInstalledMap(it){
-  const installed={},modes={},sizes={},latest={},update={},published={};
+  const installed={},modes={},sizes={},dlSizes={},latest={},update={},published={};
   ((it&&it.detail)||"").split("\n").forEach(l=>{let m=l.match(/^installed_([\w-]+)=(.+)$/);if(m)installed[m[1]]=m[2];
     m=l.match(/^mode_([\w-]+)=(.+)$/);if(m)modes[m[1]]=m[2];
     m=l.match(/^size_kb_([\w-]+)=(.+)$/);if(m)sizes[m[1]]=m[2];
+    m=l.match(/^dl_size_kb_([\w-]+)=(.+)$/);if(m)dlSizes[m[1]]=m[2];
     m=l.match(/^latest_([\w-]+)=(.*)$/);if(m)latest[m[1]]=m[2];
     m=l.match(/^update_([\w-]+)=(.+)$/);if(m)update[m[1]]=m[2]==="1";
     m=l.match(/^published_([\w-]+)=(.+)$/);if(m)published[m[1]]=m[2];});
-  return {installed,modes,sizes,latest,update,published};
+  return {installed,modes,sizes,dlSizes,latest,update,published};
 }
+function fmtKb(kb){const n=Number(kb);if(!n)return "";return n>=1024?(n/1024).toFixed(1)+"MB":n+"KB";}
 function extrasListHtml(it){
-  const {installed,modes,sizes,latest,update,published}=pkgInstalledMap(it);
+  const {installed,modes,sizes,dlSizes,latest,update,published}=pkgInstalledMap(it);
   const ts=(lastTools&&lastTools.tailscale)||{};
   const tsInstalled=ts.installed===true||ts.form==="native"||ts.form==="docker";
   const row=c=>{
@@ -1563,7 +1565,7 @@ function extrasListHtml(it){
      <td>${tsInstalled?`<button class="act ghost" data-cmd="update">${esc(dict.update)}</button> <button class="act ghost" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
        :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</td></tr>`;
     const notPub=published[c]==="0";
-    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(sizes[c])+"KB":""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(latest[c])}</span>`:""}</td>
+    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(fmtKb(sizes[c])):""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(latest[c])}</span>`:""}${dlSizes[c]?` <span class="badge off">${esc(fmtKb(dlSizes[c]))}</span>`:""}</td>
      <td>${notPub?"":installed[c]
        ?`${update[c]?`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="${esc(modes[c]==="ram"?"ram":"flash")}">${esc(dict.pkgUpdate||"更新")}</button> `:""}<button class="act ghost" data-tool="extras" data-op="uninstall" data-arg1="${esc(c)}">${esc(dict.extrasUninstall||"删除")}</button>`
        :`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="flash">${esc(dict.extrasFlash||"装闪存")}</button> <button class="act ghost" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="ram">${esc(dict.extrasRam||"装RAM")}</button>`}</td></tr>`;
@@ -1583,10 +1585,10 @@ function extrasListHtml(it){
 }
 function pkgUseCardsHtml(page){
   if(!extrasItem)return "";
-  const {installed,modes}=pkgInstalledMap(extrasItem);
+  const {installed,modes,sizes}=pkgInstalledMap(extrasItem);
   const order=PKG_GROUPS.flatMap(g=>g[1]); return Object.keys(installed).filter(c=>PKG_USE_PAGE[c]===page&&!PKG_DEDICATED[c]).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(c=>
    `<div class="card" data-tool-card="pkg-use-${esc(c)}"><h3>${esc(c)}</h3>
-    <div class="kv"><span>${esc(dict.extrasInstalled||"已装")}</span><span>${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}</span></div>
+    <div class="kv"><span>${esc(dict.extrasInstalled||"已装")}</span><span>${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(fmtKb(sizes[c])):""}</span></div>
     <p class="muted">${esc(dict.pkgUseHint||"")}</p>
     <p>${PKG_ONESHOT[c]?`<button class="act" data-pkg-use="use-run" data-comp="${esc(c)}">${esc(dict.pkgUseRun||"运行一次")}</button>`
     :`<button class="act" data-pkg-use="use-start" data-comp="${esc(c)}">${esc(dict.pkgUseStart)}</button>

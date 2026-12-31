@@ -125,20 +125,40 @@ do_check_updates(){
     done
     [ "$got" = 1 ] || { rm -f "$tmp" "$out"; echo "查更新失败：连不上 GitHub，列表保留旧缓存。" >&2; return 1; }
   fi
+  # 顺带记本机架构资产大小（字节）：Releases JSON 里 tag 在前、assets 的
+  # name/size 在后，awk 跟踪当前 tag，只认 <组件>-slim-<本机架构>[.tar]，
+  # 同组件只留最新一条（API 新到旧）。列表据此在未装时也能显示包大小。
+  a="$(arch)"; sizes="$(mktemp 2>/dev/null || echo /tmp/extras-sizes.$$)"; : > "$sizes"
+  if [ -n "$a" ]; then
+    awk -v arch="$a" '
+      /"tag_name":/ { line=$0; sub(/.*"tag_name": *"/,"",line); sub(/".*/,"",line);
+        comp=""; if (line ~ /-slim-/) { comp=line; sub(/-slim-.*/,"",comp) } asset=""; next }
+      /"name":/ { line=$0; sub(/.*"name": *"/,"",line); sub(/".*/,"",line);
+        asset=(comp!="" && (line==comp"-slim-"arch || line==comp"-slim-"arch".tar")) ? comp : ""; next }
+      /"size":/ { if (asset!="" && !(asset in seen)) { line=$0; sub(/.*"size": */,"",line); sub(/[^0-9].*/,"",line);
+          if (line ~ /^[0-9]+$/) { print asset"\t"line; seen[asset]=1 } } asset="" }
+    ' "$tmp" > "$sizes"
+  fi
   for c in $COMPONENTS; do
     v="$(grep -o "\"tag_name\": *\"$c-slim-[^\"]*\"" "$tmp" | head -n 1 | sed "s/.*$c-slim-//; s/\"$//")"
-    printf '%s\t%s\n' "$c" "$v" >> "$out"
+    sz="$(awk -F'\t' -v c="$c" '$1==c{print $2; exit}' "$sizes")"
+    printf '%s\t%s\t%s\n' "$c" "$v" "$sz" >> "$out"
   done
+  rm -f "$sizes"
   mkdir -p "$STATE_DIR"; mv "$out" "$RELEASE_CACHE"; rm -f "$tmp"
   echo "已查 Extras Releases（缓存 $RELEASE_CACHE）："
   print_updates
 }
 latest_cached(){ [ -f "$RELEASE_CACHE" ] && awk -F'\t' -v c="$1" '$1==c{print $2; exit}' "$RELEASE_CACHE"; }
+# 缓存第 3 列=本机架构资产字节数（旧缓存没这列则空，检查更新后就有）
+dl_size_kb_cached(){ [ -f "$RELEASE_CACHE" ] || return 0
+  awk -F'\t' -v c="$1" '$1==c && $3 ~ /^[0-9]+$/ {print int(($3+1023)/1024); exit}' "$RELEASE_CACHE"; }
 print_updates(){
   for c in $COMPONENTS; do
     lat="$(latest_cached "$c")"; cur="$(cfg_get "installed_$c" '')"
     if [ -z "$lat" ]; then echo "latest_$c="; echo "published_$c=0"; echo "update_$c=0"; echo "$c 未出包"
     else echo "latest_$c=$lat"; echo "published_$c=1"
+      dlkb="$(dl_size_kb_cached "$c")"; [ -n "$dlkb" ] && echo "dl_size_kb_$c=$dlkb"
       if [ -n "$cur" ] && [ "$cur" != "$lat" ]; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
       else echo "update_$c=0"; echo "$c 最新 $lat${cur:+（已装 $cur）}"; fi
     fi
@@ -333,7 +353,7 @@ case "${1:-status}" in
                 d="$(cfg_get "dir_$c" '')"; kb=0
                 [ -n "$d" ] && [ -d "$d" ] && kb="$(du -sk "$d" 2>/dev/null | awk '{print $1}')"
                 echo "$c 已装 $v 模式=$(cfg_get "mode_$c" flash) ${kb}KB"
-            else lat="$(latest_cached "$c")"; if [ -f "$RELEASE_CACHE" ] && [ -z "$lat" ]; then echo "$c 未出包"; elif [ -n "$lat" ]; then echo "$c 未装 最新 $lat"; else echo "$c 未装"; fi; fi
+            else lat="$(latest_cached "$c")"; if [ -f "$RELEASE_CACHE" ] && [ -z "$lat" ]; then echo "$c 未出包"; elif [ -n "$lat" ]; then dlkb="$(dl_size_kb_cached "$c")"; echo "$c 未装 最新 $lat${dlkb:+ ${dlkb}KB}"; else echo "$c 未装"; fi; fi
         done
         print_updates
         echo "最新版读 check-updates 缓存；没出包不给安装。" ;;
