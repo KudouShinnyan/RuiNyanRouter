@@ -2007,12 +2007,13 @@ function toolCard(it,section){
     const hasAll=it.id==="mihoyo-helper-group"; // 四款同系可一起操作；寒霜/无尽不同游戏不加全部
     const active=(window.__groupTab||{})[it.id]||(hasAll?"__all__":it.group[0].id);
     const tabBtn=(id,label,on)=>`<button type="button" role="tab" aria-selected="${id===active}" class="${id===active?"on":""}" data-group-tab="${esc(it.id)}" data-tab="${esc(id)}">${esc(label)}${on===undefined?"":` <span class="dot">${on?"●":"○"}</span>`}</button>`;
+    const shortName=id=>String(dict["tool-"+id]||id).replace(/助手$| Helper$/,"");
     const tabs=`<div class="group-tabs" role="tablist">`+(hasAll?tabBtn("__all__",dict.allTab||"全部"):"")
-      +it.group.map(m=>tabBtn(m.id,dict["tool-"+m.id]||m.id,m.enabled)).join("")+`</div>`;
+      +it.group.map(m=>tabBtn(m.id,shortName(m.id),m.enabled)).join("")+`</div>`;
     let allSec="";
     if(hasAll){
       const rows=it.group.map(m=>{const kv=parseDetail(m.detail||"");
-        return `<div class="kv"><span>${esc(dict["tool-"+m.id]||m.id)}</span><span>${esc(dict.playerCount||"已登记")} ${esc(kv.players??"0")} · ${esc(dict.sourceCount||"渠道")} ${esc(kv.sources??"0")} · ${esc(m.enabled?(dict.timerOn||"定时开"):(dict.timerOff||"定时关"))}</span></div>`;}).join("");
+        return `<div class="kv"><span>${esc(shortName(m.id))}</span><span>${esc(dict.playerCount||"已登记")} ${esc(kv.players??"0")} · ${esc(dict.sourceCount||"渠道")} ${esc(kv.sources??"0")} · ${esc(m.enabled?(dict.timerOn||"定时开"):(dict.timerOff||"定时关"))}</span></div>`;}).join("");
       allSec=`<section class="tool-section" data-tool-section="__all__"${active==="__all__"?"":" hidden"}>${rows}
         <div class="field-row"><label for="f-mihoyo-all-code">${esc(dict.fieldRedeemCode||"兑换码")}</label><input id="f-mihoyo-all-code" type="text" autocomplete="off"></div>
         ${[["poll","pollAll"],["redeem","redeemAll"],["signin","signinAll"],["results","resultsAll"],["enable","timerAllOn"],["disable","timerAllOff"]].map(o=>
