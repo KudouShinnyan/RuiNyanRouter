@@ -322,6 +322,8 @@ grep -q 'ouiLookup' tools/web-ui/www/index.html \
     && grep -q 'wireshark.org/download/automated/data/manuf.gz' tools/web-ui/www/index.html \
     && grep -q 'rr-oui' tools/web-ui/www/index.html \
     && ok "web MAC厂商OUI浏览器本地库" || bad "web MAC厂商OUI浏览器本地库"
+grep -q 'shortName' tools/web-ui/www/index.html && grep -q '\[36,28,24\]' tools/web-ui/www/index.html \
+    && ok "tab短名+OUI掩码最长匹配" || bad "tab短名+OUI掩码最长匹配"
 grep -q 'data-group-tab' tools/web-ui/www/index.html \
     && grep -q '__groupTab' tools/web-ui/www/index.html \
     && ok "web 合并卡选项卡一次只显一分区" || bad "web 合并卡选项卡一次只显一分区"
