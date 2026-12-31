@@ -368,7 +368,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
-const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
+const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"代理只适配 mihomo / sing-box；Xray、Hysteria、shadowsocks、gost 在 软件包 里按需装。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
@@ -878,8 +878,11 @@ async function api(action,opts={},query=""){
     ctl?{...opts,signal:ctl.signal}:opts);}
   catch(e){return {ok:false,error:dict.requestFailed};}
   finally{if(timer)clearTimeout(timer);}
-  if(r.status===401&&action!=="login")showLogin();
-  return r.json().catch(()=>({ok:false,error:dict.requestFailed}));
+  const data=await r.json().catch(()=>({ok:false,error:dict.requestFailed}));
+  // uhttpd 可能不把 CGI Status 头转成 HTTP 401，未登录回 200+「先登录」
+  // 也算会话失效，立即清壳跳登录，不留空白卡片页
+  if(action!=="login"&&(r.status===401||(data&&!data.ok&&data.error==="先登录")))showLogin();
+  return data;
 }
 const post=(action,params)=>api(action,{method:"POST",
   headers:{"Content-Type":"application/x-www-form-urlencoded"},
@@ -1444,12 +1447,12 @@ function routeBadge(label){
 // 顶层八分类：代理/软件包 整宽表单排版，工具页只留小工具；
 // 官方页面已有的宽带/WiFi/DHCP 设置不复刻，网络页跳转官方界面，WiFi 工具并入网络页
 const PAGE_TOOLS={
- devices:["device-watch","topology","wol","device-control","parental-control","mac-filter"],
- network:["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal","wan-import","ddns","dns-filter","store-accel","boost","qos","net-monitor","traffic-stats","connections","exposure-audit","port-forward","udp-relay","vpn-client"],
+ devices:["topology","device-watch","wol","device-control","parental-control","mac-filter"],
+ network:["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal","ddns","dns-filter","store-accel","boost","qos","net-monitor","traffic-stats","connections","exposure-audit","port-forward","udp-relay","vpn-client","wan-import"],
  proxy:["clash-card"],
  extras:["extras"],
  files:["file-manager","storage-clean","backup-manager","file-share","usb-share","pxe","config-backup","git-sync","cloud-sync","config-rollback","migrate"],
- tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","notify-center","service-watchdog","lan-sentinel","presence","update-sentinel","traffic-insight","family-home","acme","cert-manager","fail2ban","dns-record","speedtest","log-viewer","log-center","firmware-plus","ssh-client","opkg","shell-shortcuts","autostart","task-manager","cron-manager","custom-scripts","scheduled-reboot","led-control","mqtt","temp-alert","power-notify","firmware-ssh-check"],
+ tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","notify-center","service-watchdog","lan-sentinel","presence","update-sentinel","traffic-insight","family-home","acme","cert-manager","fail2ban","dns-record","speedtest","log-center","log-viewer","opkg","shell-shortcuts","autostart","task-manager","cron-manager","ssh-client","firmware-plus","custom-scripts","scheduled-reboot","led-control","mqtt","temp-alert","power-notify","firmware-ssh-check"],
  config:["firmware-api","firmware-update","router-ssh"]};
 const FORM_PAGES=new Set(["proxy","extras"]);
 const TOOL_GROUPS={"mihoyo-helper-group":["genshin-helper","starrail-helper","zzz-helper","bh3-helper"],"wos-redeem-group":["wos-redeem","wjdr-redeem"]};
@@ -1460,12 +1463,14 @@ const PKG_GROUPS=[
  ["pkgGroupFiles",["aria2","qbittorrent-nox","transmission","openlist","filebrowser","syncthing","webdav","minidlna"]],
  ["pkgGroupTools",["opkg","mihoyo-helper","wos-redeem","subscribe-watch","stock-watch","router-diag","udp-relay","smartmontools","hdparm","iperf3","tcpdump","ttyd","socat","udpxy"]]];
 const PKG_PIN=["tailscale","clash-mihomo","sing-box"];
-const PKG_USE_PAGE={"adguardhome":"network","mosdns":"network","smartdns":"network",
+const PKG_USE_PAGE={"clash-mihomo":"proxy","sing-box":"proxy","adguardhome":"network","mosdns":"network","smartdns":"network",
  "frp":"network","cloudflared":"network","easytier":"network","zerotier":"network","wireguard-tools":"network",
  "xray":"proxy","hysteria":"proxy","shadowsocks-rust":"proxy","gost":"proxy",
- "aria2":"files","transmission":"files","openlist":"files","filebrowser":"files","syncthing":"files","webdav":"files","minidlna":"files",
+ "aria2":"files","qbittorrent-nox":"files","transmission":"files","openlist":"files","filebrowser":"files","syncthing":"files","webdav":"files","minidlna":"files",
  "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools","udp-relay":"network","smartmontools":"tools","hdparm":"tools","opkg":"tools"};
-const PKG_UI_PORT={"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
+const PKG_UI_PORT={"qbittorrent-nox":8080,"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
+const PKG_DEDICATED={"clash-mihomo":1,"sing-box":1,"mihoyo-helper":1,"wos-redeem":1,"subscribe-watch":1,"stock-watch":1,"opkg":1,"udp-relay":1};
+const PKG_ONESHOT={"router-diag":1,"smartmontools":1,"hdparm":1,"wireguard-tools":1,"tcpdump":1};
 function pkgInstalledMap(it){
   const installed={},modes={},sizes={},latest={},update={},published={};
   ((it&&it.detail)||"").split("\n").forEach(l=>{let m=l.match(/^installed_([\w-]+)=(.+)$/);if(m)installed[m[1]]=m[2];
@@ -1506,11 +1511,13 @@ function extrasListHtml(it){
 function pkgUseCardsHtml(page){
   if(!extrasItem)return "";
   const {installed,modes}=pkgInstalledMap(extrasItem);
-  return Object.keys(installed).filter(c=>PKG_USE_PAGE[c]===page).map(c=>
+  const order=PKG_GROUPS.flatMap(g=>g[1]); return Object.keys(installed).filter(c=>PKG_USE_PAGE[c]===page).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(c=>
    `<div class="card" data-tool-card="pkg-use-${esc(c)}"><h3>${esc(c)}</h3>
     <div class="kv"><span>${esc(dict.extrasInstalled||"已装")}</span><span>${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}</span></div>
-    <p><button class="act" data-pkg-use="use-start" data-comp="${esc(c)}">${esc(dict.pkgUseStart)}</button>
-    <button class="act ghost" data-pkg-use="use-stop" data-comp="${esc(c)}">${esc(dict.pkgUseStop)}</button>
+    <p>${PKG_DEDICATED[c]?`<span class="muted">${esc(dict.pkgUseDedicated||"专属卡在对应页")}</span>`
+    :PKG_ONESHOT[c]?`<button class="act" data-pkg-use="use-run" data-comp="${esc(c)}">${esc(dict.pkgUseRun||"运行一次")}</button>`
+    :`<button class="act" data-pkg-use="use-start" data-comp="${esc(c)}">${esc(dict.pkgUseStart)}</button>
+    <button class="act ghost" data-pkg-use="use-stop" data-comp="${esc(c)}">${esc(dict.pkgUseStop)}</button>`}
     <button class="act ghost" data-pkg-use="use-status" data-comp="${esc(c)}">${esc(dict.pkgUseStatus)}</button>
     ${PKG_UI_PORT[c]?`<a class="act" href="http://${esc(location.hostname)}:${PKG_UI_PORT[c]}/" target="_blank" rel="noopener">${esc(dict.pkgOpenUi)}</a>`:""}</p></div>`).join("");
 }
