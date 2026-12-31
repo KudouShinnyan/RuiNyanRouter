@@ -925,5 +925,6 @@
  "ouiLocal": "Load OUI file locally",
  "ouiLoaded": "OUI database loaded: {n} entries (browser-local, no router flash used)",
  "ouiNone": "No OUI database yet; download or load one to show MAC vendors",
- "ouiFail": "OUI download/parse failed; load a manuf file locally"
+ "ouiFail": "OUI download/parse failed; load a manuf file locally",
+ "stoppedState": "Stopped"
 }

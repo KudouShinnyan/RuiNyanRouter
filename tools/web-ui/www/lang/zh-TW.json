@@ -919,5 +919,6 @@
  "ouiLocal": "本地選擇 OUI 庫",
  "ouiLoaded": "OUI 庫已載入 {n} 條（瀏覽器本地，不占路由器閃存）",
  "ouiNone": "還沒載入 OUI 庫，下載或本地選擇後顯示 MAC 廠商",
- "ouiFail": "OUI 庫下載/解析失敗，可本地選擇 manuf 文件"
+ "ouiFail": "OUI 庫下載/解析失敗，可本地選擇 manuf 文件",
+ "stoppedState": "已停止"
 }

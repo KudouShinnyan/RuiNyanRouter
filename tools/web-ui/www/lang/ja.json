@@ -919,5 +919,6 @@
  "ouiLocal": "OUI ファイルを選択",
  "ouiLoaded": "OUI DB 読込済み {n} 件（ブラウザ内保存）",
  "ouiNone": "OUI DB 未読込。ダウンロード/選択で MAC メーカー表示",
- "ouiFail": "OUI の取得/解析に失敗。manuf ファイルを選択してください"
+ "ouiFail": "OUI の取得/解析に失敗。manuf ファイルを選択してください",
+ "stoppedState": "停止中"
 }

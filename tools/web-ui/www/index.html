@@ -494,7 +494,7 @@ homeTsUnknown:"MagicDNS 名/tailnet IP 同端口（本机没查到，先确认 T
 confirmHomeEnsure:"写入 ruinyan.home 映射并挂 dnsmasq？会重启 dnsmasq。",
 confirmHomeRemove:"移除我们 hosts 里的 ruinyan.home？米家那份不动。会重启 dnsmasq。",
 enableTool:"启用",disableTool:"关闭",enabledState:"已启用",disabledState:"未启用",
-manualTool:"手动工具，无需启用",hybridTool:"手动可用",macVendor:"厂商",ouiDownload:"下载最新 OUI 库",ouiLocal:"本地选择 OUI 库",ouiLoaded:"OUI 库已载入 {n} 条（浏览器本地，不占路由器闪存）",ouiNone:"还没载入 OUI 库，下载或本地选择后显示 MAC 厂商",ouiFail:"OUI 库下载/解析失败，可本地选择 manuf 文件",allTab:"全部",pollAll:"当场巡查全部",redeemAll:"手动兑全部",signinAll:"每日签到全部",resultsAll:"最近结果全部",timerAllOn:"定时全部开",timerAllOff:"定时全部关",allNote:"登记管理、渠道管理、邮件设置在单款选项卡里逐款管；邮件登记一封主题「自动兑换登记」含 cookie，有角色的款自动都登记。",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
+manualTool:"手动工具，无需启用",hybridTool:"手动可用",stoppedState:"已停止",macVendor:"厂商",ouiDownload:"下载最新 OUI 库",ouiLocal:"本地选择 OUI 库",ouiLoaded:"OUI 库已载入 {n} 条（浏览器本地，不占路由器闪存）",ouiNone:"还没载入 OUI 库，下载或本地选择后显示 MAC 厂商",ouiFail:"OUI 库下载/解析失败，可本地选择 manuf 文件",allTab:"全部",pollAll:"当场巡查全部",redeemAll:"手动兑全部",signinAll:"每日签到全部",resultsAll:"最近结果全部",timerAllOn:"定时全部开",timerAllOff:"定时全部关",allNote:"登记管理、渠道管理、邮件设置在单款选项卡里逐款管；邮件登记一封主题「自动兑换登记」含 cookie，有角色的款自动都登记。",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
 goConfig:"去配置页",checkNow:"当场检查",scanNow:"扫描",listNow:"列表",runNow:"当场运行",
 backupNow:"当场备份",wakeNow:"唤醒",addDevice:"存设备",removeDevice:"删设备",
 generatePage:"生成分享页",viewTopology:"看拓扑",startNow:"启动",stopNow:"停止",
@@ -1857,15 +1857,12 @@ function toolCard(it,section){
   const meta=TOOL_META[it.id]||{ops:[]};
   const title=dict["tool-"+it.id]||it.id;
   const desc=dict["desc-"+it.id]||"";
-  let badge;
-  if(!it.present)badge=`<span class="badge off">${esc(dict.notDeployed)}</span>`;
-  else if(it.kind==="manual")badge=""; // 能用本身就是状态，不挂徽标
-  else if(it.kind==="hybrid")badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?(dict.timerOn||dict.enabledState):(dict.timerOff||dict.disabledState))}</span>`;
-  else if(it.id==="router-ssh")badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.installed:dict.notInstalled)}</span>`;
-  else badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.enabledState:dict.disabledState)}</span>`;
+  let badge=""; // 状态融进操作按钮；例外只留运行中/已停止实时状态（按钮看不出的）
+  if(["clash-card","single-proxy","udp-relay","mqtt","file-share"].includes(it.id)&&it.present){
+    const running=/running=1|state=running|运行中/.test(it.detail||"");
+    badge=`<span class="badge ${running?"on":"off"}">${esc(running?(dict.running||"运行中"):(dict.stoppedState||"已停止"))}</span>`;
+  }
   if(FW_ROUTE_TOOLS[it.id])badge+=routeBadge(fwRoutes[FW_ROUTE_TOOLS[it.id]]);
-  if(it.cron===true&&it.kind==="switch")badge+=` <span class="badge">${esc(dict.cronOn)}</span>`;
-  else if(it.cron===false&&it.enabled&&it.kind==="switch")badge+=` <span class="badge off">${esc(dict.cronOff)}</span>`;
   let body="";
   const showForm=false;
   if(it.present&&it.kind==="switch"&&!it.enabled&&it.id!=="firmware-api"&&!showForm){
