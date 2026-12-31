@@ -699,5 +699,20 @@
  "fieldWhitelist": "白名單 IP（空格分隔）",
  "issueNow": "簽發證書",
  "banNow": "手動封禁",
- "unbanNow": "解封"
+ "unbanNow": "解封",
+ "tool-opkg": "OpenWrt 套件管理",
+ "desc-opkg": "opkg 把 OpenWrt 生態套件裝到獨立目錄，不碰系統；搜尋/裝卸/相容性自動判。二進位在軟體包裝 opkg。",
+ "fieldOpkgPkg": "套件名",
+ "fieldOpkgKw": "搜尋關鍵字",
+ "fieldOpkgRelease": "OpenWrt 版本",
+ "opkgUpdate": "更新來源",
+ "opkgSearch": "搜尋",
+ "opkgInfo": "套件資訊",
+ "opkgCompat": "相容性",
+ "opkgInstall": "安裝",
+ "opkgInstalled": "已裝列表",
+ "opkgRemove": "解除安裝",
+ "opkgUpgrade": "升級",
+ "opkgUseStart": "啟動服務",
+ "opkgUseStop": "停止服務"
 }

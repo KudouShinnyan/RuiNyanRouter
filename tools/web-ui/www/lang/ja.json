@@ -699,5 +699,20 @@
  "fieldWhitelist": "許可 IP（空白区切り）",
  "issueNow": "証明書を発行",
  "banNow": "遮断",
- "unbanNow": "解除"
+ "unbanNow": "解除",
+ "tool-opkg": "OpenWrt パッケージ管理",
+ "desc-opkg": "opkg で OpenWrt パッケージを独立ディレクトリへ。検索/導入/削除と互換性自動判定。バイナリはパッケージから opkg を導入。",
+ "fieldOpkgPkg": "パッケージ名",
+ "fieldOpkgKw": "検索キーワード",
+ "fieldOpkgRelease": "OpenWrt バージョン",
+ "opkgUpdate": "フィード更新",
+ "opkgSearch": "検索",
+ "opkgInfo": "パッケージ情報",
+ "opkgCompat": "互換性",
+ "opkgInstall": "インストール",
+ "opkgInstalled": "導入済み",
+ "opkgRemove": "削除",
+ "opkgUpgrade": "アップグレード",
+ "opkgUseStart": "サービス開始",
+ "opkgUseStop": "サービス停止"
 }

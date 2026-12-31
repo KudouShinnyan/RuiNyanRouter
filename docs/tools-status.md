@@ -72,6 +72,7 @@
 | 流量洞察 | 已实装<br>默认关 | `tools/traffic-insight/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | 一键迁移 | 已实装<br>默认关 | `tools/migrate/` 卡共用 `tools/router-plus/` 一份 shell，通知走提醒通道十一渠道 |
 | SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/` 自带 dbclient 连其他主机，主机列表/密钥/远程终端记当前路径，启用须确认 |
+| OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判，启用须确认 |
 
 原则：纯 shell 优先、不通过智能体也能用；官方固件接口优先
 （UCI/ubus 等），没有/受限再自研脚本，状态里标明走哪条路；

@@ -2326,6 +2326,15 @@ grep -q '"tool-acme"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"smartmontools","hdparm"' "$ROOT/tools/web-ui/www/index.html" \
   && ok "acme/fail2ban 卡片四语+smart/hdparm 软件包清单" || bad "acme/fail2ban 接线"
 
+# opkg 卡：默认关、二进制没装明说、清单/网页登记
+OPKG_T="$(mktemp -d)"; mkdir -p "$OPKG_T/cfg"
+out="$(RUINYAN_ROUTER_CONFIG="$OPKG_T/cfg" OPKG_BIN= EXTRAS_DIR="$OPKG_T/none" sh "$ROOT/tools/opkg/opkg.sh" status)"
+printf '%s' "$out" | grep -q 'enabled=0' && printf '%s' "$out" | grep -q 'bin=missing' \
+  && grep -q 'hdparm opkg' "$ROOT/tools/extras/extras.sh" \
+  && grep -q '"tool-opkg"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"tool-opkg"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && ok "opkg 卡默认关/没装明说/登记" || bad "opkg 卡"
+rm -rf "$OPKG_T"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

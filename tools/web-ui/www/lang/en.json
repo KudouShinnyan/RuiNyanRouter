@@ -706,5 +706,20 @@
  "fieldWhitelist": "Allowlist IPs (space separated)",
  "issueNow": "Issue certificate",
  "banNow": "Ban",
- "unbanNow": "Unban"
+ "unbanNow": "Unban",
+ "tool-opkg": "OpenWrt Package Manager",
+ "desc-opkg": "opkg installs OpenWrt ecosystem packages into an isolated directory; search/install/remove with automatic compatibility check. Binary: install opkg from Packages.",
+ "fieldOpkgPkg": "Package",
+ "fieldOpkgKw": "Search keyword",
+ "fieldOpkgRelease": "OpenWrt release",
+ "opkgUpdate": "Update feeds",
+ "opkgSearch": "Search",
+ "opkgInfo": "Package info",
+ "opkgCompat": "Compatibility",
+ "opkgInstall": "Install",
+ "opkgInstalled": "Installed",
+ "opkgRemove": "Remove",
+ "opkgUpgrade": "Upgrade",
+ "opkgUseStart": "Start service",
+ "opkgUseStop": "Stop service"
 }
