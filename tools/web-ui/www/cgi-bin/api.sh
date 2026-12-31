@@ -1374,7 +1374,7 @@ case "$action" in
                     store-accel:enable|store-accel:disable|store-accel:status|store-accel:probe) set -- "$top" ;;
                     store-accel:apply) set -- apply --confirm ;;
                     store-accel:apply-dry) set -- apply --dry-run ;;
-                    opkg:set-release) set -- set-release "$a1" ;;
+                    opkg:set-release|opkg:set-mirror|opkg:mirror-update) set -- "$top" "$a1" ;;
                     router-ssh:dry-run) set -- --dry-run ;;
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart) set -- ;;
                     web-ui:status) set -- status ;;

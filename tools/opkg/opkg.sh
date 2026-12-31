@@ -40,10 +40,24 @@ target_path() {
         *) echo "" ;;
     esac
 }
+# 镜像源：默认官方，国内镜像路径与官方一致（releases/<版本>/packages/<架构>/...），
+# 2026-12-31 逐个 HEAD 查证 24.10.2 包索引可达（北外 302 跳清华，curl -L 跟随）。
+mirror_base() {
+    case "$(cfg_get mirror official)" in
+        tuna) echo "https://mirrors.tuna.tsinghua.edu.cn/openwrt" ;;
+        bfsu) echo "https://mirrors.bfsu.edu.cn/openwrt" ;;
+        ustc) echo "https://mirrors.ustc.edu.cn/openwrt" ;;
+        aliyun) echo "https://mirrors.aliyun.com/openwrt" ;;
+        nju) echo "https://mirror.nju.edu.cn/openwrt" ;;
+        sjtu) echo "https://mirror.sjtu.edu.cn/openwrt" ;;
+        *) echo "https://downloads.openwrt.org" ;;
+    esac
+}
+mirror_valid() { case "$1" in official|tuna|bfsu|ustc|aliyun|nju|sjtu) return 0 ;; *) return 1 ;; esac; }
 ensure_conf() {
     mkdir -p "$ROOT/etc" "$ROOT/usr/lib/opkg/lists" "$ROOT/tmp" "$DATA_DIR"
     rel="$(cfg_get release 24.10.2)"; arch="$(feed_arch)"; tgt="$(target_path)"
-    base="https://downloads.openwrt.org/releases/$rel"
+    base="$(mirror_base)/releases/$rel"
     {
         echo "dest root $ROOT"; echo "dest ram $ROOT/tmp"
         echo "lists_dir ext $ROOT/usr/lib/opkg/lists"
@@ -303,6 +317,7 @@ case "${1:-status}" in
     status)
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
         echo "arch=$(feed_arch)"; echo "release=$(cfg_get release 24.10.2)"; echo "root=$ROOT"
+        echo "mirror=$(cfg_get mirror official)"; echo "mirror_base=$(mirror_base)"
         if bin="$(find_bin)"; then echo "bin=installed $bin"; ensure_conf
             echo "installed_count=$(run_opkg list-installed 2>/dev/null | wc -l)"
             run_opkg list-installed 2>/dev/null | head -30
@@ -324,6 +339,14 @@ case "${1:-status}" in
     remove) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; [ -f "$(svc_file "${2:-}")" ] && svc_disable "$2"; run_opkg remove "${2:?用法: remove <包名>}" ;;
     upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg upgrade "${2:-}" && regen_shortcuts ;;
     set-release) kv_set "$CONF" release "${2:?用法: set-release <版本如24.10.2>}"; echo "release=$2" ;;
+    set-mirror)
+        mirror_valid "${2:-}" || { echo "镜像源不认：$2（official|tuna|bfsu|ustc|aliyun|nju|sjtu）" >&2; exit 2; }
+        kv_set "$CONF" mirror "$2"; ensure_conf; echo "mirror=$2"; echo "mirror_base=$(mirror_base)" ;;
+    mirror-update)
+        mirror_valid "${2:-}" || { echo "镜像源不认：$2（official|tuna|bfsu|ustc|aliyun|nju|sjtu）" >&2; exit 2; }
+        kv_set "$CONF" mirror "$2"; ensure_conf; echo "mirror=$2"; echo "mirror_base=$(mirror_base)"
+        is_enabled || { echo "镜像已保存；opkg 卡没启用，先启用再更新源。" >&2; exit 1; }
+        run_opkg update ;;
     set-arch) kv_set "$CONF" arch "${2:?用法: set-arch <feed架构>}"; echo "arch=$2" ;;
     set-target) kv_set "$CONF" target "${2:?用法: set-target <target路径>}"; echo "target=$2" ;;
     use-status) # 已装包通用使用状态：有 init 脚本看进程
@@ -344,5 +367,5 @@ case "${1:-status}" in
             *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
         esac ;;
     boot) svc_boot ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|start|stop|restart|boot" >&2; exit 2 ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|start|stop|restart|boot" >&2; exit 2 ;;
 esac

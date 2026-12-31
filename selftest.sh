@@ -2794,9 +2794,36 @@ grep -q '<details id="signkey-box" hidden>' tools/web-ui/www/index.html \
 grep -q 'function positionToolOut' tools/web-ui/www/index.html \
   && grep -q 'data-tool-section' tools/web-ui/www/index.html \
   && grep -q 'anchorCard' tools/web-ui/www/index.html \
-  && grep -q 'viewTop=(window.scrollY||0)-pageRect.top+8' tools/web-ui/www/index.html \
+  && grep -q 'const viewTop=-pageRect.top;' tools/web-ui/www/index.html \
+  && ! grep -q 'viewTop=(window.scrollY' tools/web-ui/www/index.html \
   && grep -q 'placeToolOut();' tools/web-ui/www/index.html \
-  && ok "日志框跟随定位锚卡片/分区+夹回视口" || bad "日志框跟随定位"
+  && ok "日志框跟随定位锚卡片/分区+夹回视口(滚动量不算两遍)" || bad "日志框跟随定位"
+# 日志框落点纯计算:多列网格滚动场景(中间列高卡)必须在视口内贴卡片
+if command -v node >/dev/null 2>&1; then node - tools/web-ui/www/index.html <<'NODEEOF' && ok "日志框落点坐标(下方/上方/夹视口)" || bad "日志框落点坐标"
+const fs=require('fs');const s=fs.readFileSync(process.argv[2],'utf8');
+eval(s.match(/function toolOutTop[\s\S]*?\n}/)[0]);
+const t=(a,h,b,v,vh)=>toolOutTop(a,h,b,v,vh);
+if(t(100,200,190,0,860)!==312)process.exit(1);
+if(t(1030,500,190,780,860)!==828)process.exit(1);
+if(t(100,600,400,0,700)!==284)process.exit(1);
+if(t(2000,300,190,1800,700)+190>2500)process.exit(1);
+NODEEOF
+else grep -q 'function toolOutTop' tools/web-ui/www/index.html && ok "日志框落点坐标(无node只查函数在)" || bad "日志框落点坐标"; fi
+# opkg 镜像源:默认官方/切换生成源配置/不认的名字拒绝/网页下拉+接口登记
+MIR_T="$(mktemp -d)"; mkdir -p "$MIR_T/cfg"
+out="$(RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" status)"
+printf '%s' "$out" | grep -q 'mirror=official' \
+  && RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" set-mirror tuna >/dev/null \
+  && grep -q 'src/gz openwrt_base https://mirrors.tuna.tsinghua.edu.cn/openwrt/releases/24.10.2/packages/' "$MIR_T/cfg/extras/opkg/opkg.conf" \
+  && ! RUINYAN_ROUTER_CONFIG="$MIR_T/cfg" OPKG_DIR="$MIR_T/cfg/extras/opkg" sh "$ROOT/tools/opkg/opkg.sh" set-mirror bogus >/dev/null 2>&1 \
+  && grep -q '"mirror","fieldOpkgMirror","select","official"' tools/web-ui/www/index.html \
+  && grep -q '"mirror-update","opkgMirrorUpdate",0,\["mirror"\]' tools/web-ui/www/index.html \
+  && grep -q 'opkg:set-release|opkg:set-mirror|opkg:mirror-update' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/en.json \
+  && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/zh-TW.json \
+  && ok "opkg 镜像源列表默认官方切换生成配置" || bad "opkg 镜像源"
+rm -rf "$MIR_T"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 
