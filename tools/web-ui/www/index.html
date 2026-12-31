@@ -1859,8 +1859,8 @@ function toolCard(it,section){
   const desc=dict["desc-"+it.id]||"";
   let badge;
   if(!it.present)badge=`<span class="badge off">${esc(dict.notDeployed)}</span>`;
-  else if(it.kind==="manual")badge=`<span class="badge on">${esc(dict.manualTool)}</span>`;
-  else if(it.kind==="hybrid")badge=`<span class="badge on">${esc(dict.hybridTool||dict.manualTool)}</span> <span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?(dict.timerOn||dict.enabledState):(dict.timerOff||dict.disabledState))}</span>`;
+  else if(it.kind==="manual")badge=""; // 能用本身就是状态，不挂徽标
+  else if(it.kind==="hybrid")badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?(dict.timerOn||dict.enabledState):(dict.timerOff||dict.disabledState))}</span>`;
   else if(it.id==="router-ssh")badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.installed:dict.notInstalled)}</span>`;
   else badge=`<span class="badge ${it.enabled?"on":"off"}">${esc(it.enabled?dict.enabledState:dict.disabledState)}</span>`;
   if(FW_ROUTE_TOOLS[it.id])badge+=routeBadge(fwRoutes[FW_ROUTE_TOOLS[it.id]]);

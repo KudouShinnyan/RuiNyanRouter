@@ -2083,8 +2083,8 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'saveRendered' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'SAVE_OPS\[it.id\]' "$ROOT/tools/web-ui/www/index.html" \
     && ok "web 每卡最多一个保存设置按钮" || bad "web 每卡最多一个保存设置按钮"
-grep -q '手动可用' "$ROOT/README.md" \
-    && grep -q '手动可用' "$ROOT/docs/tools-status.md" \
+grep -q '定时默认关' "$ROOT/README.md" \
+    && grep -q '定时默认关' "$ROOT/docs/tools-status.md" \
     && grep -q '状⁠态&#8195;&#8195;' "$ROOT/README.md" \
     && ok "README 状态列两行稍加宽不挤字" || bad "README 状态列两行稍加宽不挤字"
 grep -q 'filter(j=>j.dirty)' "$ROOT/tools/web-ui/www/index.html" \
