@@ -2271,6 +2271,17 @@ EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates | grep -q 'latest
   && sh "$ROOT/tools/tailscale-card/tailscale-card.sh" exit-guide | grep -q 'Edit route settings' \
   && grep -q 'data-ts-ann' "$ROOT/tools/web-ui/www/index.html" \
   && ok "软件包Releases更新+exit批准引导+异机标注" || bad "软件包Releases更新+exit批准引导+异机标注"
+# 更新徽标语义化比较：已装高于缓存最新版（降级）不提示，低于才提示，
+# 多个 Release tag 取最高版本不按顺序取第一个
+printf 'installed_gost=v10.0.0\n' >> "$EX_T/cfg/extras.conf"
+EXTRAS_RELEASES_FILE="$EX_T/rel.json" extras_run check-updates > "$EX_T/upd1.txt"
+printf 'installed_gost=v0.1.0\n' >> "$EX_T/cfg/extras.conf"
+printf '[\n {"tag_name": "gost-slim-v0.1.0", "assets": []},\n {"tag_name": "gost-slim-v0.2.0", "assets": []}\n]\n' > "$EX_T/rel2.json"
+EXTRAS_RELEASES_FILE="$EX_T/rel2.json" extras_run check-updates > "$EX_T/upd2.txt"
+grep -q 'update_gost=0' "$EX_T/upd1.txt" && ! grep -q 'gost 有更新' "$EX_T/upd1.txt" \
+  && grep -q 'latest_gost=v0.2.0' "$EX_T/upd2.txt" && grep -q 'update_gost=1' "$EX_T/upd2.txt" \
+  && grep -q 'function verGt' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "更新徽标语义化比较（降级不提示/多tag取最高）" || bad "更新徽标语义化比较"
 extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
   && ok "extras 删除组件" || bad "extras 删除组件"
 ! grep -q '预留 10MB' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \

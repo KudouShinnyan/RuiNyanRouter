@@ -95,12 +95,30 @@ fetch_mirrored() { # <github url> <输出>
     done
     rm -f "$2"; return 1
 }
+# 语义化版本比较：$1 > $2 返回 0。去 v 前缀、按 . 分段逐段比，
+# 纯数字段按数值比（v0.10.0 > v0.2.0），非数字段按字符串比，缺段当 0。
+# 已装高于缓存最新版（如刚装 v0.2.0、缓存还是 v0.1.0）不算有更新，降级不提示。
+ver_gt(){ awk -v a="$1" -v b="$2" 'BEGIN{
+  sub(/^v/,"",a); sub(/^v/,"",b); na=split(a,A,"."); nb=split(b,B,".");
+  n=(na>nb?na:nb);
+  for(i=1;i<=n;i++){ x=(i<=na?A[i]:"0"); y=(i<=nb?B[i]:"0");
+    if(x~/^[0-9]+$/ && y~/^[0-9]+$/){ if(x+0!=y+0) exit !(x+0>y+0) }
+    else if(x!=y) exit !(x>y) }
+  exit 1 }'; }
+# 从 Releases JSON 里取某组件最高版本 tag（不按 API 顺序取第一个，防旧版排前面）
+max_version_in(){ # <组件> <json文件>
+  best=""
+  for v in $(grep -o "\"tag_name\": *\"$1-slim-[^\"]*\"" "$2" | sed "s/.*$1-slim-//; s/\"$//"); do
+    if [ -z "$best" ] || ver_gt "$v" "$best"; then best="$v"; fi
+  done
+  [ -n "$best" ] && echo "$best"
+}
 latest_version() { # <组件> -> 版本（查 Extras Releases 最新匹配 tag）
     if [ -n "${EXTRAS_VERSION:-}" ]; then echo "$EXTRAS_VERSION"; return 0; fi
     api="https://api.github.com/repos/KudouShinnyan/RuiNyanRouter-Extras/releases?per_page=100"
     tmp="$(mktemp 2>/dev/null || echo /tmp/extras-api.$$)"; 
     if fetch_one "$api" "$tmp"; then
-        v="$(grep -o "\"tag_name\": *\"$1-slim-[^\"]*\"" "$tmp" | head -n 1 | sed "s/.*$1-slim-//; s/\"$//")"
+        v="$(max_version_in "$1" "$tmp")"
         rm -f "$tmp"; [ -n "$v" ] && { echo "$v"; return 0; }
     fi
     rm -f "$tmp"; return 1
@@ -127,21 +145,22 @@ do_check_updates(){
   fi
   # 顺带记本机架构资产大小（字节）：Releases JSON 里 tag 在前、assets 的
   # name/size 在后，awk 跟踪当前 tag，只认 <组件>-slim-<本机架构>[.tar]，
-  # 同组件只留最新一条（API 新到旧）。列表据此在未装时也能显示包大小。
+  # 每条 Release 都记（组件/版本/大小），下面按最高版本取大小，不靠 API 顺序。
   a="$(arch)"; sizes="$(mktemp 2>/dev/null || echo /tmp/extras-sizes.$$)"; : > "$sizes"
   if [ -n "$a" ]; then
     awk -v arch="$a" '
       /"tag_name":/ { line=$0; sub(/.*"tag_name": *"/,"",line); sub(/".*/,"",line);
-        comp=""; if (line ~ /-slim-/) { comp=line; sub(/-slim-.*/,"",comp) } asset=""; next }
+        comp=""; ver=""; if (line ~ /-slim-/) { comp=line; sub(/-slim-.*/,"",comp);
+          ver=line; sub(/^.*-slim-/,"",ver) } asset=""; next }
       /"name":/ { line=$0; sub(/.*"name": *"/,"",line); sub(/".*/,"",line);
         asset=(comp!="" && (line==comp"-slim-"arch || line==comp"-slim-"arch".tar")) ? comp : ""; next }
-      /"size":/ { if (asset!="" && !(asset in seen)) { line=$0; sub(/.*"size": */,"",line); sub(/[^0-9].*/,"",line);
-          if (line ~ /^[0-9]+$/) { print asset"\t"line; seen[asset]=1 } } asset="" }
+      /"size":/ { if (asset!="" && !((asset SUBSEP ver) in seen)) { line=$0; sub(/.*"size": */,"",line); sub(/[^0-9].*/,"",line);
+          if (line ~ /^[0-9]+$/) { print asset"\t"ver"\t"line; seen[asset,ver]=1 } } asset="" }
     ' "$tmp" > "$sizes"
   fi
   for c in $COMPONENTS; do
-    v="$(grep -o "\"tag_name\": *\"$c-slim-[^\"]*\"" "$tmp" | head -n 1 | sed "s/.*$c-slim-//; s/\"$//")"
-    sz="$(awk -F'\t' -v c="$c" '$1==c{print $2; exit}' "$sizes")"
+    v="$(max_version_in "$c" "$tmp")"
+    sz="$(awk -F'\t' -v c="$c" -v v="$v" '$1==c && $2==v{print $3; exit}' "$sizes")"
     printf '%s\t%s\t%s\n' "$c" "$v" "$sz" >> "$out"
   done
   rm -f "$sizes"
@@ -159,7 +178,7 @@ print_updates(){
     if [ -z "$lat" ]; then echo "latest_$c="; echo "published_$c=0"; echo "update_$c=0"; echo "$c 未出包"
     else echo "latest_$c=$lat"; echo "published_$c=1"
       dlkb="$(dl_size_kb_cached "$c")"; [ -n "$dlkb" ] && echo "dl_size_kb_$c=$dlkb"
-      if [ -n "$cur" ] && [ "$cur" != "$lat" ]; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
+      if [ -n "$cur" ] && ver_gt "$lat" "$cur"; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
       else echo "update_$c=0"; echo "$c 最新 $lat${cur:+（已装 $cur）}"; fi
     fi
   done

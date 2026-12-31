@@ -1645,6 +1645,10 @@ const PKG_USE_PAGE={"clash-mihomo":"proxy","sing-box":"proxy","adguardhome":"net
 const PKG_UI_PORT={"qbittorrent-nox":8080,"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
 const PKG_DEDICATED={"clash-mihomo":1,"sing-box":1,"xray":1,"hysteria":1,"shadowsocks-rust":1,"gost":1,"mihoyo-helper":1,"wos-redeem":1,"subscribe-watch":1,"stock-watch":1,"opkg":1,"udp-relay":1};
 const PKG_ONESHOT={"router-diag":1,"smartmontools":1,"hdparm":1,"wireguard-tools":1,"tcpdump":1};
+function verGt(a,b){const A=String(a||"").replace(/^v/,"").split("."),B=String(b||"").replace(/^v/,"").split(".");
+  for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||"0",y=B[i]||"0";
+    if(/^\d+$/.test(x)&&/^\d+$/.test(y)){if(+x!==+y)return +x>+y;}else if(x!==y)return x>y;}
+  return false;}
 function pkgInstalledMap(it){
   const installed={},modes={},sizes={},dlSizes={},latest={},update={},published={};
   ((it&&it.detail)||"").split("\n").forEach(l=>{let m=l.match(/^installed_([\w-]+)=(.+)$/);if(m)installed[m[1]]=m[2];
@@ -1654,6 +1658,8 @@ function pkgInstalledMap(it){
     m=l.match(/^latest_([\w-]+)=(.*)$/);if(m)latest[m[1]]=m[2];
     m=l.match(/^update_([\w-]+)=(.+)$/);if(m)update[m[1]]=m[2]==="1";
     m=l.match(/^published_([\w-]+)=(.+)$/);if(m)published[m[1]]=m[2];});
+  // 降级不算更新：已装 >= 最新（缓存旧版）时不显示更新徽标
+  Object.keys(update).forEach(c=>{if(update[c]&&!(installed[c]&&latest[c]&&verGt(latest[c],installed[c])))update[c]=false;});
   return {installed,modes,sizes,dlSizes,latest,update,published};
 }
 function fmtKb(kb){const n=Number(kb);if(!n)return "";return n>=1024?(n/1024).toFixed(1)+"MB":n+"KB";}
@@ -1667,7 +1673,7 @@ function extrasListHtml(it){
      <td>${tsInstalled?`<button class="act ghost" data-cmd="update">${esc(dict.update)}</button> <button class="act ghost" data-cmd="uninstall">${esc(dict.uninstall)}</button>`
        :`<button class="act" data-cmd="install">${esc(dict.install)}</button>`}</td></tr>`;
     const notPub=published[c]==="0";
-    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(fmtKb(sizes[c])):""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(latest[c])}</span>`:""}${dlSizes[c]?` <span class="badge off">${esc(fmtKb(dlSizes[c]))}</span>`:""}</td>
+    return `<tr id="pkg-${esc(c)}"><td>${esc(c)}</td><td>${installed[c]?`<span class="badge on">${esc(dict.extrasInstalled||"已装")} ${esc(installed[c])} ${esc(modes[c]==="ram"?(dict.extrasModeRam||"RAM"):(dict.extrasModeFlash||"闪存"))}${sizes[c]?" "+esc(fmtKb(sizes[c])):""}</span>`:`<span class="badge off">${esc(notPub?(dict.pkgNotPublished||"未出包"):(dict.extrasNotInstalled||"未装"))}</span>`}${latest[c]?` <span class="badge ${update[c]?"on":"off"}">${esc(update[c]?(dict.pkgHasUpdate||"有更新"):(dict.pkgLatest||"最新"))} ${esc(installed[c]&&verGt(installed[c],latest[c])?installed[c]:latest[c])}</span>`:""}${dlSizes[c]?` <span class="badge off">${esc(fmtKb(dlSizes[c]))}</span>`:""}</td>
      <td>${notPub?"":installed[c]
        ?`${update[c]?`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="${esc(modes[c]==="ram"?"ram":"flash")}">${esc(dict.pkgUpdate||"更新")}</button> `:""}<button class="act ghost" data-tool="extras" data-op="uninstall" data-arg1="${esc(c)}">${esc(dict.extrasUninstall||"删除")}</button>`
        :`<button class="act" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="flash">${esc(dict.extrasFlash||"装闪存")}</button> <button class="act ghost" data-tool="extras" data-op="install" data-confirm="1" data-arg1="${esc(c)}" data-arg2="ram">${esc(dict.extrasRam||"装RAM")}</button>`}</td></tr>`;
