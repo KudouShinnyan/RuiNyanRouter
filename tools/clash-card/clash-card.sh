@@ -535,6 +535,11 @@ case "${1:-status}" in
     echo "core=$(cfg_get core none)"; echo "core_version=$(cfg_get core_version none)"
     echo "core_arch=$(cfg_get core_arch none)"; echo "core_dir=$(cfg_get core_dir /data/clash-bin)"
     echo "controller=127.0.0.1:$(cfg_get controller_port 9090)"
+    if [ -f "$NODES_FILE" ]; then echo "manual_nodes=$(cut -d'|' -f1 "$NODES_FILE" | paste -sd, -)"
+    else echo "manual_nodes="; fi
+    if [ -f "$WORK/subscription.yaml" ]; then
+      echo "sub_nodes=$(grep -E '^[[:space:]]*-?[[:space:]]*name:' "$WORK/subscription.yaml" | sed -E 's/^[[:space:]]*-?[[:space:]]*name:[[:space:]]*//; s/^["'\'']//; s/["'\'']$//' | head -n 50 | paste -sd, -)"
+    else echo "sub_nodes="; fi
     echo "api=$([ -n "$p" ] && api_ok && echo reachable || echo unreachable)"
     [ -n "$b" ] || echo "hint=未安装内核：install-core --confirm 从 RuiNyanRouter-Extras 按需拉精简版（镜像优先+sha256），或自备完整版 set bin。" ;;
   enable) base_cmd enable; echo "启用只是允许 start/定时更新订阅，内核还没启动（start --confirm）。" ;;

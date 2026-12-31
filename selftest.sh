@@ -2581,6 +2581,7 @@ grep -q "net-monitor|file-share|custom-scripts|led-control|log-center" tools/web
 grep -q "Object.values(PAGE_TOOLS).flat()" tools/web-ui/www/index.html && grep -q "!assigned.has(it.id)" tools/web-ui/www/index.html && ok "标签不串页/page过滤" || bad "标签不串页/page过滤"
 # 卡片标题可见: 不用content-visibility(X浏览器滚回不补画标题/内容只剩按钮)
 ! grep -q "content-visibility:auto" tools/web-ui/www/index.html && grep -q ".card h3{margin:0 0 8px}" tools/web-ui/www/index.html && grep -q 'data-lazy-fold' tools/web-ui/www/index.html && ok "卡片标题可见/无content-visibility" || bad "卡片标题可见/无content-visibility"
+grep -q "clashNoCore" tools/web-ui/www/index.html && ! grep -q "coreRow" tools/web-ui/www/index.html && grep -q 'autocomplete="off" autocapitalize' tools/web-ui/www/index.html && grep -q '"subscription","fieldSubscription","text"' tools/web-ui/www/index.html && grep -q "manual_nodes=" tools/clash-card/clash-card.sh && grep -q "sub_nodes=" tools/clash-card/clash-card.sh && ok "代理页去冗余/节点列表/密码框关填充" || bad "代理页去冗余/节点列表/密码框关填充"
 # 滚动保持+密码显示切换: 锚定卡片恢复/内容没变不重建/真凭证掩码可显示
 grep -q "_renderedPage" tools/web-ui/www/index.html && grep -q "enhancePasswordFields" tools/web-ui/www/index.html && grep -q "setHtml(el,pageHtml" tools/web-ui/www/index.html && grep -q '"showPw"' tools/web-ui/www/lang/en.json && grep -q '"showPw"' tools/web-ui/www/lang/ja.json && grep -q '"showPw"' tools/web-ui/www/lang/zh-TW.json && ok "滚动保持/密码显示切换" || bad "滚动保持/密码显示切换"
 # 止血1+2+3: 关预取只拉当前页/全局单飞锁/并行降3路/TTL拉长先回旧值
