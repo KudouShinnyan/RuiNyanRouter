@@ -439,6 +439,8 @@ case "${1:-status}" in
         # 部署拷贝常把权限带成 2770/660，只 chmod www 漏父目录照样 403
         chmod a+rx "$SELF_DIR" 2>/dev/null || true
         chmod -R a+rX "$SELF_DIR/www" 2>/dev/null || true
+        # a+rX 的大 X 只给已有执行位的文件加，api.sh 若解压成 644 仍跑不了 CGI
+        chmod 755 "$SELF_DIR/www/cgi-bin/api.sh" 2>/dev/null || true
         # uhttpd 不默认认 index.html，显式 -I；busybox httpd 不认 -I
         index_opt=""; [ "$server" = uhttpd ] && index_opt="-I index.html"
         # shellcheck disable=SC2086

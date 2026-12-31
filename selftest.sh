@@ -2583,6 +2583,8 @@ grep -q "_renderedPage" tools/web-ui/www/index.html && grep -q "enhancePasswordF
 ! grep -q "prefetchPages" tools/web-ui/www/index.html && grep -q "DATA_TTL={status:30000,config:120000,hosts:300000,notify:300000}" tools/web-ui/www/index.html && grep -q "toolsAt\[page\]<120000" tools/web-ui/www/index.html && grep -q "bg_refresh_acquire" tools/web-ui/www/cgi-bin/api.sh && grep -q "BG_REFRESH_HELD" tools/web-ui/www/cgi-bin/api.sh && grep -q '_n % 3' tools/web-ui/www/cgi-bin/api.sh && ! grep -q '_n % 8' tools/web-ui/www/cgi-bin/api.sh && grep -q '"$_age" -lt 180' tools/web-ui/www/cgi-bin/api.sh && ok "止血 关预取/单飞锁/并行3路/TTL拉长" || bad "止血 关预取/单飞锁/并行3路/TTL拉长"
 # /tmp通用拉取: curl拉到/tmp跑install,整包装到探测持久目录,日志写位置
 grep -q "curl -L -o /tmp/ruinyan-router.sh" README.md && grep -q "do_install" ruinyan-router.sh && grep -q "probe_persist_dir" ruinyan-router.sh && grep -q "安装完成，位置" ruinyan-router.sh && ok "/tmp拉取/install整包到持久目录" || bad "/tmp拉取/install整包到持久目录"
+# 安装补执行位: 整包解压后所有.sh补755,web-ui启动再保api.sh,防CGI跑不了登录失败
+grep -q "find \"\$dest\" -name '\*.sh' -exec chmod 755" ruinyan-router.sh && grep -q 'chmod 755 "$SELF_DIR/www/cgi-bin/api.sh"' tools/web-ui/web-ui.sh && ok "安装/启动补api.sh执行位755" || bad "安装/启动补api.sh执行位755"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

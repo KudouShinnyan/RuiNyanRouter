@@ -117,7 +117,9 @@ do_install() {
         case "$name" in config|state|custom|backup) [ -e "$dest/$name" ] && continue ;; esac
         rm -rf "$dest/$name"; cp -r "$item" "$dest/$name"
     done
-    chmod +x "$dest/ruinyan-router.sh" 2>/dev/null
+    # 整包里脚本执行位可能丢（GitHub tarball 按仓内 mode，api.sh 等曾 644），
+    # 解压后统一补 755，不然 uhttpd 跑不了 CGI、登录接口直接失败
+    find "$dest" -name '*.sh' -exec chmod 755 {} + 2>/dev/null || chmod 755 "$dest/ruinyan-router.sh" "$dest/tools/web-ui/www/cgi-bin/api.sh" 2>/dev/null
     rm -rf "$stage" "$tarball"
     echo "安装完成，位置：$dest"
     echo "管理器：$dest/ruinyan-router.sh（/tmp 那份重启会没，日常用这个路径）"
