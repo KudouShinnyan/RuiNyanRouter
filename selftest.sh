@@ -312,6 +312,9 @@ case "$out" in *'"id":"clash-card","kind":"switch"'*) _k2=1;; *) _k2=0;; esac
 [ "$_k1$_k2" = 11 ] && ok "web 三类分类 task-manager手动 clash常驻" || bad "web 三类分类 task-manager手动 clash常驻"
 case "$out" in *'"id":"wol","kind":"manual","present":true,"enabled":true'*)
     ok "web 手动工具无需启用" ;; *) bad "web 手动工具无需启用" ;; esac
+grep -q 'data-group-tab' tools/web-ui/www/index.html \
+    && grep -q '__groupTab' tools/web-ui/www/index.html \
+    && ok "web 合并卡选项卡一次只显一分区" || bad "web 合并卡选项卡一次只显一分区"
 grep -q 'it.kind==="hybrid"' tools/web-ui/www/index.html \
     && grep -q 'enableTimer' tools/web-ui/www/index.html \
     && ok "web 前端混合类直达+定时开关" || bad "web 前端混合类直达+定时开关"

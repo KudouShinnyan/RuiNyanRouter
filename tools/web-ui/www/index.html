@@ -108,7 +108,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 @media(max-width:560px){.access{grid-template-columns:1fr;gap:2px}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.tool-filter{flex-direction:column;align-items:stretch}}
 /* 不用 content-visibility 跳过绘制：X浏览器等WebView滚回时不补画卡片标题/内容，只剩按钮。懒渲染靠折叠区展开才建DOM，已够轻。 */
-.card h3{margin:0 0 8px}.tool-section{border-top:1px solid #8884;padding:8px 0;margin-top:8px}.tool-section h4{margin:4px 0}</style>
+.card h3{margin:0 0 8px}.tool-section{padding:4px 0}.tool-section h4{margin:4px 0}.group-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.group-tabs button{padding:5px 12px;border-radius:999px;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer}.group-tabs button.on{background:#8883;font-weight:600}.group-tabs .dot{font-size:10px;vertical-align:2px}</style>
 </head>
 <body>
 <header><strong>RuiNyanRouter</strong>
@@ -1956,7 +1956,11 @@ function toolCard(it,section){
         :`<button class="act ghost" data-tool="${esc(it.id)}" data-op="enable">${esc(it.cron!==null&&it.cron!==undefined?(dict.enableTimer||dict.enableTool):(dict.enableAuto||dict.enableTool))}</button>`;
   }
   if(it.group){
-    const secs=it.group.map(m=>`<section class="tool-section" data-tool-section="${esc(m.id)}"><h4>${esc(dict["tool-"+m.id]||m.id)}</h4>${toolCard(m,true)}</section>`).join("");
+    // 合并卡选项卡：一次只显示一个分区，卡高跟单分区走，不拖累同行卡片
+    const active=(window.__groupTab||{})[it.id]||it.group[0].id;
+    const tabs=`<div class="group-tabs" role="tablist">`+it.group.map(m=>
+      `<button type="button" role="tab" aria-selected="${m.id===active}" class="${m.id===active?"on":""}" data-group-tab="${esc(it.id)}" data-tab="${esc(m.id)}">${esc(dict["tool-"+m.id]||m.id)} <span class="dot">${m.enabled?"●":"○"}</span></button>`).join("")+`</div>`;
+    const secs=tabs+it.group.map(m=>`<section class="tool-section" data-tool-section="${esc(m.id)}"${m.id===active?"":" hidden"}>${toolCard(m,true)}</section>`).join("");
     return `<div class="card" data-tool-card="${esc(it.id)}"><h3>${esc(title)}</h3>
    <p class="muted tool-desc">${esc(desc)}</p><p>${badge}</p>${secs}</div>`;
   }
@@ -2523,6 +2527,12 @@ async function saveForm(b){
 }
 function bindCmds(root){
   root=root||document;
+  root.querySelectorAll("[data-group-tab]").forEach(b=>b.onclick=()=>{
+    window.__groupTab=window.__groupTab||{};window.__groupTab[b.dataset.groupTab]=b.dataset.tab;
+    const card=b.closest("[data-tool-card]");if(!card)return;
+    card.querySelectorAll("[data-group-tab]").forEach(x=>{const on=x.dataset.tab===b.dataset.tab;x.classList.toggle("on",on);x.setAttribute("aria-selected",on);});
+    card.querySelectorAll("[data-tool-section]").forEach(x=>{x.hidden=x.dataset.toolSection!==b.dataset.tab;});
+  });
   root.querySelectorAll("[data-goto-pkg]").forEach(b=>b.onclick=async()=>{
     await showPage("extras");
     const row=document.getElementById("pkg-"+b.dataset.gotoPkg);
