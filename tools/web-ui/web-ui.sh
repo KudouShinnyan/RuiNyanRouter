@@ -154,7 +154,10 @@ ensure_home_host() {
     if [ -n "$ts_ip" ]; then
         echo "Tailscale IP 打开: http://$ts_ip:$port/"
     fi
-    # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址
+    if [ -n "$ts_dns" ] || [ -n "$ts_ip" ]; then
+        echo "外网打开: 在对应平台装 Tailscale 客户端，登同一账号后用上面的 Tailscale 地址打开。"
+    fi
+    # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址、不提外网
 }
 
 register_autostart() {
