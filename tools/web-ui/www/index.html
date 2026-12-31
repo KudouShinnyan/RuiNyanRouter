@@ -106,7 +106,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 .access .links .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media(max-width:560px){.access{grid-template-columns:1fr;gap:2px}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.tool-filter{flex-direction:column;align-items:stretch}}
-.tool-section{border-top:1px solid #8884;padding:8px 0;margin-top:8px}.tool-section h4{margin:4px 0}</style>
+.card{content-visibility:auto;contain-intrinsic-size:auto 160px}.tool-section{border-top:1px solid #8884;padding:8px 0;margin-top:8px}.tool-section h4{margin:4px 0}</style>
 </head>
 <body>
 <header><strong>RuiNyanRouter</strong>
@@ -433,7 +433,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "desc-tailscale":"组网出口与远程访问，逻辑在 tailscale-start.sh。","tool-net-monitor":"断网/延迟监测","desc-net-monitor":"ping 多个目标，断网/高延迟/恢复时提醒。",
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
 "tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
-"tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转，恢复默认先预览。",
+"tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转；手动备份与逐份列表/删除/恢复在备份管理卡。",
 "tool-genshin-helper":"原神助手","desc-genshin-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-starrail-helper":"星铁助手","desc-starrail-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-zzz-helper":"绝区零助手","desc-zzz-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-bh3-helper":"崩坏三助手","desc-bh3-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutRepo":"GitHub 仓库","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","tool-subscribe-watch":"订阅巡检","desc-subscribe-watch":"GitHub/Gitee Release、RSS/Atom、网页变化巡检，有更新走提醒通道通知。二进制在软件包装 subscribe-watch。","tool-stock-watch":"股票盯盘","desc-stock-watch":"A股/ETF 网格价位到价提醒，只提醒不下单；交易时段每分钟查。二进制在软件包装 stock-watch。","fieldSubUrl":"订阅地址","fieldIntervalMin":"巡查间隔(分钟)","fieldStockCode":"股票/ETF代码","fieldBuyPrice":"买入价","fieldSellPrice":"卖出价","fieldNearPct":"接近提醒(%)","subAdd":"添加订阅","subRemove":"删除订阅","stockAdd":"添加登记","stockRemove":"删除登记","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","signinNow":"每日签到","signinEnable":"开启每日签到","signinDisable":"关闭每日签到","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","mailTemplate":"邮件登记模板","mailTemplateCopy":"复制登记模板","mailTemplateNoAddr":"先在下面填收信账号（或配置页通知邮件发件邮箱），再点模板；模板已复制，可直接粘贴发送。","mailTemplateCopied":"登记模板已复制，粘贴到邮件里填好发送即可。","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
 "tool-temp-alert":"温度告警","desc-temp-alert":"温度过阈提醒，没传感器明说未知。",
 "tool-exposure-audit":"暴露审计","desc-exposure-audit":"只查 UPnP/敏感端口暴露，不自动改。",
@@ -473,9 +473,15 @@ fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/
 "tool-presence":"在家/离家","desc-presence":"按手机 MAC 判断在家离家，变化通知。",
 "tool-family-home":"家庭首页","desc-family-home":"在线设备/剪贴板/常用链接一处看。",
 "tool-traffic-insight":"流量洞察","desc-traffic-insight":"接口流量日统计，超上限提醒（含局域网计数）。",
-"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"opkg、ruinyan-router、rr 等短命令，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下。默认关。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码。默认关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行。默认关只读。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删。默认关。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰。默认关。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链。默认关。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机，留空不改）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
+"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"opkg、ruinyan-router、rr 等短命令，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下。默认关。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码。默认关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行。默认关只读。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删。默认关。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰。默认关。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链。默认关。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机，留空不改）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理。默认关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
 };
 let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
+// 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
+// 只后台刷新本页需要的接口（TTL 内不重复拉），不再每切一页
+// 全量拉 status/tools/config/hosts/notify 并重建全部卡片 DOM。
+const DATA_TTL={status:10000,config:30000,hosts:60000,notify:60000};
+const dataAt={},dataPromise={},toolsAt={},toolsPromise={};
+let lastHosts=null,lastNotify=null,lazyFoldHtml={};
 const LANG_CACHE={};
 async function loadLang(code){
   // 语言包懒加载：index 只内嵌简体，其余三语 lang/*.json 按需拉
@@ -659,7 +665,7 @@ document.getElementById("tool-out-term").onclick=async()=>{
 // 独立终端入口：不用先执行工具，点开同一个可拖动日志框；
 // 未开启先走确认开启流程（默认关/审计不变），首页入口先切工具页。
 async function openTerminalEntry(){
-  if(currentPage!=="tools"){showPage("tools");await refresh();}
+  if(currentPage!=="tools"){showPage("tools");await refresh(true);}
   await loadTermState();
   const anchor=document.querySelector('[data-tool-card="terminal-entry"]');
   if(!termEnabled){
@@ -711,8 +717,9 @@ document.getElementById("term-input").addEventListener("keydown",e=>{
     e.target.value=termHistory[termHistIdx]||"";
   }
 });
-function render(){
-  if(lastStatus){
+function render(page){
+  page=page||currentPage;
+  if(lastStatus&&(page==="home"||page==="devices")){
     const s=lastStatus,t=s.tailscale||{};
     const peers=(t.external_peers||[]).map(p=>
       `<div class="kv"><span>${esc(p.node)}</span><span class="badge">${esc(dict.suspected)}</span></div>`).join("");
@@ -755,7 +762,7 @@ function render(){
     document.querySelectorAll("[data-hide]").forEach(btn=>{
       btn.onclick=async()=>{
         const r=await post("device-hide",{mac:btn.dataset.hide,hidden:btn.dataset.hidden==="1"?"0":"1"});
-        if(r&&r.ok)refresh(); else alert((r&&r.error)||dict.cmdFailed);
+        if(r&&r.ok)refresh(true); else alert((r&&r.error)||dict.cmdFailed);
       };
     });
     document.querySelectorAll("[data-rename]").forEach(btn=>{
@@ -763,7 +770,7 @@ function render(){
         const name=prompt(dict.renamePrompt,btn.dataset.cur);
         if(name===null)return;
         const r=await post("device-rename",{mac:btn.dataset.rename,name:name.trim()});
-        if(r&&r.ok)refresh(); else alert((r&&r.error)||dict.cmdFailed);
+        if(r&&r.ok)refresh(true); else alert((r&&r.error)||dict.cmdFailed);
       };
     });
     const offDevs=(s.offline_devices||[]).filter(d=>!allDevs.some(x=>x.mac===d.mac&&x.online));
@@ -773,18 +780,18 @@ function render(){
     const devOp=async(params,confirmText)=>{
       if(confirmText&&!confirm(confirmText))return;
       const r=await post("tool",{tool:"device-control",confirm:"1",...params});
-      if(r&&r.ok)refresh(); else alert((r&&r.output)||(r&&r.error)||dict.cmdFailed);
+      if(r&&r.ok)refresh(true); else alert((r&&r.output)||(r&&r.error)||dict.cmdFailed);
     };
     document.querySelectorAll("[data-bind]").forEach(btn=>{btn.onclick=async()=>{
       const ip=prompt(dict.bindPrompt,btn.dataset.ip||""); if(ip===null)return;
       if(!confirm(dict.confirmBind))return;
       const r=await post("device-static-bind",{mac:btn.dataset.bind,ip:ip.trim(),confirm:"1"});
-      if(r&&r.ok){alert(r.message||"OK");refresh();}else alert((r&&r.error)||dict.cmdFailed);
+      if(r&&r.ok){alert(r.message||"OK");refresh(true);}else alert((r&&r.error)||dict.cmdFailed);
     };});
     document.querySelectorAll("[data-unbind]").forEach(btn=>{btn.onclick=async()=>{
       if(!confirm(dict.confirmUnbind))return;
       const r=await post("device-static-unbind",{mac:btn.dataset.unbind,confirm:"1"});
-      if(r&&r.ok){alert(r.message||"OK");refresh();}else alert((r&&r.error)||dict.cmdFailed);
+      if(r&&r.ok){alert(r.message||"OK");refresh(true);}else alert((r&&r.error)||dict.cmdFailed);
     };});
     document.querySelectorAll("[data-block]").forEach(btn=>{
       btn.onclick=()=>devOp({op:"block",arg1:btn.dataset.block,arg2:"0"},dict.confirmBlock);});
@@ -795,7 +802,7 @@ function render(){
       devOp({op:"limit",arg1:btn.dataset.limit,arg2:kbps.trim()},null);
     };});
   }
-  if(lastTools){
+  if(lastTools&&["devices","network","proxy","extras","files","tools","config"].includes(page)){
     const t=lastTools,ts=t.tailscale||{};
     const tsInstalled=ts.installed===true||ts.form==="native"||ts.form==="docker";
     const u=ts.usage||{},peers=u.peers||[];
@@ -822,18 +829,28 @@ function render(){
     renderSidebar();
     const outCard=document.getElementById("tool-out-card");
     if(outCard)document.getElementById("app-main").appendChild(outCard);
-    const pageHtml=groupedToolsHtml(t.items||[],html);
+    const pageHtml=groupedToolsHtml(t.items||[],html,page);
     for(const pg of Object.keys(pageHtml)){
       const el=document.getElementById("cards-"+pg);
       if(el)el.innerHTML=pageHtml[pg];
     }
     placeToolOut();
-    bindCmds(); bindToolOps();
+    const pageEl=document.getElementById("page-"+page)||document;
+    bindCmds(pageEl); bindToolOps(pageEl);
+    pageEl.querySelectorAll("details[data-lazy-fold]").forEach(d=>{
+      if(d._lazyBound)return; d._lazyBound=1;
+      d.addEventListener("toggle",()=>{
+        if(!d.open||d._lazyDone)return; d._lazyDone=1;
+        const body=d.querySelector("[data-lazy-body]");
+        if(body){body.innerHTML=lazyFoldHtml[d.dataset.lazyFold]||"";bindCmds(body);bindToolOps(body);}
+      });
+    });
     const tsEl=document.getElementById("tool-search"),tfEl=document.getElementById("tool-filter-state");
-    if(tsEl&&!tsEl._bound){tsEl._bound=1;tsEl.oninput=()=>render();}
+    if(tsEl&&!tsEl._bound){tsEl._bound=1;let _st;tsEl.oninput=()=>{render();clearTimeout(_st);
+      if(tsEl.value.trim())_st=setTimeout(()=>fetchTools("all").then(()=>render()),250);};}
     if(tfEl&&!tfEl._bound){tfEl._bound=1;tfEl.onchange=()=>render();}
   }
-  if(lastConfig){
+  if(lastConfig&&page==="config"){
     if(lastConfig.home)renderHome(lastConfig.home);
     document.getElementById("cfg-port").value=lastConfig.port;
     document.getElementById("cfg-actual-port").textContent=lastConfig.actual_port||lastConfig.port;
@@ -842,9 +859,9 @@ function render(){
     if(rs)rs.textContent=lastConfig.readonly_enabled?(dict.readonlyOn||"已开启"):(dict.readonlyOffState||"未开启");
   }
 }
-async function api(action,opts={}){
+async function api(action,opts={},query=""){
   let r;
-  try{r=await fetch("cgi-bin/api.sh?action=api&v=1&resource="+encodeURIComponent(action),opts);}
+  try{r=await fetch("cgi-bin/api.sh?action=api&v=1&resource="+encodeURIComponent(action)+query,opts);}
   catch(e){return {ok:false,error:dict.requestFailed};}
   if(r.status===401&&action!=="login"){document.getElementById("app").hidden=true;document.getElementById("login").hidden=false;}
   return r.json().catch(()=>({ok:false,error:dict.requestFailed}));
@@ -980,7 +997,7 @@ async function wizardAdvance(save){
   if(wizardStep>3){
     document.getElementById("wizard-modal").hidden=true;
     await post("wizard",{done:"1",step:"4"});
-    refresh();return;
+    refresh(true);return;
   }
   await post("wizard",{done:"0",step:String(wizardStep)});
   wizardRender();
@@ -1014,9 +1031,8 @@ function renderHome(h){
     !(h.state==="missing"||h.state==="stale"||(h.state==="active"&&!h.applied));
   document.getElementById("home-remove").hidden=!h.our_ip;
 }
-async function loadConfigPage(){
-  const h=await api("hosts");
-  if(h.ok){
+function applyHosts(h){
+  if(h&&h.ok){
     if(h.home)renderHome(h.home);
     document.getElementById("hosts-path").textContent=h.path;
     document.getElementById("hosts-applied").textContent=h.applied?dict.applied:dict.notApplied;
@@ -1037,8 +1053,9 @@ async function loadConfigPage(){
       document.getElementById("hosts-system-content").value=sys.content||"";
     }
   }
-  const n=await api("notify");
-  if(n.ok){
+}
+function applyNotify(n){
+  if(n&&n.ok){
     const ck=(id,v)=>document.getElementById(id).checked=!!v;
     const val=(id,v)=>document.getElementById(id).value=v||"";
     const sec=(id,masked)=>{const e=document.getElementById(id);e.value="";e.placeholder=masked||"";};
@@ -1070,19 +1087,89 @@ async function loadConfigPage(){
       nc.className="badge "+(on?"on":"off");}
   }
 }
-async function refresh(){
-  // 首屏加速：先出导航骨架，status/tools/config 并行拉，
-  // status 一回来先渲染首页，工具卡随后补齐，不再串行等十几秒空白。
+async function loadConfigPage(force){
+  // hosts/notify 并行拉（旧版串行，hosts 约1.3秒+notify叠加），
+  // 只在配置页拉，60秒内用缓存先渲染。
+  if(lastHosts)applyHosts(lastHosts);
+  if(lastNotify)applyNotify(lastNotify);
+  const jobs=[];
+  if(force||!lastHosts||Date.now()-(dataAt.hosts||0)>DATA_TTL.hosts)
+    jobs.push(api("hosts").then(h=>{if(h&&h.ok){lastHosts=h;dataAt.hosts=Date.now();applyHosts(h);}}));
+  if(force||!lastNotify||Date.now()-(dataAt.notify||0)>DATA_TTL.notify)
+    jobs.push(api("notify").then(n=>{if(n&&n.ok){lastNotify=n;dataAt.notify=Date.now();applyNotify(n);}}));
+  await Promise.all(jobs);
+}
+function fetchData(name,force){
+  if(!force&&dataAt[name]&&Date.now()-dataAt[name]<DATA_TTL[name])
+    return Promise.resolve(name==="status"?lastStatus:lastConfig);
+  if(dataPromise[name])return dataPromise[name];
+  dataPromise[name]=api(name).then(r=>{
+    if(r&&r.ok){dataAt[name]=Date.now();
+      if(name==="status")lastStatus=r;
+      else {lastConfig=r;if(r.role)currentRole=r.role;}
+      render();}
+    return r;
+  }).finally(()=>delete dataPromise[name]);
+  return dataPromise[name];
+}
+async function fetchTools(page,force){
+  page=page||currentPage;
+  if(!force&&toolsAt[page]&&Date.now()-toolsAt[page]<30000)return lastTools;
+  if(toolsPromise[page])return toolsPromise[page];
+  toolsPromise[page]=api("tools",{},"&page="+encodeURIComponent(page)).then(t=>{
+    if(t&&t.ok){
+      toolsAt[page]=Date.now();
+      if(page==="all"||!lastTools)lastTools=t;
+      else{
+        const byId={};(lastTools.items||[]).forEach(it=>byId[it.id]=it);
+        (t.items||[]).forEach(it=>byId[it.id]=it);
+        lastTools={...lastTools,...t,items:Object.values(byId),
+          tailscale:t.tailscale||lastTools.tailscale};
+      }
+      render();
+    }
+    return t;
+  }).finally(()=>delete toolsPromise[page]);
+  return toolsPromise[page];
+}
+async function refresh(force){
+  // 先用缓存渲染当前页（切页立即出卡片），再只刷新本页需要的
+  // 接口：首页只要 status，工具类页只要本页 tools，配置页才拉
+  // config/hosts/notify。force=操作后强制刷新本页数据。
   document.getElementById("login").hidden=true;document.getElementById("app").hidden=false;
   TOP_PAGES.forEach(pg=>document.getElementById("page-"+pg).hidden=pg!==currentPage);
-  document.getElementById("tool-filter-card").hidden=(currentPage==="home"||currentPage==="config"); const bt=document.getElementById("basic-toggle"); if(bt&&!bt.onclick)bt.onclick=()=>{window.__basicMode=!window.__basicMode; bt.textContent=window.__basicMode?(dict.advancedMode||"全部"):(dict.basicMode||"简洁"); refresh();};
-  renderSidebar();
-  const pStatus=api("status").then(s=>{if(s&&s.ok){lastStatus=s;render();}return s;});
-  const pTools=api("tools").then(t=>{if(t&&t.ok){lastTools=t;render();}return t;});
-  const pConfig=api("config").then(c=>{if(c&&c.ok){lastConfig=c;if(c.role)currentRole=c.role;render();}return c;});
-  const s=await pStatus; if(!s||!s.ok){document.getElementById("login").hidden=false;document.getElementById("app").hidden=true;return;}
-  await Promise.all([pTools,pConfig]);
-  render(); loadConfigPage(); applyReadonly(); maybeWizard();
+  document.getElementById("tool-filter-card").hidden=(currentPage==="home"||currentPage==="config");
+  const bt=document.getElementById("basic-toggle");
+  if(bt&&!bt.onclick)bt.onclick=()=>{window.__basicMode=!window.__basicMode;
+    bt.textContent=window.__basicMode?(dict.advancedMode||"全部"):(dict.basicMode||"简洁");render();};
+  renderSidebar(); render();
+  const jobs=[];
+  if(currentPage==="home"||currentPage==="devices")jobs.push(fetchData("status",force));
+  if(["devices","network","proxy","extras","files","tools","config"].includes(currentPage))
+    jobs.push(fetchTools(currentPage,force));
+  if(currentPage==="config"){jobs.push(fetchData("config",force));jobs.push(loadConfigPage(force));}
+  const results=await Promise.all(jobs);
+  const st=results.find(r=>r&&r.tailscale&&r.devices);
+  if((currentPage==="home"||currentPage==="devices")&&st&&!st.ok&&!lastStatus){
+    document.getElementById("login").hidden=false;document.getElementById("app").hidden=true;return;
+  }
+  render();
+  if(currentPage==="config"){applyReadonly();maybeWizard();}
+  prefetchPages();
+}
+let _prefetched=false;
+function prefetchPages(){
+  // 首屏出完后空闲时逐页预取 tools（每页间隔拉，不抢当前页），
+  // 之后切标签直接用缓存渲染，不再等接口。
+  if(_prefetched)return; _prefetched=true;
+  const pages=["devices","network","proxy","extras","files","tools","config"]
+    .filter(pg=>pg!==currentPage);
+  const step=()=>{
+    const pg=pages.shift(); if(!pg)return;
+    fetchTools(pg,false).catch(()=>{}).finally(()=>setTimeout(step,400));
+  };
+  if(window.requestIdleCallback)requestIdleCallback(()=>setTimeout(step,800),{timeout:3000});
+  else setTimeout(step,1200);
 }
 document.getElementById("do-login").onclick=async()=>{
   const r=await post("login",{password:document.getElementById("pw").value});
@@ -1097,9 +1184,8 @@ function showPage(page){
   currentPage=page;localStorage.setItem("rr-page",page);
   TOP_PAGES.forEach(p=>document.getElementById("page-"+p).hidden=p!==page);
   document.getElementById("tool-filter-card").hidden=(page==="home"||page==="config");
-  renderSidebar();
-  if(page==="config"){api("config").then(c=>{if(c.ok){lastConfig=c;render();}});}
-  else refresh();
+  renderSidebar(); render();
+  return refresh(false);
 }
 let cmdBusy=false;
 // 卸载确认对话框：保留配置勾选只在这里出现（默认勾上），
@@ -1143,7 +1229,7 @@ function askExtrasUninstall(name){
 }
 // 全部工具卡片：未启用只露启用按钮；已启用露状态详情+操作。
 // 手动工具（唤醒/二维码/拓扑）无常驻，直接给操作。
-const TOOL_CONFIRM_ENABLE=["autostart","task-manager","file-manager","cron-manager","storage-clean","boost","wan-import","store-accel","opkg","ssh-client","device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","parental-control","mac-filter","qos","usb-share","vpn-client","clash-card","extras"];
+const TOOL_CONFIRM_ENABLE=["autostart","task-manager","file-manager","cron-manager","storage-clean","backup-manager","boost","wan-import","store-accel","opkg","ssh-client","device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","parental-control","mac-filter","qos","usb-share","vpn-client","clash-card","extras"];
 const SAVE_OPS={};
 const TOOL_META={
 "net-monitor":{fields:[["targets","fieldTargets","text","223.5.5.5 119.29.29.29"],["threshold","fieldThreshold","number","200"]],
@@ -1151,9 +1237,11 @@ const TOOL_META={
 "device-watch":{ops:[["list","listNow"],["check","checkNow"],["known","knownDevices"],["@act","optOtherOps",0,[["new-notify-on","newNotifyOn",0],["new-notify-off","newNotifyOff",0]]]]},
 "wol":{fields:[["name","fieldName","text",""],["mac","fieldMac","text","aa:bb:cc:dd:ee:ff"]],
  ops:[["list","listNow"],["wake","wakeNow",0,["mac"]],["@act","optOtherOps",0,[["add","addDevice",0,["name","mac"]],["remove","removeDevice",0,["name"]]]]]},
-"config-backup":{fields:[["file","fieldFile","text",""],["interval","fieldInterval","number","24"],["keep","fieldKeep","number","7"]],
- ops:[["backup","backupNow"],["list","listNow"],
- ["@act","optOtherOps",0,[["restore-dry","restoreDry",0,["file"]],["restore-confirm","restoreConfirm",1,["file"]]]],["set-interval","saveSetting",0,["interval"]],["set-keep","saveSetting",0,["keep"]]]},
+"config-backup":{fields:[["interval","fieldInterval","number","24"],["keep","fieldKeep","number","7"]],
+ ops:[["set-interval","saveSetting",0,["interval"]],["set-keep","saveSetting",0,["keep"]]]},
+"backup-manager":{fields:[["name","fieldBackupName","text",""],["keep","fieldBackupKeep","number","5"]],
+ ops:[["create","bmCreate",0,["name"]],["list","listNow"],
+ ["@act","optOtherOps",0,[["restore-dry","bmRestoreDry",0,["name"]],["restore-confirm","bmRestore",1,["name"]],["delete","bmDelete",1,["name"]],["prune","bmPrune",1],["set-keep","saveSetting",0,["keep"]],["auto-on","bmAutoOn",1],["auto-off","bmAutoOff",0]]]]},
 "power-notify":{ops:[["check","checkNow"]]},
 "temp-alert":{fields:[["threshold","fieldThreshold","number","85"]],
  ops:[["check","checkNow"],["set-threshold","saveSetting",0,["threshold"]]]},
@@ -1344,7 +1432,7 @@ const PAGE_TOOLS={
  network:["wifi-qr","channel-scan","guest-ssid","wifi-schedule","guest-portal","wan-import","ddns","dns-filter","store-accel","boost","qos","net-monitor","traffic-stats","connections","exposure-audit","port-forward","udp-relay","vpn-client"],
  proxy:["clash-card"],
  extras:["extras"],
- files:["file-manager","storage-clean","file-share","usb-share","pxe","config-backup","git-sync","cloud-sync","config-rollback","migrate"],
+ files:["file-manager","storage-clean","backup-manager","file-share","usb-share","pxe","config-backup","git-sync","cloud-sync","config-rollback","migrate"],
  tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","notify-center","service-watchdog","lan-sentinel","presence","update-sentinel","traffic-insight","family-home","acme","cert-manager","fail2ban","dns-record","speedtest","log-viewer","log-center","firmware-plus","ssh-client","opkg","shell-shortcuts","autostart","task-manager","cron-manager","custom-scripts","scheduled-reboot","led-control","mqtt","temp-alert","power-notify","firmware-ssh-check"],
  config:["firmware-api","firmware-update","router-ssh"]};
 const FORM_PAGES=new Set(["proxy","extras"]);
@@ -1410,10 +1498,14 @@ function pkgUseCardsHtml(page){
     <button class="act ghost" data-pkg-use="use-status" data-comp="${esc(c)}">${esc(dict.pkgUseStatus)}</button>
     ${PKG_UI_PORT[c]?`<a class="act" href="http://${esc(location.hostname)}:${PKG_UI_PORT[c]}/" target="_blank" rel="noopener">${esc(dict.pkgOpenUi)}</a>`:""}</p></div>`).join("");
 }
+let _sidebarKey="";
 function renderSidebar(){
   const layout=document.getElementById("tools-layout");
   const nav=document.getElementById("tool-sidebar-nav");
   if(!layout||!nav)return;
+  const key=currentPage+"|"+(document.getElementById("lang")||{}).value;
+  if(key===_sidebarKey&&nav.children.length)return;
+  _sidebarKey=key;
   const cats=[["home",dict.home,"🏠"],["devices",dict.navDevices||dict.devices,"💻"],
    ["network",dict.catNetwork,"🌐"],
    ["proxy",dict.navProxy||"代理","🧭"],["extras",dict.navExtras||"软件包","🧩"],
@@ -1424,7 +1516,7 @@ function renderSidebar(){
     // 本地立即切换，不等接口（点完隔几秒才跳的根因就是走 refresh）
     showPage(b.dataset.page);});
 }
-function groupedToolsHtml(items,tailscaleHtml){
+function groupedToolsHtml(items,tailscaleHtml,onlyPage){
   const q=(document.getElementById("tool-search")?.value||"").trim().toLowerCase();
   const state=document.getElementById("tool-filter-state")?.value||"all";
   const match=it=>{
@@ -1439,6 +1531,7 @@ function groupedToolsHtml(items,tailscaleHtml){
   const byId={}; items.forEach(it=>byId[it.id]=it); extrasItem=byId.extras||null;
   const used=new Set(); const out={};
   for(const [page,ids] of Object.entries(PAGE_TOOLS)){
+    if(onlyPage&&page!==onlyPage)continue;
     const pageItems=ids.map(id=>byId[id]).filter(Boolean);
     pageItems.forEach(it=>used.add(it.id));
     let shown=pageItems.filter(match);
@@ -1466,12 +1559,13 @@ function groupedToolsHtml(items,tailscaleHtml){
       const offForm=off.filter(it=>formIds.has(it.id)),offGrid=off.filter(it=>!formIds.has(it.id));
       const offHtml=(offForm.length?`<div class="form-stack">${offForm.map(cardHtml).join("")}</div>`:"")
         +(offGrid.length?wrap(offGrid.map(cardHtml).join("")):"");
-      html+=q||state!=="all"||form?offHtml
-        :`<details class="tool-fold"><summary>${esc(dict.foldDisabled||"未启用")} (${off.length})</summary>${offHtml}</details>`;
+      if(q||state!=="all"||form)html+=offHtml;
+      else{lazyFoldHtml[page]=offHtml;
+        html+=`<details class="tool-fold" data-lazy-fold="${page}"><summary>${esc(dict.foldDisabled||"未启用")} (${off.length})</summary><div data-lazy-body></div></details>`;}
     }
     out[page]=html;
   }
-  const rest=items.filter(it=>!used.has(it.id)&&match(it));
+  const rest=onlyPage&&onlyPage!=="tools"?[]:items.filter(it=>!used.has(it.id)&&match(it));
   if(rest.length)out.tools=(out.tools||"")+`<div class="grid">${rest.map(toolCard).join("")}</div>`;
   return out;
 }
@@ -1627,10 +1721,11 @@ async function openMailTemplate(b){
   }
   location.href="mailto:"+encodeURIComponent(t.addr)+"?subject="+encodeURIComponent(t.subject)+"&body="+encodeURIComponent(t.body);
 }
-function bindToolOps(){
-  syncFieldShow(document);
-  document.querySelectorAll(".tool-fields select").forEach(sel=>sel.onchange=()=>syncFieldShow(sel.closest("[data-tool-card]")));
-  document.querySelectorAll("[data-act-exec]").forEach(b=>b.onclick=()=>{
+function bindToolOps(root){
+  root=root||document;
+  syncFieldShow(root);
+  root.querySelectorAll(".tool-fields select").forEach(sel=>sel.onchange=()=>syncFieldShow(sel.closest("[data-tool-card]")));
+  root.querySelectorAll("[data-act-exec]").forEach(b=>b.onclick=()=>{
     const tid=b.dataset.actExec,sel=document.getElementById("act-"+tid);
     if(!sel)return; const o=sel.selectedOptions[0];
     const tmp=document.createElement("button");
@@ -1638,8 +1733,8 @@ function bindToolOps(){
     tmp.textContent=o.textContent; tmp.closest=()=>b.closest("[data-tool-card]");
     runToolOp(tmp);
   });
-  document.querySelectorAll("[data-save-form]").forEach(b=>b.onclick=()=>saveForm(b));
-  document.querySelectorAll("[data-copy-target],#share-copy").forEach(btn=>{
+  root.querySelectorAll("[data-save-form]").forEach(b=>b.onclick=()=>saveForm(b));
+  root.querySelectorAll("[data-copy-target],#share-copy").forEach(btn=>{
     btn.onclick=async()=>{
       const inp=document.getElementById(btn.dataset.copyTarget||"share-url"); if(!inp)return;
       inp.select();
@@ -1647,14 +1742,14 @@ function bindToolOps(){
       btn.textContent=dict.copiedLink||"已复制";
     };
   });
-  document.querySelectorAll("[data-band]").forEach(btn=>{
+  root.querySelectorAll("[data-band]").forEach(btn=>{
     btn.onclick=()=>{
       document.querySelectorAll("[data-band]").forEach(x=>x.classList.toggle("on",x===btn));
       const img=document.querySelector(".wifi-qr-img");
       if(img){img.hidden=false;img.src="cgi-bin/api.sh?action=wifi-qr-svg&band="+btn.dataset.band+"&v="+Date.now();}
     };
   });
-  document.querySelectorAll("[data-save-all]").forEach(b=>b.onclick=async()=>{
+  root.querySelectorAll("[data-save-all]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;
     if(!validateFields(b.closest("[data-tool-card]")))return;
     const tid=b.dataset.saveAll;
@@ -1685,11 +1780,11 @@ function bindToolOps(){
       cmdBusy=false;
       btns.forEach(x=>x.disabled=false);
       b.textContent=label;
-      await refresh();
+      await refresh(true);
     }
   });
-  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>runToolOp(b));
-  document.querySelectorAll("[data-mail-template]").forEach(b=>b.onclick=()=>openMailTemplate(b));
+  root.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>runToolOp(b));
+  root.querySelectorAll("[data-mail-template]").forEach(b=>b.onclick=()=>openMailTemplate(b));
 }
 async function runToolOp(b){
     if(cmdBusy)return;
@@ -1726,7 +1821,7 @@ async function runToolOp(b){
       cmdBusy=false;
       btns.forEach(x=>x.disabled=false);
       b.textContent=label;
-      await refresh(); // render() 会把日志框恢复到该工具上方
+      await refresh(true); // render() 会把日志框恢复到该工具上方
     }
 }
 async function saveForm(b){
@@ -1760,24 +1855,25 @@ async function saveForm(b){
     }
     setToolOutText(lines.join("\n"));
   }catch(e){setToolOutText(dict.cmdFailed);}
-  finally{cmdBusy=false;btns.forEach(x=>x.disabled=false);b.textContent=label;await refresh();}
+  finally{cmdBusy=false;btns.forEach(x=>x.disabled=false);b.textContent=label;await refresh(true);}
 }
-function bindCmds(){
-  document.querySelectorAll("[data-goto-pkg]").forEach(b=>b.onclick=()=>{
-    showPage("extras");
+function bindCmds(root){
+  root=root||document;
+  root.querySelectorAll("[data-goto-pkg]").forEach(b=>b.onclick=async()=>{
+    await showPage("extras");
     const row=document.getElementById("pkg-"+b.dataset.gotoPkg);
     if(row){row.scrollIntoView({block:"center"});row.classList.add("pkg-highlight");
       setTimeout(()=>row.classList.remove("pkg-highlight"),2500);}
   });
-  document.querySelectorAll("[data-pkg-use]").forEach(b=>b.onclick=async()=>{
+  root.querySelectorAll("[data-pkg-use]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;cmdBusy=true;
     showToolOut("pkg-use-"+b.dataset.comp,dict.runningCmd,b.closest("[data-tool-card]"));
     try{const r=await post("tool",{tool:"extras",op:b.dataset.pkgUse,confirm:"1",arg1:b.dataset.comp});
       setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
     catch(e){setToolOutText(dict.cmdFailed);}
-    finally{cmdBusy=false;refresh();}
+    finally{cmdBusy=false;refresh(true);}
   });
-  document.querySelectorAll("[data-ts-use]").forEach(b=>b.onclick=async()=>{
+  root.querySelectorAll("[data-ts-use]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;cmdBusy=true;
     const kind=b.dataset.tsUse;
     const arg=kind==="ping"?(document.getElementById("ts-ping-peer")||{}).value
@@ -1787,9 +1883,9 @@ function bindCmds(){
     try{const r=await post("tailscale",{cmd:kind,arg:arg||"",confirm:"1"});
       setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
     catch(e){setToolOutText(dict.cmdFailed);}
-    finally{cmdBusy=false;refresh();}
+    finally{cmdBusy=false;refresh(true);}
   });
-  document.querySelectorAll("[data-ts-ann],[data-ts-dismiss]").forEach(b=>b.onclick=async()=>{
+  root.querySelectorAll("[data-ts-ann],[data-ts-dismiss]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;cmdBusy=true;
     const node=b.dataset.tsAnn||b.dataset.tsDismiss;
     const isAnn=!!b.dataset.tsAnn;
@@ -1798,9 +1894,9 @@ function bindCmds(){
     try{const r=await post("tailscale",{cmd:isAnn?"annotate":"dismiss",arg:node,arg2:sel?sel.value:"",confirm:"1"});
       setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
     catch(e){setToolOutText(dict.cmdFailed);}
-    finally{cmdBusy=false;refresh();}
+    finally{cmdBusy=false;refresh(true);}
   });
-  document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
+  root.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
     if(cmdBusy)return;
     const cmd=b.dataset.cmd;
     let keepConfig=true;
@@ -1882,7 +1978,7 @@ function bindCmds(){
       cmdBusy=false;
       btns.forEach(x=>x.disabled=false);
       b.textContent=label;
-      refresh();
+      refresh(true);
     }
   });
 }

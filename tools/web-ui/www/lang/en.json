@@ -105,7 +105,7 @@
  "desc-channel-scan": "Scans nearby APs and suggests a channel; never changes it.",
  "desc-clash-card": "mihomo / sing-box (off by default): slim core on demand from Packages, subscription + single nodes, mode/node switch, logs.",
  "desc-cloud-sync": "Upload config bundle via WebDAV, secrets excluded.",
- "desc-config-backup": "Scheduled config archives with rotation; restore previews first.",
+ "desc-config-backup": "Scheduled config archives with rotation; manual backup and per-item list/delete/restore are in Backup Manager.",
  "desc-config-rollback": "Snapshots with restore preview and auto pre-restore snapshot.",
  "desc-connections": "Connection count, source/destination and rankings. Read-only, off by default.",
  "desc-cron-manager": "View/add/remove cron; tool entries separate from user entries, tool entries read-only. Off by default.",
@@ -821,5 +821,16 @@
  "fieldRelayAllow": "Target allowlist prefixes (empty/off = any)",
  "relayAutostartOn": "Autostart on",
  "relayAutostartOff": "Autostart off",
- "relayTokenRotate": "Rotate token"
+ "relayTokenRotate": "Rotate token",
+ "tool-backup-manager": "Backup Manager",
+ "desc-backup-manager": "List deployment/config backups with size and time; manual backup with optional name; delete/restore per item with confirm; keep newest N with optional auto-clean. Off by default.",
+ "fieldBackupName": "Backup name (optional) / item to delete or restore",
+ "fieldBackupKeep": "Keep newest",
+ "bmCreate": "Back up now",
+ "bmDelete": "Delete item",
+ "bmRestoreDry": "Restore preview",
+ "bmRestore": "Restore item",
+ "bmPrune": "Prune excess",
+ "bmAutoOn": "Auto-clean on",
+ "bmAutoOff": "Auto-clean off"
 }

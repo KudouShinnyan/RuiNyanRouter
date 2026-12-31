@@ -80,6 +80,7 @@
 | 日志中心 | 已实装<br>默认关 | `tools/log-center/` 各工具与系统日志汇总筛选导出，敏感串打码 |
 | 连接查看 | 已实装<br>默认关 | `tools/connections/` 连接数/源目的/排行，只读 |
 | 定时任务管理 | 已实装<br>默认关 | `tools/cron-manager/` cron 增删，工具与用户条目分开，工具条目只看不删 |
+| 备份管理 | 已实装<br>默认关 | `tools/backup-manager/` 逐份列部署/配置备份大小时间，手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理 |
 | 存储清理 | 已实装<br>默认关 | `tools/storage-clean/` 闪存排行，清旧备份缓存确认，配置/状态/Tailscale/SSH 不碰 |
 | 一键加速 | 已实装<br>默认关 | `tools/boost/` 指定设备限时优先带宽超时恢复，tc HTB，确认后落 |
 | 旧路由迁移 | 已实装<br>默认关 | `tools/wan-import/` 接法引导/探测/手动填 PPPoE 确认写入，密码不回显不承诺自动找回 |

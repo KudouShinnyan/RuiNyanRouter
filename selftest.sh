@@ -2530,13 +2530,37 @@ sh "$ROOT/tools/store-accel/store-accel.sh" status | grep -q 'apps.apple.com' &&
   && ok "极路由三件 一键加速/旧路由迁移/商店加速+重排+四语" || bad "极路由三件"
 unset RUINYAN_ROUTER_CONFIG RUINYAN_ROUTER_STATE TC_BIN; rm -rf "$HI_T"
 
-# 首屏加速：语言包懒加载、API 并行、卡片/详情缓存
+# 首屏/分标签加速：语言包懒加载、按页拉 tools、折叠卡懒渲染、
+# 状态缓存先渲染后刷新、hosts/notify 并行、卡片/详情/home 缓存
 ! grep -q 'const LANGS=' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'lang/"+code+".json' "$ROOT/tools/web-ui/www/index.html" \
-  && grep -q 'Promise.all(\[pTools,pConfig\])' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'fetchTools(currentPage,force)' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-lazy-fold' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'groupedToolsHtml(t.items||\[\],html,page)' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'page_tool_ids' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'tools-items-$_page' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'home_host_json_cached' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'card_status_json' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'tool_detail_cached' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
-  && ok "首屏加速 懒加载语言包+并行API+缓存" || bad "首屏加速"
+  && ok "分标签加速 按页拉取+懒渲染+缓存先渲染" || bad "分标签加速"
+
+# 备份管理：手动命名备份+逐份列表/恢复/删除+保留N份
+BM_T="$(mktemp -d)"; mkdir -p "$BM_T/cfg" "$BM_T/rr/backup-pre-a/tools/web-ui" "$BM_T/rr/tools/web-ui" "$BM_T/src"
+echo old > "$BM_T/rr/backup-pre-a/tools/web-ui/index.html"; echo cur > "$BM_T/rr/tools/web-ui/index.html"; echo cfg > "$BM_T/src/x.conf"
+export RUINYAN_ROUTER_CONFIG="$BM_T/cfg" BACKUP_MANAGER_DATA_ROOT="$BM_T/rr" RUINYAN_INSTALL_DIR="$BM_T/rr" RUINYAN_BACKUP_SOURCES="$BM_T/src"
+sh "$ROOT/tools/backup-manager/backup-manager.sh" enable >/dev/null
+sh "$ROOT/tools/backup-manager/backup-manager.sh" create myname >/dev/null
+out="$(sh "$ROOT/tools/backup-manager/backup-manager.sh" list)"
+sh "$ROOT/tools/backup-manager/backup-manager.sh" restore backup-pre-a --confirm >/dev/null
+sh "$ROOT/tools/backup-manager/backup-manager.sh" delete backup-pre-a >/dev/null 2>&1; bm_del=$?
+printf '%s' "$out" | grep -q 'ruinyan-backup-myname-' && printf '%s' "$out" | grep -q 'backup-pre-a' \
+  && [ "$(cat "$BM_T/rr/tools/web-ui/index.html")" = old ] && [ "$bm_del" != 0 ] \
+  && ls -d "$BM_T"/rr/backup-pre-restore-* >/dev/null 2>&1 \
+  && grep -q '"tool-backup-manager"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'backup-manager:create' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q '"backup-manager","file-share"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "备份管理 手动命名+列表+恢复快照+删除确认+四语" || bad "备份管理"
+unset RUINYAN_ROUTER_CONFIG BACKUP_MANAGER_DATA_ROOT RUINYAN_INSTALL_DIR RUINYAN_BACKUP_SOURCES; rm -rf "$BM_T"
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

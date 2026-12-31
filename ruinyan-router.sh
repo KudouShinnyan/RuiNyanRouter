@@ -53,6 +53,8 @@ usage() {
   tasks <参数...>       任务管理器（默认关，结束进程须确认）
   autostart <参数...>   统一自启管理（默认关，特殊项只看不动）
   tasks <参数...>       任务管理器（默认关，结束进程须确认）
+  backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
+  backups <参数...>     备份管理（默认关，手动备份可命名/逐份删除恢复）
   shortcuts <参数...>   终端快捷命令 opkg/rr 等（默认关，enable 后 SSH/网页终端生效）
   uninstall [--dry-run] [--purge] --confirm [--confirm-delete-config]
                         卸载本体：停服务、摘 cron、卸 hosts 挂载、删程序；
@@ -121,7 +123,7 @@ do_uninstall() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -207,7 +209,7 @@ do_factory_reset() {
     for t in file-share mqtt device-control guest-portal dns-filter pxe \
              net-monitor device-watch config-backup power-notify temp-alert \
              exposure-audit firmware-ssh-check channel-scan ddns speedtest \
-             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel; do
+             guest-ssid custom-scripts traffic-stats udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control wifi-settings network-settings parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate acme fail2ban firmware-plus opkg ssh-client shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel; do
         script="$install_dir/tools/$t/$t.sh"
         [ -f "$script" ] || continue
         [ "$t" = "traffic-stats" ] && sh "$script" teardown --confirm >/dev/null 2>&1
@@ -335,6 +337,7 @@ case "${1:-help}" in
         echo "connections       已实装（默认关，连接查看）"
         echo "cron-manager      已实装（默认关，定时任务管理）"
         echo "storage-clean     已实装（默认关，存储清理）"
+        echo "backup-manager    已实装（默认关，备份管理：手动备份/逐份删除恢复/保留N份）"
         echo "boost             已实装（默认关，一键加速限时优先）"
         echo "wan-import        已实装（默认关，旧路由迁移引导）"
         echo "store-accel       已实装（默认关，应用商店加速）"
@@ -414,6 +417,7 @@ case "${1:-help}" in
     connections) shift; forward connections "$@" ;;
     cron) shift; forward cron-manager "$@" ;;
     storage) shift; forward storage-clean "$@" ;;
+    backups) shift; forward backup-manager "$@" ;;
     boost) shift; forward boost "$@" ;;
     wan-import) shift; forward wan-import "$@" ;;
     store-accel) shift; forward store-accel "$@" ;;

@@ -234,7 +234,39 @@ cross_json() { # cross_json <报告> <dup|conflict>
 # 工具脚本位置两种布局都认：仓库 tools/<id>/<id>.sh；路由器部署
 # /data/ruinyan-router/tools/<id>/<id>.sh（web-ui 另有扁平副本）。
 CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
-TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean boost wan-import store-accel"
+home_host_json_cached() { # 地址展示缓存60秒先回旧值后台刷新（config/hosts 冷拉约1.2秒大头）
+    # 缓存键带 hosts 内容与局域网 IP：映射/IP 变了立刻失效现查
+    _key="$(printf '%s|%s|%s' "$1" "${WEB_UI_LAN_IP:-}" "$(file_sha256 "$HOSTS_FILE" 2>/dev/null)" | md5sum 2>/dev/null | cut -c1-12)"
+    _f="$STATE_DIR/home-host-$_key.json"; _ts="$STATE_DIR/home-host-$_key.ts"
+    _now="$(date +%s 2>/dev/null || echo 0)"
+    if [ -s "$_f" ] && [ -f "$_ts" ]; then
+        _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
+        if [ "$_age" -ge 0 ] && [ "$_age" -lt 60 ]; then cat "$_f"; return 0; fi
+        if [ "$_age" -ge 60 ] && [ "$_age" -lt 600 ] && [ ! -f "$_f.refreshing" ]; then
+            : > "$_f.refreshing" 2>/dev/null
+            ( exec >/dev/null 2>&1 </dev/null; _o="$(home_host_json "$1")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
+            cat "$_f"; return 0
+        fi
+    fi
+    _out="$(home_host_json "$1")"
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
+    printf '%s' "$_now" > "$_ts" 2>/dev/null
+    printf '%s' "$_out"
+}
+TOOL_IDS="net-monitor device-watch wol config-backup power-notify temp-alert exposure-audit firmware-ssh-check wifi-qr channel-scan traffic-stats device-control ddns dns-filter speedtest topology file-share guest-portal mqtt pxe guest-ssid custom-scripts udp-relay port-forward scheduled-reboot log-viewer firmware-api wifi-schedule led-control parental-control mac-filter qos usb-share vpn-client firmware-update clash-card extras router-ssh genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch git-sync cloud-sync cert-manager dns-record update-sentinel notify-center config-rollback service-watchdog lan-sentinel presence family-home traffic-insight migrate firmware-plus ssh-client opkg shell-shortcuts autostart task-manager file-manager log-center connections cron-manager storage-clean backup-manager boost wan-import store-accel acme fail2ban"
+page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70个
+    case "$1" in
+        devices) echo "extras device-watch topology wol device-control parental-control mac-filter" ;;
+        network) echo "extras wifi-qr channel-scan guest-ssid wifi-schedule guest-portal wan-import ddns dns-filter store-accel boost qos net-monitor traffic-stats connections exposure-audit port-forward udp-relay vpn-client" ;;
+        proxy) echo "extras clash-card" ;;
+        extras) echo "extras" ;;
+        files) echo "extras file-manager storage-clean backup-manager file-share usb-share pxe config-backup git-sync cloud-sync config-rollback migrate" ;;
+        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch notify-center service-watchdog lan-sentinel presence update-sentinel traffic-insight family-home acme cert-manager fail2ban dns-record speedtest log-viewer log-center firmware-plus ssh-client opkg shell-shortcuts autostart task-manager cron-manager custom-scripts scheduled-reboot led-control mqtt temp-alert power-notify firmware-ssh-check" ;;
+        config) echo "extras firmware-api firmware-update router-ssh" ;;
+        *) echo "$TOOL_IDS" ;;
+    esac
+}
 tool_script() { # tool_script <id> -> 脚本路径（找不到为空）
     _id="$1"; _name="$_id.sh"
     [ "$_id" = "router-ssh" ] && _name="install-router-ssh.sh"
@@ -264,7 +296,7 @@ tool_tick_schedule() { # 有 tick 的工具给 cron 表达式，没有为空
         ddns|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch) echo '*/10 * * * *' ;;
         config-backup|git-sync|cloud-sync|dns-record) echo '17 * * * *' ;;
         cert-manager|acme|update-sentinel|notify-center) echo '27 5 * * *' ;;
-        config-rollback|firmware-plus) echo '37 3 * * *' ;;
+        config-rollback|firmware-plus|backup-manager) echo '37 3 * * *' ;;
         guest-portal) echo '7 * * * *' ;;
         exposure-audit) echo '23 4 * * *' ;;
         firmware-ssh-check) echo '37 4 * * *' ;;
@@ -333,10 +365,10 @@ card_cached_json() { # $1=缓存名 $2..=命令
     if [ -s "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
         if [ "$_age" -ge 0 ] && [ "$_age" -lt 20 ]; then cat "$_f"; return 0; fi
-        # 20~180 秒先回旧值、后台刷新，下次登录不等卡片那 4 秒
-        if [ "$_age" -ge 20 ] && [ "$_age" -lt 180 ] && [ ! -f "$_f.refreshing" ]; then
+        # 20秒~1小时先回旧值、后台刷新，下次登录不等卡片那 4 秒
+        if [ "$_age" -ge 20 ] && [ "$_age" -lt 3600 ] && [ ! -f "$_f.refreshing" ]; then
             : > "$_f.refreshing" 2>/dev/null
-            ( _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            ( exec >/dev/null 2>&1 </dev/null; _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
             cat "$_f"; return 0
         fi
     fi
@@ -358,9 +390,9 @@ tool_detail_cached() {
     if [ -f "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
         if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
-        if [ "$_age" -ge 30 ] && [ "$_age" -lt 300 ] && [ ! -f "$_f.refreshing" ]; then
+        if [ "$_age" -ge 30 ] && [ "$_age" -lt 1800 ] && [ ! -f "$_f.refreshing" ]; then
             : > "$_f.refreshing" 2>/dev/null
-            ( _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            ( exec >/dev/null 2>&1 </dev/null; _o="$(tool_detail "$1")"; printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
             cat "$_f"; return 0
         fi
     fi
@@ -370,16 +402,17 @@ tool_detail_cached() {
     printf '%s' "$_now" > "$_ts" 2>/dev/null
     printf '%s' "$_out"
 }
-tools_items_json() {
+tools_items_json() { # $1=工具 id 列表（空=全部）
+    _ids="${1:-$TOOL_IDS}"
     # 并行预热详情缓存（最多 8 路）：串行逐个跑 status 真机约 11 秒，
     # 并行+30 秒缓存后首屏只剩最慢那个工具的时间量级。
     _warm=""
-    for _id in $TOOL_IDS; do
+    for _id in $_ids; do
         case "$_id" in router-ssh|web-ui) continue ;; esac
         _script="$(tool_script "$_id")"; [ -n "$_script" ] || continue
         _kind="$(tool_kind "$_id")"
         _en=0; [ "$_kind" = "manual" ] && _en=1; tool_enabled "$_id" && _en=1
-        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|boost|wan-import|store-accel) _en=1;; esac
+        case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _en=1;; esac
         [ "$_en" = "1" ] && _warm="$_warm $_id"
     done
     _n=0
@@ -389,7 +422,7 @@ tools_items_json() {
     done
     wait
     _first=1
-    for _id in $TOOL_IDS; do
+    for _id in $_ids; do
         _kind="$(tool_kind "$_id")"
         _script="$(tool_script "$_id")"
         _present=false; [ -n "$_script" ] && _present=true
@@ -407,7 +440,7 @@ tools_items_json() {
                 elif tool_enabled "$_id"; then _enabled=true; fi
                 # firmware-api 未启用也给 detail：API/兼容标注与模式
                 # 切换不该被开关藏起来（status 只读探测，无副作用）
-                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
+                case "$_id" in firmware-api|ddns|dns-filter|mqtt|speedtest|config-backup|net-monitor|temp-alert|guest-portal|pxe|qos|guest-ssid|wifi-schedule|led-control|scheduled-reboot|udp-relay|firmware-update|clash-card|mac-filter|extras|genshin-helper|starrail-helper|zzz-helper|bh3-helper|wos-redeem|wjdr-redeem|subscribe-watch|stock-watch|git-sync|cloud-sync|cert-manager|dns-record|update-sentinel|notify-center|config-rollback|service-watchdog|lan-sentinel|presence|family-home|traffic-insight|migrate|firmware-plus|ssh-client|opkg|shell-shortcuts|autostart|task-manager|file-manager|log-center|connections|cron-manager|storage-clean|backup-manager|boost|wan-import|store-accel) _detail_ok=1;; *) _detail_ok=0;; esac
                 if [ "$_present" = "true" ] && { [ "$_enabled" = "true" ] || [ "$_detail_ok" = "1" ]; }; then
                     _detail="$(tool_detail_cached "$_id")"
                 fi
@@ -431,20 +464,22 @@ share_path=$_sp"
 }
 
 # tools 整体结果缓存：70 个工具逐个 fork 的累积开销是冷启动大头，
-# 30 秒内直接回、300 秒内先回旧值后台刷新；工具写操作后清缓存。
-tools_items_cached() {
-    _f="$STATE_DIR/tools-items.json"; _ts="$STATE_DIR/tools-items.ts"
+# 30 秒内直接回、30 分钟内先回旧值后台刷新；工具写操作后清缓存。
+tools_items_cached() { # $1=page（空/all=全部）
+    _page="${1:-all}"
+    case "$_page" in devices|network|proxy|extras|files|tools|config) ;; *) _page=all ;; esac
+    _f="$STATE_DIR/tools-items-$_page.json"; _ts="$STATE_DIR/tools-items-$_page.ts"
     _now="$(date +%s 2>/dev/null || echo 0)"
     if [ -s "$_f" ] && [ -f "$_ts" ]; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
         if [ "$_age" -ge 0 ] && [ "$_age" -lt 30 ]; then cat "$_f"; return 0; fi
-        if [ "$_age" -ge 30 ] && [ "$_age" -lt 300 ] && [ ! -f "$_f.refreshing" ]; then
+        if [ "$_age" -ge 30 ] && [ "$_age" -lt 1800 ] && [ ! -f "$_f.refreshing" ]; then
             : > "$_f.refreshing" 2>/dev/null
-            ( _o="$(tools_items_json)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.bg" && mv "$_f.tmp.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 &
+            ( exec >/dev/null 2>&1 </dev/null; _o="$(tools_items_json "$(page_tool_ids "$_page")")"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; rm -f "$_f.refreshing" ) >/dev/null 2>&1 </dev/null &
             cat "$_f"; return 0
         fi
     fi
-    _out="$(tools_items_json)"
+    _out="$(tools_items_json "$(page_tool_ids "$_page")")"
     mkdir -p "$STATE_DIR" 2>/dev/null
     printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
     printf '%s' "$_now" > "$_ts" 2>/dev/null
@@ -894,14 +929,26 @@ case "$action" in
                     "$_net" "$devices" "$_off"
                 ;;
             tools)
-                card_json="$(card_status_json)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
-                usage_json="$(card_usage_json)"; [ -n "$usage_json" ] || usage_json='{}'
-                card_json="$(printf '%s' "$card_json" | sed "s/}$/,\"usage\":$usage_json}/")"
+                _page="$(param page)"
+                case "$_page" in devices|network|proxy|extras|files|tools|config) ;; *) _page=all ;; esac
+                card_json='{"form":"unknown"}'
+                case "$_page" in
+                    network|extras|all)
+                        # status/usage 并行（旧版串行，冷缓存各约4秒叠加）
+                        _sd="$STATE_DIR/tools-par.$$"; mkdir -p "$_sd"
+                        card_status_json > "$_sd/card" 2>/dev/null &
+                        card_usage_json > "$_sd/usage" 2>/dev/null &
+                        wait
+                        card_json="$(cat "$_sd/card" 2>/dev/null)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
+                        usage_json="$(cat "$_sd/usage" 2>/dev/null)"; [ -n "$usage_json" ] || usage_json='{}'
+                        rm -rf "$_sd"
+                        card_json="$(printf '%s' "$card_json" | sed "s/}$/,\"usage\":$usage_json}/")" ;;
+                esac
                 ssh_state="not-installed"
                 [ -d "${ROUTER_SSH_DIR:-/data/router-ssh}" ] && ssh_state="installed"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"router_ssh":"%s","web_ui":"running","items":[%s]}\n' \
-                    "$card_json" "$ssh_state" "$(tools_items_cached)"
+                printf '{"ok":true,"page":"%s","tailscale":%s,"router_ssh":"%s","web_ui":"running","items":[%s]}\n' \
+                    "$_page" "$card_json" "$ssh_state" "$(tools_items_cached "$_page")"
                 ;;
             tool)
                 need_post
@@ -1231,6 +1278,13 @@ case "$action" in
                     cron-manager:remove) set -- remove "$a1" --confirm ;;
                     storage-clean:enable|storage-clean:disable|storage-clean:status|storage-clean:ranking|storage-clean:list) set -- "$top" ;;
                     storage-clean:clean) set -- clean --confirm ;;
+                    backup-manager:enable|backup-manager:disable|backup-manager:status|backup-manager:list|backup-manager:auto-on|backup-manager:auto-off) set -- "$top" ;;
+                    backup-manager:create) set -- create "$a1" ;;
+                    backup-manager:delete) set -- delete "$a1" --confirm ;;
+                    backup-manager:restore-dry) set -- restore "$a1" --dry-run ;;
+                    backup-manager:restore-confirm) set -- restore "$a1" --confirm ;;
+                    backup-manager:prune) set -- prune --confirm ;;
+                    backup-manager:set-keep) set -- set-keep "$a1" ;;
                     boost:enable|boost:disable|boost:status) set -- "$top" ;;
                     boost:start) set -- start "$a1" "${a2:-60}" --confirm ;;
                     boost:start-dry) set -- start "$a1" "${a2:-60}" --dry-run ;;
@@ -1286,7 +1340,7 @@ $cron_note"
 $cron_note"
                 fi
                 [ -n "$out" ] || out="执行完成。"
-                rm -f "$DETAIL_CACHE_DIR/$tid.txt" "$DETAIL_CACHE_DIR/$tid.ts" "$STATE_DIR/tools-items.json" "$STATE_DIR/tools-items.ts" 2>/dev/null
+                rm -f "$DETAIL_CACHE_DIR/$tid.txt" "$DETAIL_CACHE_DIR/$tid.ts" "$STATE_DIR"/tools-items*.json "$STATE_DIR"/tools-items*.ts 2>/dev/null
                 header_json
                 printf '{"ok":%s,"output":"%s"%s}\n' \
                     "$([ "$rc" = "0" ] && echo true || echo false)" \
@@ -1471,7 +1525,7 @@ $cron_note"
                     "$(cfg_get port 18080)" \
                     "$actual_port" \
                     "$(password_is_default && echo true || echo false)" \
-                    "$(home_host_json "$actual_port")" \
+                    "$(home_host_json_cached "$actual_port")" \
                     "$(json_escape "$HOSTS_FILE")" \
                     "$([ -f "$HOSTS_FILE" ] && echo true || echo false)" \
                     "${hosts_lines:-0}" \
@@ -1510,7 +1564,7 @@ $cron_note"
                     "$(file_sha256 "$HOSTS_FILE")" \
                     "$(json_escape "$content")" "$backups" \
                     "$(system_hosts_json 1)" \
-                    "$(home_host_json "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
+                    "$(home_host_json_cached "$(cat "$STATE_DIR/web-ui.port" 2>/dev/null || cfg_get port 18080)")"
                 ;;
             hosts-preview|hosts-save)
                 need_lib; need_post

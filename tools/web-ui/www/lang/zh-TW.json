@@ -105,7 +105,7 @@
  "desc-channel-scan": "掃周邊 AP 給信道建議，不自動改信道。",
  "desc-clash-card": "mihomo / sing-box（預設關）：軟體包 按需拉取精簡核心、訂閱＋單節點統一、模式/節點切換、日誌。",
  "desc-cloud-sync": "配置包 WebDAV 上傳，敏感配置不打包。",
- "desc-config-backup": "定時打包配置並輪轉，恢復默認先預覽。",
+ "desc-config-backup": "定時打包設定並輪轉；手動備份與逐份列表/刪除/還原在備份管理卡。",
  "desc-config-rollback": "快照、恢復預覽、恢復前自動留快照。",
  "desc-connections": "連線數、來源/目的與排行。預設關唯讀。",
  "desc-cron-manager": "cron 查看增刪，工具條目與使用者條目分開，工具條目只看不刪。預設關。",
@@ -814,5 +814,16 @@
  "fieldRelayAllow": "目標白名單前綴（空/off=不限）",
  "relayAutostartOn": "開機自啟開",
  "relayAutostartOff": "開機自啟關",
- "relayTokenRotate": "換 token"
+ "relayTokenRotate": "換 token",
+ "tool-backup-manager": "備份管理",
+ "desc-backup-manager": "逐份列部署/設定備份（大小時間），手動備份可命名，逐份刪除/還原確認，保留最新N份可自動清理。預設關。",
+ "fieldBackupName": "備份名（可選）/要刪還原的名字",
+ "fieldBackupKeep": "保留最新份數",
+ "bmCreate": "手動備份",
+ "bmDelete": "刪除該份",
+ "bmRestoreDry": "還原預覽",
+ "bmRestore": "還原該份",
+ "bmPrune": "清理超出份數",
+ "bmAutoOn": "開自動清理",
+ "bmAutoOff": "關自動清理"
 }

@@ -105,7 +105,7 @@
  "desc-channel-scan": "周辺APを調べて提案のみ。自動変更なし。",
  "desc-clash-card": "mihomo / sing-box（既定オフ）：パッケージ から軽量コアを必要時に取得、購読＋単一ノード、モード/ノード切替、ログ。",
  "desc-cloud-sync": "WebDAV に設定パックをアップロード。",
- "desc-config-backup": "定期アーカイブと世代管理。復元はプレビューから。",
+ "desc-config-backup": "設定の定期アーカイブとローテーション。手動バックアップと個別一覧/削除/復元はバックアップ管理で。",
  "desc-config-rollback": "スナップショットと復元プレビュー。",
  "desc-connections": "接続数、送信元/宛先とランキング。読み取り専用、既定オフ。",
  "desc-cron-manager": "cron の表示・追加・削除。ツール項目とユーザー項目を分離、ツール項目は読み取り専用。既定オフ。",
@@ -814,5 +814,16 @@
  "fieldRelayAllow": "宛先許可プレフィックス（空/off=制限なし）",
  "relayAutostartOn": "自動起動オン",
  "relayAutostartOff": "自動起動オフ",
- "relayTokenRotate": "トークン更新"
+ "relayTokenRotate": "トークン更新",
+ "tool-backup-manager": "バックアップ管理",
+ "desc-backup-manager": "デプロイ/設定バックアップをサイズ・日時付きで一覧、手動バックアップは名前任意、個別削除/復元は確認必須、最新N件保持と自動整理。既定オフ。",
+ "fieldBackupName": "バックアップ名（任意）/削除・復元対象",
+ "fieldBackupKeep": "最新保持件数",
+ "bmCreate": "今すぐバックアップ",
+ "bmDelete": "この件を削除",
+ "bmRestoreDry": "復元プレビュー",
+ "bmRestore": "この件を復元",
+ "bmPrune": "超過分を整理",
+ "bmAutoOn": "自動整理オン",
+ "bmAutoOff": "自動整理オフ"
 }

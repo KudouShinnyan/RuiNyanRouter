@@ -95,7 +95,7 @@ usage() {
 用法: config-backup.sh <命令>
   status            状态（备份目录/份数/上次）
   enable|disable    开关定时备份（默认关）
-  backup            当场备一份
+  backup [名字]     当场备一份（命名可选，不填用时间戳）
   tick              cron 用：已 enable 且距上次超过间隔才备
   list              列备份
   restore <文件> [--dry-run|--confirm]
@@ -109,9 +109,13 @@ uci export 全量导出（有 uci 才导）。RUINYAN_BACKUP_SOURCES 冒号分�
 EOF
 }
 
-do_backup() {
+do_backup() { # do_backup [名字]：手动备份可命名（只留字母数字._-），不填用时间戳
     mkdir -p "$BACKUP_DIR" || return 1
     stamp="$(date '+%Y%m%d-%H%M%S')"
+    if [ -n "${1:-}" ]; then
+        case "$1" in *[!A-Za-z0-9._-]*|.*) echo "备份名字只许字母数字 . _ -，且不能以 . 开头" >&2; return 2;; esac
+        stamp="$1-$stamp"
+    fi
     out="$BACKUP_DIR/ruinyan-backup-$stamp.tar.gz"
     stage="${TMPDIR:-/tmp}/ruinyan-backup-stage.$$"
     mkdir -p "$stage" || return 1
@@ -187,7 +191,7 @@ case "${1:-status}" in
         n=0; [ -d "$BACKUP_DIR" ] && n="$(ls "$BACKUP_DIR"/ruinyan-backup-*.tar.gz 2>/dev/null | wc -l)"
         echo "backups=$n" ;;
     enable|disable) base_cmd "$1" ;;
-    backup) do_backup ;;
+    backup) shift; do_backup "${1:-}" ;;
     tick)
         tick_gate || exit 0
         interval_h="$(cfg_get interval_hours 24)"
