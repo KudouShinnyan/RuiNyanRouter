@@ -763,8 +763,8 @@ export SYSTEM_HOSTS_FILE="$TMP/no-system-hosts"
 # 没装 Tailscale：只展示局域网 IP+域名，不报错不硬凑 tailnet IP
 out="$(env TAILSCALE_BIN="$TMP/no-tailscale" WEB_UI_LAN_IP=192.168.1.1 sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
 case "$out" in *"http://ruinyan.home:18080/"*"http://192.168.1.1:18080/"*) ok "没装 Tailscale 展示局域网 IP+域名" ;; *) bad "没装 Tailscale 展示局域网 IP+域名" ;; esac
-case "$out" in *"Tailscale 打开"*|*"Tailscale IP 打开"*) bad "没装 Tailscale 不硬凑 tailnet 地址" ;; *) ok "没装 Tailscale 不硬凑 tailnet 地址" ;; esac
-case "$out" in *"外网打开"*|*"子网路由已生效"*) bad "没装 Tailscale 不提外网客户端" ;; *) ok "没装 Tailscale 不提外网客户端" ;; esac
+case "$out" in *"tailnet 地址"*|*"tailnet IP"*) bad "没装 Tailscale 不硬凑 tailnet 地址" ;; *) ok "没装 Tailscale 不硬凑 tailnet 地址" ;; esac
+case "$out" in *"外网装对应平台"*|*"子网路由已生效"*) bad "没装 Tailscale 不提外网客户端" ;; *) ok "没装 Tailscale 不提外网客户端" ;; esac
 cat > "$TMP/bin/tailscale" <<EOS
 #!/bin/sh
 echo call >> "$TMP/tailscale-calls.log"
@@ -780,7 +780,7 @@ export TAILSCALE_BIN="$TMP/bin/tailscale" WEB_UI_LAN_IP=192.168.1.1
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
 case "$out" in *"ruinyan.home 已"*"挂载"*) ok "home-host ensure 写入并挂载" ;; *) bad "home-host ensure 写入并挂载" ;; esac
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" enable)"
-case "$out" in *"Tailscale 打开: http://router-test.example.ts.net:18080/"*"外网打开"*"装 Tailscale 客户端，登同一账号"*"子网路由已生效，外网经 Tailscale 用局域网地址 http://192.168.1.1:18080/ 也行"*) ok "已有 Tailscale 显示 tailnet 地址+外网提示" ;; *) bad "已有 Tailscale 显示 tailnet 地址+外网提示" ;; esac
+case "$out" in *"局域网域名（内网用）:"*"http://ruinyan.home:18080/"*"局域网地址（内网用）:"*"http://192.168.1.1:18080/"*"tailnet 地址（外网装 Tailscale 用，MagicDNS）:"*"http://router-test.example.ts.net:18080/"*"外网装对应平台 Tailscale 客户端，登同一账号后用 tailnet 地址打开；内网不用 tailnet 地址。"*"子网路由已生效，外网经 Tailscale 用局域网地址也行:"*) ok "已有 Tailscale 显示 tailnet 地址+外网提示" ;; *) bad "已有 Tailscale 显示 tailnet 地址+外网提示" ;; esac
 restarts_before="$(grep -c 'dnsmasq restart' "$UCI_STATE.log" || true)"
 out="$(sh "$ROOT/tools/web-ui/web-ui.sh" home-host ensure)"
 case "$out" in *"已是最新"*) ok "home-host 已有映射已是最新不重写" ;; *) bad "home-host 已有映射已是最新不重写" ;; esac
