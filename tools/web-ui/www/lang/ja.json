@@ -844,5 +844,14 @@
  "wizardReadonly": "家族用の読み取り専用パスワードを設定しますか？不要ならスキップ。",
  "wizardSkip": "スキップ",
  "wizardStep": "ステップ {n} / 4",
- "wizardTitle": "初回セットアップ"
+ "wizardTitle": "初回セットアップ",
+ "sourceManage": "源管理",
+ "sourceAddForm": "源の追加 / 編集（同名保存で上書き、保存時に試行）",
+ "sourceEdit": "編集",
+ "sourceSupported": "対応",
+ "sourceUnsupported": "非対応",
+ "sourceEmpty": "まだ源がありません（二進制未導入の場合は導入後にここに表示）。",
+ "playerList": "登録一覧（IDは末尾4桁のみ）",
+ "playerEmpty": "まだ登録がありません。",
+ "sourceList": "源一覧"
 }

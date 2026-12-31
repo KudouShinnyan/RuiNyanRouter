@@ -338,6 +338,18 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </section>
 </div></div>
 </div>
+<div id="sources-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto">
+<h3 id="sources-title"></h3>
+<h4 id="players-title"></h4><div id="players-list"></div><h4 id="sources-list-title"></h4><div id="sources-list"></div>
+<h4 id="sources-form-title"></h4>
+<div class="field-row"><label id="sources-name-label"></label><input id="sources-name" type="text" autocomplete="off"></div>
+<div class="field-row"><label id="sources-url-label"></label><input id="sources-url" type="text" placeholder="https://…" autocomplete="off" data-validate="url" data-validate-optional="1"></div>
+<p id="sources-msg" class="muted"></p>
+<div class="modal-btns">
+<button class="act ghost" id="sources-close"></button>
+<button class="act" id="sources-add"></button>
+</div></div></div>
 <div id="wizard-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true">
 <h3 id="wizard-title"></h3>
@@ -458,7 +470,7 @@ guestOnNow:"手动开",guestOffNow:"手动关",backAuto:"回到定时",auditNow:
 "tool-device-watch":"设备在线检测","desc-device-watch":"看 DHCP/ARP，设备上线下线提醒。",
 "tool-wol":"远程唤醒","desc-wol":"发 Wake-on-LAN 魔术包唤醒电脑，无常驻。",
 "tool-config-backup":"配置备份","desc-config-backup":"定时打包配置并轮转；手动备份与逐份列表/删除/恢复在备份管理卡。",
-"tool-genshin-helper":"原神助手","desc-genshin-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-starrail-helper":"星铁助手","desc-starrail-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-zzz-helper":"绝区零助手","desc-zzz-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-bh3-helper":"崩坏三助手","desc-bh3-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutRepo":"GitHub 仓库","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","tool-subscribe-watch":"订阅巡检","desc-subscribe-watch":"GitHub/Gitee Release、RSS/Atom、网页变化巡检，有更新走提醒通道通知。二进制在软件包装 subscribe-watch。","tool-stock-watch":"股票盯盘","desc-stock-watch":"A股/ETF 网格价位到价提醒，只提醒不下单；交易时段每分钟查。二进制在软件包装 stock-watch。","fieldSubUrl":"订阅地址","fieldIntervalMin":"巡查间隔(分钟)","fieldStockCode":"股票/ETF代码","fieldBuyPrice":"买入价","fieldSellPrice":"卖出价","fieldNearPct":"接近提醒(%)","subAdd":"添加订阅","subRemove":"删除订阅","stockAdd":"添加登记","stockRemove":"删除登记","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","signinNow":"每日签到","signinEnable":"开启每日签到","signinDisable":"关闭每日签到","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","mailTemplate":"邮件登记模板","mailTemplateCopy":"复制登记模板","mailTemplateNoAddr":"先在下面填收信账号（或配置页通知邮件发件邮箱），再点模板；模板已复制，可直接粘贴发送。","mailTemplateCopied":"登记模板已复制，粘贴到邮件里填好发送即可。","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
+"tool-genshin-helper":"原神助手","desc-genshin-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-starrail-helper":"星铁助手","desc-starrail-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-zzz-helper":"绝区零助手","desc-zzz-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","tool-bh3-helper":"崩坏三助手","desc-bh3-helper":"巡查官方兑换码源，新码自动兑，米游社每日签到（共用登记cookie）；渠道/cookie登记/手动兑/签到/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 mihoyo-helper。","fieldCookie":"Cookie","cookieAdd":"登记cookie","aboutTitle":"关于","aboutRepo":"GitHub 仓库","aboutSupport":"爱发电支持","tool-wos-redeem":"寒霜自动兑换","desc-wos-redeem":"巡查五家兑换码源，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","tool-wjdr-redeem":"无尽自动兑换","tool-subscribe-watch":"订阅巡检","desc-subscribe-watch":"GitHub/Gitee Release、RSS/Atom、网页变化巡检，有更新走提醒通道通知。二进制在软件包装 subscribe-watch。","tool-stock-watch":"股票盯盘","desc-stock-watch":"A股/ETF 网格价位到价提醒，只提醒不下单；交易时段每分钟查。二进制在软件包装 stock-watch。","fieldSubUrl":"订阅地址","fieldIntervalMin":"巡查间隔(分钟)","fieldStockCode":"股票/ETF代码","fieldBuyPrice":"买入价","fieldSellPrice":"卖出价","fieldNearPct":"接近提醒(%)","subAdd":"添加订阅","subRemove":"删除订阅","stockAdd":"添加登记","stockRemove":"删除登记","desc-wjdr-redeem":"巡查 TapTap 官方帖兑换码，新码自动兑；渠道/登记/手动兑/最近结果，邮件登记扫信（至少开一张卡）。二进制在软件包装 wos-redeem。","fieldRedeemCode":"兑换码","fieldPlayerId":"玩家ID","fieldKidWos":"区号","fieldKidWjdr":"王国","fieldSourceName":"渠道名称","fieldSourceUrl":"渠道URL","fieldSignKey":"签名密钥","fieldMailInterval":"扫信间隔(分钟)","fieldImapHost":"IMAP服务器","fieldMailUser":"收信账号","fieldSmtpHost":"SMTP服务器","fieldMailPass":"收信密码/授权码","pollNow":"当场巡查","signinNow":"每日签到","signinEnable":"开启每日签到","signinDisable":"关闭每日签到","redeemNow":"手动兑一次","resultsNow":"最近结果","playerAdd":"添加登记","playerRemove":"删除登记","sourceManage":"渠道管理","playerList":"登记列表（ID 只露后四位）","playerEmpty":"还没有登记。","sourceList":"渠道列表","sourceAddForm":"添加 / 编辑渠道（同名保存即覆盖，保存时试拉）","sourceEdit":"编辑","sourceSupported":"支持","sourceUnsupported":"不支持","sourceEmpty":"还没有渠道（或二进制未装，装好后这里列现有渠道）。","sourceAdd":"添加渠道(试拉)","sourceRemove":"删除渠道","sourceCheck":"重测渠道","setSignKey":"保存签名密钥","mailEnable":"开启扫信登记","mailDisable":"关闭扫信登记","mailScanNow":"当场扫信","mailSet":"保存收信配置","mailSetPass":"保存收信密码","mailTemplate":"邮件登记模板","mailTemplateCopy":"复制登记模板","mailTemplateNoAddr":"先在下面填收信账号（或配置页通知邮件发件邮箱），再点模板；模板已复制，可直接粘贴发送。","mailTemplateCopied":"登记模板已复制，粘贴到邮件里填好发送即可。","tool-power-notify":"来电/重启提醒","desc-power-notify":"重启或来电后提醒，估停机时长。",
 "tool-temp-alert":"温度告警","desc-temp-alert":"温度过阈提醒，没传感器明说未知。",
 "tool-exposure-audit":"暴露审计","desc-exposure-audit":"只查 UPnP/敏感端口暴露，不自动改。",
 "tool-firmware-ssh-check":"固件/SSH 固化检测","desc-firmware-ssh-check":"固件变了提醒复查 SSH 固化。",
@@ -499,7 +511,7 @@ fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/
 "tool-traffic-insight":"流量洞察","desc-traffic-insight":"接口流量日统计，超上限提醒（含局域网计数）。",
 "tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下。默认关。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码。默认关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行。默认关只读。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删。默认关。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰。默认关。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链。默认关。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机，留空不改）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理。默认关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
 };
-let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
+const TOOL_DETAIL={};let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 // 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
 // 只后台刷新本页需要的接口（TTL 内不重复拉），不再每切一页
 // 全量拉 status/tools/config/hosts/notify 并重建全部卡片 DOM。
@@ -1404,24 +1416,24 @@ const TOOL_META={
 "extras":{fields:[["component","fieldExtrasComponent","text",""]],
  ops:[["list","extrasList"],["install","extrasInstall",1,["component"]],
  ["uninstall","extrasUninstall",1,["component"]]]},
-"genshin-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"starrail-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"zzz-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"bh3-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"wos-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWos","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
-"wjdr-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWjdr","text",""],["sname","fieldSourceName","text",""],["surl","fieldSourceUrl","text","https://…"],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
- ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],
- ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["source-add","sourceAdd",0,["sname","surl"]],["source-remove","sourceRemove",0,["sname"]],["source-check","sourceCheck",0,["sname"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"genshin-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"starrail-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"zzz-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"bh3-helper":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["cookie","fieldCookie","password",""],["pid","fieldPlayerId","text",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["signin","signinNow"],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["signin-enable","signinEnable",0],["signin-disable","signinDisable",0],["cookie-add","cookieAdd",0,["pname","cookie"]],["player-remove","playerRemove",0,["pid"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"wos-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWos","text",""],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
+"wjdr-redeem":{fields:[["code","fieldRedeemCode","text",""],["pname","fieldName","text",""],["pid","fieldPlayerId","text",""],["kid","fieldKidWjdr","text",""],["signkey","fieldSignKey","password",""],["mailinterval","fieldMailInterval","number","10"],["imaphost","fieldImapHost","text",""],["mailuser","fieldMailUser","text",""],["smtphost","fieldSmtpHost","text",""],["mailpass","fieldMailPass","password",""]],
+ ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@mailto","mailTemplate"],["@mailcopy","mailTemplateCopy"],["@sources","sourceManage"],
+ ["@act","optOtherOps",0,[["player-add","playerAdd",0,["pname","pid","kid"]],["player-remove","playerRemove",0,["pid"]],["set-sign-key","setSignKey",0,["signkey"]],["mail-enable","mailEnable",0],["mail-disable","mailDisable",0],["mail-scan","mailScanNow",0],["mail-set-interval","saveSetting",0,["mailinterval"]],["mail-set","mailSet",0,["imaphost","mailuser","smtphost"]],["mail-set-pass","mailSetPass",0,["mailpass"]]]]]},
 "subscribe-watch":{fields:[["sname","fieldName","text",""],["surl","fieldSubUrl","text","https://github.com/owner/repo"],["interval","fieldIntervalMin","number","30"]],
  ops:[["poll","pollNow"],["results","resultsNow"],
  ["@act","optOtherOps",0,[["add","subAdd",0,["sname","surl"]],["remove","subRemove",0,["sname"]],["set-interval","saveSetting",0,["interval"]]]]]},
@@ -1697,7 +1709,7 @@ function toolCard(it,section){
           +`<a class="act" href="${esc(url)}" target="_blank" rel="noopener">${esc(dict.openLink||"打开")}</a>`
           +`<button class="act" data-copy-target="wifi-share-url">${esc(dict.copyLink||"复制链接")}</button></div>`;
       }else body+=`<p class="muted">${esc(dict.wifiShareHint||"")}</p>`;
-    }else if(it.detail)body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;
+    }else if(it.detail){TOOL_DETAIL[it.id]=it.detail;body+=`<pre class="tool-detail">${esc(it.detail)}</pre>`;}
     if(it.id==="firmware-api"){
       const cur=((it.detail||"").match(/^mode=(\w+)$/m)||[])[1]||"auto";
       const apiFeats=[["devices","featDevices"],["wifi","featWifi"],
@@ -1756,6 +1768,7 @@ function toolCard(it,section){
     let saveRendered=false;
     body+=(clashNoCore?[]:(meta.ops||[])).map(o=>{
       if(o[0]==="@mailto"||o[0]==="@mailcopy")return `<button class="act ghost" data-mail-template="${esc(it.id)}" data-mail-mode="${o[0]==="@mailto"?"open":"copy"}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="@sources")return `<button class="act ghost" data-sources="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@saveform")return `<button class="act" data-save-form="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
       if(o[0]==="@act")return `<span class="op-select"><select id="act-${esc(it.id)}" aria-label="${esc(dict[o[1]]||o[1])}">`
         +o[3].map(a=>`<option value="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</option>`).join("")
@@ -1811,6 +1824,87 @@ async function openMailTemplate(b){
     return;
   }
   location.href="mailto:"+encodeURIComponent(t.addr)+"?subject="+encodeURIComponent(t.subject)+"&body="+encodeURIComponent(t.body);
+}
+
+function parseSources(tid){
+  const out=[];
+  (TOOL_DETAIL[tid]||"").split("\n").forEach(l=>{
+    const m=l.match(/^\s*源\s+(\S+)\s+\[(支持|不支持)\]\s+(\S+)\s+(\S+)\s*$/);
+    if(m)out.push({name:m[1],supported:m[2]==="支持",kind:m[3],url:m[4]});
+  });
+  return out;
+}
+let sourcesTid=null;
+
+function renderPlayers(){
+  const el=document.getElementById("players-list");
+  const rows=[];
+  (TOOL_DETAIL[sourcesTid]||"").split("\n").forEach(l=>{
+    const m=l.match(/^\s*登记\s+(\S+)\s+\.\.\.(\S{1,4})\s*(.*?)\s*$/);
+    if(m)rows.push({name:m[1],tail:m[2],extra:(m[3]||"").replace(/\s*cookie=\S+/,"")});
+  });
+  el.innerHTML=rows.length?rows.map(x=>
+    `<div class="kv"><span>${esc(x.name)}</span><span>...${esc(x.tail)}${x.extra?" · "+esc(x.extra):""}</span></div>`).join("")
+    :`<p class="muted">${esc(dict.playerEmpty||"还没有登记。")}</p>`;
+}
+function renderSources(){
+  renderPlayers();
+  const list=document.getElementById("sources-list");
+  const srcs=parseSources(sourcesTid);
+  list.innerHTML=srcs.length?srcs.map((x,i)=>
+    `<div class="kv"><span>${esc(x.name)} <span class="badge ${x.supported?"on":"off"}">${esc(x.supported?(dict.sourceSupported||"支持"):(dict.sourceUnsupported||"不支持"))}</span><br><small class="muted">${esc(x.url)}</small></span>`+
+    `<span><button class="act ghost" data-src-check="${i}">${esc(dict.sourceCheck||"重测")}</button>`+
+    `<button class="act ghost" data-src-edit="${i}">${esc(dict.sourceEdit||"编辑")}</button>`+
+    `<button class="act ghost" data-src-del="${i}">${esc(dict.sourceRemove||"删除")}</button></span></div>`).join("")
+    :`<p class="muted">${esc(dict.sourceEmpty||"还没有渠道（或二进制未装，装好后这里列现有渠道）。")}</p>`;
+  list.querySelectorAll("[data-src-edit]").forEach(b=>b.onclick=()=>{
+    const x=srcs[+b.dataset.srcEdit];
+    document.getElementById("sources-name").value=x.name;
+    document.getElementById("sources-url").value=x.url;
+    document.getElementById("sources-name").focus();
+  });
+  list.querySelectorAll("[data-src-check]").forEach(b=>b.onclick=()=>runSourceOp("source-check",[srcs[+b.dataset.srcCheck].name]));
+  list.querySelectorAll("[data-src-del]").forEach(b=>b.onclick=()=>{
+    if(confirm(dict.confirmToolOp||"确认执行？"))runSourceOp("source-remove",[srcs[+b.dataset.srcDel].name]);
+  });
+}
+async function runSourceOp(op,args){
+  const msg=document.getElementById("sources-msg");
+  msg.textContent=dict.runningCmd||"执行中…";
+  try{
+    const params={tool:sourcesTid,op};
+    args.forEach((a,i)=>params["arg"+(i+1)]=a);
+    const r=await post("tool",params);
+    msg.textContent=(r.output||r.error||dict.cmdFailed||"").trim();
+  }catch(e){msg.textContent=dict.cmdFailed||"";}
+  await refresh(true);
+  renderSources();
+}
+function openSources(tid){
+  sourcesTid=tid;
+  document.getElementById("sources-title").textContent=(dict["tool-"+tid]||tid)+" · "+(dict.sourceManage||"渠道管理");
+  document.getElementById("players-title").textContent=dict.playerList||"登记列表（ID 只露后四位）";
+  document.getElementById("sources-list-title").textContent=dict.sourceList||"渠道列表";
+  document.getElementById("sources-form-title").textContent=dict.sourceAddForm||"添加 / 编辑渠道（同名保存即覆盖，保存时试拉）";
+  document.getElementById("sources-name-label").textContent=dict.fieldSourceName||"渠道名称";
+  document.getElementById("sources-url-label").textContent=dict.fieldSourceUrl||"渠道URL";
+  document.getElementById("sources-name").value="";
+  document.getElementById("sources-url").value="";
+  document.getElementById("sources-msg").textContent="";
+  document.getElementById("sources-close").textContent=dict.cancel||"取消";
+  document.getElementById("sources-add").textContent=dict.sourceAdd||"添加渠道(试拉)";
+  renderSources();
+  const modal=document.getElementById("sources-modal");
+  modal.hidden=false;
+  document.getElementById("sources-close").onclick=()=>{modal.hidden=true;};
+  modal.onclick=e=>{if(e.target===modal)modal.hidden=true;};
+  document.getElementById("sources-add").onclick=()=>{
+    const name=document.getElementById("sources-name").value.trim();
+    const url=document.getElementById("sources-url").value.trim();
+    const urlEl=document.getElementById("sources-url");
+    if(!name||!url||!validateField(urlEl)){urlEl.focus();return;}
+    runSourceOp("source-add",[name,url]);
+  };
 }
 function bindToolOps(root){
   root=root||document;
@@ -1876,11 +1970,17 @@ function bindToolOps(root){
   });
   root.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>runToolOp(b));
   root.querySelectorAll("[data-mail-template]").forEach(b=>b.onclick=()=>openMailTemplate(b));
+  root.querySelectorAll("[data-sources]").forEach(b=>b.onclick=()=>openSources(b.dataset.sources));
 }
 async function runToolOp(b){
     if(cmdBusy)return;
-    if(b.closest&&b.closest("[data-tool-card]")&&!validateFields(b.closest("[data-tool-card]")))return;
     const tid=b.dataset.tool,op=b.dataset.op;
+    // 校验只查本次操作用到的参数字段：启用/关闭等无参操作不查，
+    // 分组卡（寒霜/无尽、米哈游四款）不串到同组其他分区的框。
+    for(const name of (b.dataset.args?b.dataset.args.split(","):[])){
+      const el=document.getElementById("f-"+tid+"-"+name);
+      if(el&&!validateField(el)){el.focus();return;}
+    }
     const needConfirm=b.dataset.confirm==="1"
       ||(op==="enable"&&TOOL_CONFIRM_ENABLE.includes(tid))
       ||(op==="disable"&&["device-control","guest-portal","pxe","dns-filter","file-share","mqtt","guest-ssid","custom-scripts","udp-relay","port-forward","wifi-schedule","parental-control","mac-filter","qos"].includes(tid));

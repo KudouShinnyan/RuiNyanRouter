@@ -2619,6 +2619,8 @@ grep -q "curl -L -o /tmp/ruinyan-router.sh" README.md && grep -q "do_install" ru
 grep -q "find \"\$dest\" -name '\*.sh' -exec chmod 755" ruinyan-router.sh && grep -q 'chmod 755 "$SELF_DIR/www/cgi-bin/api.sh"' tools/web-ui/web-ui.sh && ok "安装/启动补api.sh执行位755" || bad "安装/启动补api.sh执行位755"
 # 本体更新: ruinyan update整包覆盖保留配置,网页配置页按钮确认后执行,四语
 grep -q "do_update" ruinyan-router.sh && grep -q "fetch_overlay" ruinyan-router.sh && grep -q 'id="rr-update"' tools/web-ui/www/index.html && grep -q "update-router" tools/web-ui/www/cgi-bin/api.sh && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/en.json && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/ja.json && grep -q '"rrUpdateTitle"' tools/web-ui/www/lang/zh-TW.json && ok "本体更新 ruinyan update/网页按钮确认/四语" || bad "本体更新 ruinyan update/网页按钮确认/四语"
+# 兑换卡渠道弹窗+校验作用域: 渠道框不默认展示改弹窗列表增删改,校验只查本次参数不串分组
+grep -q "sources-modal" tools/web-ui/www/index.html && grep -q "openSources" tools/web-ui/www/index.html && grep -q '"@sources","sourceManage"' tools/web-ui/www/index.html && ! grep -q '"surl","fieldSourceUrl"' tools/web-ui/www/index.html && grep -q '校验只查本次操作用到的参数字段' tools/web-ui/www/index.html && grep -q 'renderPlayers' tools/web-ui/www/index.html && grep -q '"sourceManage"' tools/web-ui/www/lang/en.json && grep -q '"sourceManage"' tools/web-ui/www/lang/ja.json && grep -q '"sourceManage"' tools/web-ui/www/lang/zh-TW.json && ok "兑换渠道弹窗/校验不串分组" || bad "兑换渠道弹窗/校验不串分组"
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
 

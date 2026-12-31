@@ -844,5 +844,14 @@
  "wizardReadonly": "要不要給家人一個唯讀密碼？只能看狀態、改不了設定，不需要就跳過。",
  "wizardSkip": "跳過這步",
  "wizardStep": "第 {n} / 4 步",
- "wizardTitle": "首次設定嚮導"
+ "wizardTitle": "首次設定嚮導",
+ "sourceManage": "渠道管理",
+ "sourceAddForm": "添加 / 編輯渠道（同名保存即覆蓋，保存時試拉）",
+ "sourceEdit": "編輯",
+ "sourceSupported": "支持",
+ "sourceUnsupported": "不支持",
+ "sourceEmpty": "還沒有渠道（或二進制未裝，裝好後這裡列現有渠道）。",
+ "playerList": "登記列表（ID 只露後四位）",
+ "playerEmpty": "還沒有登記。",
+ "sourceList": "渠道列表"
 }

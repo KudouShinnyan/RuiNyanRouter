@@ -850,5 +850,14 @@
  "wizardReadonly": "Give family a read-only password? View only, no changes. Skip if not needed.",
  "wizardSkip": "Skip this step",
  "wizardStep": "Step {n} / 4",
- "wizardTitle": "First-run wizard"
+ "wizardTitle": "First-run wizard",
+ "sourceManage": "Manage sources",
+ "sourceAddForm": "Add / edit source (same name overwrites, probed on save)",
+ "sourceEdit": "Edit",
+ "sourceSupported": "supported",
+ "sourceUnsupported": "unsupported",
+ "sourceEmpty": "No sources yet (or binary not installed; existing sources list here once installed).",
+ "playerList": "Registered IDs (last 4 only)",
+ "playerEmpty": "No registrations yet.",
+ "sourceList": "Sources"
 }
