@@ -494,7 +494,7 @@ homeTsUnknown:"MagicDNS 名/tailnet IP 同端口（本机没查到，先确认 T
 confirmHomeEnsure:"写入 ruinyan.home 映射并挂 dnsmasq？会重启 dnsmasq。",
 confirmHomeRemove:"移除我们 hosts 里的 ruinyan.home？米家那份不动。会重启 dnsmasq。",
 enableTool:"启用",disableTool:"关闭",enabledState:"已启用",disabledState:"未启用",
-manualTool:"手动工具，无需启用",hybridTool:"手动可用",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
+manualTool:"手动工具，无需启用",hybridTool:"手动可用",allTab:"全部",pollAll:"当场巡查全部",redeemAll:"手动兑全部",signinAll:"每日签到全部",resultsAll:"最近结果全部",timerAllOn:"定时全部开",timerAllOff:"定时全部关",allNote:"登记管理、渠道管理、邮件设置在单款选项卡里逐款管；邮件登记一封主题「自动兑换登记」含 cookie，有角色的款自动都登记。",timerOn:"定时开",timerOff:"定时关",enableTimer:"开启定时",disableTimer:"关闭定时",enableAuto:"开启自动",disableAuto:"关闭自动",notDeployed:"未部署",cronOn:"定时已挂",cronOff:"定时未挂",
 goConfig:"去配置页",checkNow:"当场检查",scanNow:"扫描",listNow:"列表",runNow:"当场运行",
 backupNow:"当场备份",wakeNow:"唤醒",addDevice:"存设备",removeDevice:"删设备",
 generatePage:"生成分享页",viewTopology:"看拓扑",startNow:"启动",stopNow:"停止",
@@ -1957,10 +1957,22 @@ function toolCard(it,section){
   }
   if(it.group){
     // 合并卡选项卡：一次只显示一个分区，卡高跟单分区走，不拖累同行卡片
-    const active=(window.__groupTab||{})[it.id]||it.group[0].id;
-    const tabs=`<div class="group-tabs" role="tablist">`+it.group.map(m=>
-      `<button type="button" role="tab" aria-selected="${m.id===active}" class="${m.id===active?"on":""}" data-group-tab="${esc(it.id)}" data-tab="${esc(m.id)}">${esc(dict["tool-"+m.id]||m.id)} <span class="dot">${m.enabled?"●":"○"}</span></button>`).join("")+`</div>`;
-    const secs=tabs+it.group.map(m=>`<section class="tool-section" data-tool-section="${esc(m.id)}"${m.id===active?"":" hidden"}>${toolCard(m,true)}</section>`).join("");
+    const hasAll=it.id==="mihoyo-helper-group"; // 四款同系可一起操作；寒霜/无尽不同游戏不加全部
+    const active=(window.__groupTab||{})[it.id]||(hasAll?"__all__":it.group[0].id);
+    const tabBtn=(id,label,on)=>`<button type="button" role="tab" aria-selected="${id===active}" class="${id===active?"on":""}" data-group-tab="${esc(it.id)}" data-tab="${esc(id)}">${esc(label)}${on===undefined?"":` <span class="dot">${on?"●":"○"}</span>`}</button>`;
+    const tabs=`<div class="group-tabs" role="tablist">`+(hasAll?tabBtn("__all__",dict.allTab||"全部"):"")
+      +it.group.map(m=>tabBtn(m.id,dict["tool-"+m.id]||m.id,m.enabled)).join("")+`</div>`;
+    let allSec="";
+    if(hasAll){
+      const rows=it.group.map(m=>{const kv=parseDetail(m.detail||"");
+        return `<div class="kv"><span>${esc(dict["tool-"+m.id]||m.id)}</span><span>${esc(dict.playerCount||"已登记")} ${esc(kv.players??"0")} · ${esc(dict.sourceCount||"渠道")} ${esc(kv.sources??"0")} · ${esc(m.enabled?(dict.timerOn||"定时开"):(dict.timerOff||"定时关"))}</span></div>`;}).join("");
+      allSec=`<section class="tool-section" data-tool-section="__all__"${active==="__all__"?"":" hidden"}>${rows}
+        <div class="field-row"><label for="f-mihoyo-all-code">${esc(dict.fieldRedeemCode||"兑换码")}</label><input id="f-mihoyo-all-code" type="text" autocomplete="off"></div>
+        ${[["poll","pollAll"],["redeem","redeemAll"],["signin","signinAll"],["results","resultsAll"],["enable","timerAllOn"],["disable","timerAllOff"]].map(o=>
+          `<button class="act" data-all-op="${o[0]}">${esc(dict[o[1]]||o[1])}</button>`).join("")}
+        <p class="muted">${esc(dict.allNote||"")}</p></section>`;
+    }
+    const secs=tabs+allSec+it.group.map(m=>`<section class="tool-section" data-tool-section="${esc(m.id)}"${m.id===active?"":" hidden"}>${toolCard(m,true)}</section>`).join("");
     return `<div class="card" data-tool-card="${esc(it.id)}"><h3>${esc(title)}</h3>
    <p class="muted tool-desc">${esc(desc)}</p><p>${badge}</p>${secs}</div>`;
   }
@@ -2532,6 +2544,21 @@ function bindCmds(root){
     const card=b.closest("[data-tool-card]");if(!card)return;
     card.querySelectorAll("[data-group-tab]").forEach(x=>{const on=x.dataset.tab===b.dataset.tab;x.classList.toggle("on",on);x.setAttribute("aria-selected",on);});
     card.querySelectorAll("[data-tool-section]").forEach(x=>{x.hidden=x.dataset.toolSection!==b.dataset.tab;});
+  });
+  root.querySelectorAll("[data-all-op]").forEach(b=>b.onclick=async()=>{
+    if(cmdBusy)return;const op=b.dataset.allOp;
+    const code=(document.getElementById("f-mihoyo-all-code")||{}).value||"";
+    if(op==="redeem"&&!code.trim()){showToolOut("mihoyo-helper-group",dict.fieldRedeemCode||"兑换码",b.closest("[data-tool-card]"));return;}
+    if(!confirm(dict.confirmToolOp))return;
+    cmdBusy=true;showToolOut("mihoyo-helper-group",dict.runningCmd,b.closest("[data-tool-card]"));
+    const lines=[];
+    try{for(const tid of TOOL_GROUPS["mihoyo-helper-group"]){
+      const params={tool:tid,op,confirm:"1"};if(op==="redeem")params.arg1=code.trim();
+      const r=await post("tool",params);
+      lines.push((dict["tool-"+tid]||tid)+": "+(r.output||r.error||dict.cmdFailed).trim());
+      setToolOutText(lines.join("\n"));
+    }}catch(e){setToolOutText(lines.join("\n")+"\n"+dict.cmdFailed);}
+    finally{cmdBusy=false;refresh(true);}
   });
   root.querySelectorAll("[data-goto-pkg]").forEach(b=>b.onclick=async()=>{
     await showPage("extras");

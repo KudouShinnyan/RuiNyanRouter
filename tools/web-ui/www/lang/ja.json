@@ -905,5 +905,13 @@
  "enableTimer": "定期を有効化",
  "disableTimer": "定期を無効化",
  "enableAuto": "自動を有効化",
- "disableAuto": "自動を無効化"
+ "disableAuto": "自動を無効化",
+ "allTab": "全部",
+ "pollAll": "全部巡回",
+ "redeemAll": "全部交換",
+ "signinAll": "全部デイリー",
+ "resultsAll": "全部の結果",
+ "timerAllOn": "定期を全部ON",
+ "timerAllOff": "定期を全部OFF",
+ "allNote": "登録・チャンネル・メール設定は各タブで個別管理。メール登録は件名「自动兑换登记」1通でキャラのある全タイトルに登録。"
 }

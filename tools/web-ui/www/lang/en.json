@@ -911,5 +911,13 @@
  "enableTimer": "Enable timer",
  "disableTimer": "Disable timer",
  "enableAuto": "Enable auto",
- "disableAuto": "Disable auto"
+ "disableAuto": "Disable auto",
+ "allTab": "All",
+ "pollAll": "Poll all",
+ "redeemAll": "Redeem all",
+ "signinAll": "Daily sign-in all",
+ "resultsAll": "Recent results all",
+ "timerAllOn": "Timer all on",
+ "timerAllOff": "Timer all off",
+ "allNote": "Players, sources and mail settings are per game in its tab; one mail with subject 自动兑换登记 registers every game that has a character."
 }

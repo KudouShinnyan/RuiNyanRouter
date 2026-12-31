@@ -905,5 +905,13 @@
  "enableTimer": "開啟定時",
  "disableTimer": "關閉定時",
  "enableAuto": "開啟自動",
- "disableAuto": "關閉自動"
+ "disableAuto": "關閉自動",
+ "allTab": "全部",
+ "pollAll": "當場巡查全部",
+ "redeemAll": "手動兌全部",
+ "signinAll": "每日簽到全部",
+ "resultsAll": "最近結果全部",
+ "timerAllOn": "定時全部開",
+ "timerAllOff": "定時全部關",
+ "allNote": "登記管理、渠道管理、郵件設定在單款選項卡逐款管；郵件登記一封主題「自动兑换登记」含 cookie，有角色的款自動都登記。"
 }
