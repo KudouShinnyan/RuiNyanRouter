@@ -60,6 +60,7 @@
 | 固件版本检查 | 已⁠实⁠装 | `tools/firmware-update/`，自备检查源比对，不接厂商云不自动升级，管理器 `fw-update` |
 | Git 同步+12 点子 | 已实装<br>默认关 | `tools/router-plus/` 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
 | SSH 客户端 | 已实装<br>默认关 | `tools/ssh-client/`，自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
+| 终端快捷命令 | 已实装<br>默认关 | `tools/shell-shortcuts/` opkg/ruinyan-router/rr 等短命令，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
 | OpenWrt 包管理器 | 已实装<br>默认关 | `tools/opkg/` opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判，启用须确认 |
 | 代理（mihomo / sing-box） | 已⁠实⁠装<br>默⁠认⁠关 | `tools/clash-card/`，精简内核管理：软件包按需拉取、订阅本地600掩码、模式/节点切换、日志，控制器回环+secret，管理器 `clash` |
 | 软件包 | 已⁠实⁠装<br>默⁠认⁠关 | `tools/extras/`，可选附加组件按需拉取/删除：闪存模式装 /data 重启还在，RAM 模式装 /tmp 开机重新下载校验（配置存闪存）；镜像优先、sha256 校验，成品在 RuiNyanRouter-Extras Releases |

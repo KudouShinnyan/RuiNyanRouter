@@ -726,5 +726,7 @@
  "wizardReadonly": "家族用の読み取り専用パスワードを設定しますか？不要ならスキップ。",
  "wizardSkip": "スキップ",
  "wizardStep": "ステップ {n} / 4",
- "wizardTitle": "初回セットアップ"
+ "wizardTitle": "初回セットアップ",
+ "tool-shell-shortcuts": "ターミナル短縮コマンド",
+ "desc-shell-shortcuts": "opkg、ruinyan-router、rr などの短縮コマンドを SSH と Web ターミナルで使えます。デフォルト無効、有効化で PATH と alias を注入し、再起動後も復旧します。"
 }

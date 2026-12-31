@@ -1423,6 +1423,31 @@ grep -q 'rr-factory' "$ROOT/tools/web-ui/www/index.html" && grep -q 'factory-res
     && grep -q '"rrFactoryTitle"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "factory-reset 网页入口四语" || bad "factory-reset 网页入口四语"
 
+
+# shell-shortcuts：enable 生成 bin+profile+alias，短命令可跑，disable 摘干净保自加 alias
+mkdir -p "$TMP/shortcut/tools/opkg" "$TMP/shortcut/tools/shell-shortcuts" "$TMP/shortcut/profile.d"
+cp "$ROOT/ruinyan-router.sh" "$TMP/shortcut/ruinyan-router.sh"
+cp "$ROOT/tools/shell-shortcuts/shell-shortcuts.sh" "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh"
+printf '#!/bin/sh\necho "opkg-wrapper $*"\n' > "$TMP/shortcut/tools/opkg/opkg.sh"
+SC_ENV="RUINYAN_ROUTER_CONFIG=$TMP/shortcut/config RUINYAN_INSTALL_DIR=$TMP/shortcut RUINYAN_PROFILE_D=$TMP/shortcut/profile.d UCI_BIN=$TMP/toolbin/uci"
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" enable >/dev/null
+[ -x "$TMP/shortcut/bin/opkg" ] && [ -x "$TMP/shortcut/bin/rr" ] && [ -x "$TMP/shortcut/bin/rr-opkg" ] \
+    && [ -f "$TMP/shortcut/profile.d/ruinyan-router.sh" ] \
+    && grep -q "bin" "$TMP/shortcut/profile.d/ruinyan-router.sh" \
+    && ok "shell-shortcuts enable bin+profile" || bad "shell-shortcuts enable bin+profile"
+out="$(env PATH="$TMP/shortcut/bin:$PATH" opkg search htop)"
+[ "$out" = "opkg-wrapper search htop" ] && ok "shell-shortcuts opkg 短命令" || bad "shell-shortcuts opkg 短命令"
+echo "alias mine='echo mine'" > "$TMP/shortcut/config/shell-shortcuts/aliases.local.sh"
+env $SC_ENV sh "$TMP/shortcut/tools/shell-shortcuts/shell-shortcuts.sh" disable >/dev/null
+[ ! -e "$TMP/shortcut/bin/opkg" ] && [ ! -e "$TMP/shortcut/profile.d/ruinyan-router.sh" ] \
+    && grep -q "alias mine" "$TMP/shortcut/config/shell-shortcuts/aliases.local.sh" \
+    && ok "shell-shortcuts disable 摘干净保自加alias" || bad "shell-shortcuts disable 摘干净保自加alias"
+grep -q 'shell-shortcuts' "$ROOT/tools/web-ui/www/index.html" \
+    && grep -q 'tool-shell-shortcuts' "$ROOT/tools/web-ui/www/lang/en.json" \
+    && grep -q 'tool-shell-shortcuts' "$ROOT/tools/web-ui/www/lang/ja.json" \
+    && grep -q 'tool-shell-shortcuts' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+    && ok "shell-shortcuts 网页卡四语" || bad "shell-shortcuts 网页卡四语"
+
 # guest-portal：gen/redeem/重复兑换拒绝/apply dry-run
 code="$(sh "$ROOT/tools/guest-portal/guest-portal.sh" gen 1 24)"
 [ -n "$code" ] && ok "guest gen" || bad "guest gen"

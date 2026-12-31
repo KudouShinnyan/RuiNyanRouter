@@ -726,5 +726,7 @@
  "wizardReadonly": "要不要給家人一個唯讀密碼？只能看狀態、改不了設定，不需要就跳過。",
  "wizardSkip": "跳過這步",
  "wizardStep": "第 {n} / 4 步",
- "wizardTitle": "首次設定嚮導"
+ "wizardTitle": "首次設定嚮導",
+ "tool-shell-shortcuts": "終端快捷命令",
+ "desc-shell-shortcuts": "opkg、ruinyan-router、rr 等短命令，SSH 與網頁終端不用打全路徑；預設關，啟用後注入 PATH 與 alias，重啟自動恢復。"
 }

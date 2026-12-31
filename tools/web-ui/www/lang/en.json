@@ -733,5 +733,7 @@
  "wizardReadonly": "Give family a read-only password? View only, no changes. Skip if not needed.",
  "wizardSkip": "Skip this step",
  "wizardStep": "Step {n} / 4",
- "wizardTitle": "First-run wizard"
+ "wizardTitle": "First-run wizard",
+ "tool-shell-shortcuts": "Terminal shortcuts",
+ "desc-shell-shortcuts": "Short commands like opkg, ruinyan-router and rr in SSH and the web terminal, no full paths; off by default, injects PATH and aliases when enabled, restored on reboot."
 }
