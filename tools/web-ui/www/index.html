@@ -217,11 +217,14 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div>
 </div>
 
-<details class="notify-group card" id="ssh-guide"><summary><b>开 SSH 流程（小米 / Padavan / OpenWrt / 极路由 / 通用 Linux）</b> <span class="muted">点击展开</span></summary>
+<details class="notify-group card" id="ssh-guide"><summary><b>开 SSH 流程（小米 / Padavan / OpenWrt / 极路由 / K2P / 梅林 / 通用 Linux）</b> <span class="muted">点击展开</span></summary>
 <details><summary>小米 AX3000T 原厂（XMiR-Patcher）</summary><p class="muted">下载 XMiR-Patcher（GitHub 搜 openwrt-xiaomi/xmir-patcher）运行 run.bat/run.sh；IP 非默认先选 1 改 IP；选 2 输入后台密码临时开 SSH；选 6 固化；ssh root@192.168.31.1，密码默认 root。WinSCP 选 SCP。</p></details>
 <details><summary>Padavan（老毛子）</summary><p class="muted">后台（常见 192.168.123.1）系统管理 → 服务 → 启用 SSH 服务（22），保存应用；ssh root@192.168.123.1，密码为后台管理员密码。持久目录常用 /etc/storage。</p></details>
 <details><summary>OpenWrt</summary><p class="muted">默认已开 dropbear（LAN 22），先在 LuCI 系统 → 管理权设 root 密码；没开在同页 SSH 访问启用，或 /etc/init.d/dropbear enable &amp;&amp; /etc/init.d/dropbear start；ssh root@192.168.1.1。不要开放到 WAN。</p></details>
 <details><summary>极路由（HiWiFi）</summary><p class="muted">用 hiwifi-ssh-launcher（GitHub 搜 imcdd/hiwifi-ssh-launcher）填路由器 IP（默认 192.168.199.1）临时打开 22（约5分钟，固件太旧先升官方 1.4.x）；马上 ssh root@192.168.199.1，密码为后台密码，老 dropbear 加 -oKexAlgorithms=+diffie-hellman-group14-sha1 -oHostKeyAlgorithms=+ssh-rsa。长期用往 /etc/rc.local 加 dropbear -p 1022 一行重启后连 1022。</p></details>
+<details><summary>斐讯 K2P 官方固件</summary><p class="muted">官改固件高级设置直接开 telnet/SSH（admin/后台密码，192.168.2.1）；官方 V22.5.7.85 及以前用配置文件恢复法开 telnet 再 opkg 装 dropbear，之后版本此法失效改刷官改/Breed。金色博通版与银色版固件不通用。</p></details>
+<details><summary>梅林（Asuswrt-Merlin）</summary><p class="muted">后台系统管理 → 系统设置 → 启用 SSH 选 LAN only（22），JFFS 自定义脚本选是；ssh admin@192.168.50.1，密码为后台密码，持久目录 /jffs。</p></details>
+<details><summary>小米老机型开发版</summary><p class="muted">刷开发版 ROM 后 d.miwifi.com/rom/ssh 下载工具包记 root 密码，miwifi_ssh.bin 放 FAT32 U 盘根目录，按 reset 通电黄灯闪松手，重启后 ssh root@192.168.31.1。</p></details>
 <details><summary>通用 Linux</summary><p class="muted">Debian/Ubuntu：sudo apt install openssh-server &amp;&amp; sudo systemctl enable --now ssh；防火墙放行 22；ssh 用户@IP，公钥放 ~/.ssh/authorized_keys（700/600）。</p></details>
 <p class="muted">开 SSH 风险自担，不要把 22 端口映射到公网。密钥持久化可选，输密码登录就行，装完再考虑固化。</p></details>
 <div id="cards-config"></div>
