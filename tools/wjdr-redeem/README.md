@@ -3,7 +3,7 @@
 两张卡：寒霜启示录、无尽冬日，分开管开关/渠道/登记/手动兑/最近结果，
 共用 Extras 组件 `wos-redeem` 一个二进制（去「软件包」按需装，
 默认关、不用可删）。包装脚本 `wos-redeem.sh`（寒霜）与
-`tools/wjdr-redeem/wjdr-redeem.sh`（无尽，转调同一脚本）。
+[`tools/wjdr-redeem/wjdr-redeem.sh`](wjdr-redeem.sh)（无尽，转调同一脚本）。
 
 - 渠道列表可增减，自定义源 URL 加时试拉判支持/不支持；
   寒霜默认五家（WoSTools/buffbuff/GamesRadar/WhiteoutRedeem/WosTime），

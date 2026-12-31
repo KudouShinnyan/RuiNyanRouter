@@ -1,7 +1,7 @@
 # genshin-helper
 
 原神助手卡（自动兑换+每日签到），默认关。共用 Extras 组件 mihoyo-helper 一个二进制
-（四款一张卡，排在寒霜/无尽前面），包装脚本在 `tools/mihoyo-helper/`。
+（四款一张卡，排在寒霜/无尽前面），包装脚本在 [`tools/mihoyo-helper/`](../mihoyo-helper/)。
 
 巡查内置官方源（米游社官方帖+游戏公告+米游社搜索），自定义渠道
 可增减、添加时试拉判断支持；登记填 cookie 或邮件登记（主题

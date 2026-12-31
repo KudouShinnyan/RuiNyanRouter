@@ -58,7 +58,7 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 
 表单校验：端口/IP/CIDR/MAC/域名/URL/邮箱/时间等统一 datatype
 规则，前端即时标红、服务端最终把关（`resource=validate`）。
-接口统一入口与资源清单见 `docs/api.md`。
+接口统一入口与资源清单见 [`docs/api.md`](../../docs/api.md)。
 
 ## 有什么
 
@@ -111,7 +111,7 @@ SSH 里也能直接设新密码：`sh tools/web-ui/web-ui.sh set-password`。
 - 多语言：骨架内置简体中文兜底断网能用，另有繁體中文
   （zh-TW）/English/日本語语言包；跟随浏览器语言（繁体地区/
   Hant 识别为繁體中文）或下拉手动切换，语言包按需拉取
-  （本地 `www/lang/` → 仓库镜像）并缓存。
+  （本地 [`www/lang/`](www/lang/) → 仓库镜像）并缓存。
 
 ## hosts 编辑
 
