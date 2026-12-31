@@ -89,13 +89,9 @@
 `/data` 之类持久目录。
 
 按下面折叠里对应固件的流程开 SSH，拿到 root SSH 后本仓步骤通用。
-这类机型 `/etc` 重启常不持久
-（authorized_keys、主机密钥会被冲），公钥登录配本仓
-`tools/router-ssh/` 开机恢复。开 SSH 的风险自担。
-
 
 <details>
-<summary><b>各固件怎么开 SSH（小米 / Padavan / OpenWrt / 极路由 / 通用 Linux，点开看）</b></summary>
+<summary><b>开 SSH 流程（小米 / Padavan / OpenWrt / 极路由 / 通用 Linux，点开看）</b></summary>
 
 <details>
 <summary>小米 AX3000T 原厂固件（XMiR-Patcher，实测）</summary>
@@ -143,6 +139,10 @@
 
 开 SSH 风险自担，不要把 22 端口映射到公网。
 </details>
+这类机型 `/etc` 重启常不持久
+（authorized_keys、主机密钥会被冲），公钥登录配本仓
+`tools/router-ssh/` 开机恢复。开 SSH 的风险自担。
+
 
 ### 2. curl 拉脚本（路由器 SSH 里）
 
