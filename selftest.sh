@@ -3167,13 +3167,7 @@ Auto-Installed: yes
 Installed-Size: 1024
 
 OCEOF
-cat > "$OC_T/cfg/extras/opkg/root/usr/lib/opkg/lists/openwrt_base" <<'OCEOF'
-Package: htop
-Version: 3.3.0-r1
-Size: 123456
-Description: Interactive process viewer
-
-OCEOF
+printf 'Package: htop\nVersion: 3.3.0-r1\nSize: 123456\nDescription: Interactive process viewer\n\n' | gzip > "$OC_T/cfg/extras/opkg/root/usr/lib/opkg/lists/openwrt_base"
 OC_ENV="RUINYAN_ROUTER_CONFIG=$OC_T/cfg OPKG_DIR=$OC_T/cfg/extras/opkg OPKG_MOUNTS_FILE=$OC_T/mounts OPKG_RAM_ROOT=$OC_T/ram OPKG_BIN=$OC_T/bin/opkg"
 env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
 out="$(env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" orphans-detail)"
@@ -3199,7 +3193,8 @@ card=s[s.index('function opkgCardHtml'):s.index('async function opkgInstallFlow'
 assert card.index('data-opkg-act="install"') < card.index('data-opkg-act="search"') < card.index('data-opkg-act="info"')
 assert 'id="f-opkg-root"' in card and '<select id="f-opkg-root"' in card
 assert 'id="f-opkg-mirror"' in card and 'id="f-opkg-release"' in card
-assert card.index('f-opkg-mirror') < card.index('data-op="update"')
+assert card.index('f-opkg-mirror') < card.index('data-op="update"') < card.index('opkg-upgrade-all')
+assert 'upgradable-detail' in s and 'opkgUpToDate' in s and 'opkgMaybeUpdateSource' in s
 assert 'data-opkg-lists-mtime' in card and 'opkgLastUpdate' in card
 assert 'rr-opkg-root' in s and 'roots-detail' in s and 'opkgAvail' in s
 assert 'opkgAutoSave("set-mirror"' in s and 'opkgAutoSave("set-release"' in s
@@ -3210,7 +3205,7 @@ assert 'opkg-root-filter' in s and 'data-obj-root' in s and '--root=' in s
 for lang in ('en','ja','zh-TW'):
     d=json.load(open(os.path.join(sys.argv[2],lang+'.json')))
     assert 'fieldOpkgKw' not in d and 'opkgOrphansClean' not in d
-    for k in ('opkgNeedPkg','opkgSearchTitle','opkgOrphansTitle','opkgDeleteAll','opkgRootAll','opkgAvail','opkgLastUpdate','opkgSourceSaved','opkgAutoUpdateFirst'):
+    for k in ('opkgNeedPkg','opkgSearchTitle','opkgOrphansTitle','opkgDeleteAll','opkgRootAll','opkgAvail','opkgLastUpdate','opkgSourceSaved','opkgAutoUpdateFirst','opkgUpgradeAll'):
         assert k in d, (lang,k)
 PYEOF
 

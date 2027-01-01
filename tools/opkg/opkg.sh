@@ -1055,11 +1055,42 @@ lists_mtime() { # 索引最新文件 epoch，没更新过输出 0
     done
     echo "$newest"
 }
+
+upgradable_detail() { # TSV: 包名 当前版本 新版本 根（管全部分区）
+    upg="$(run_opkg list-upgradable 2>/dev/null)"
+    [ -n "$upg" ] || return 0
+    roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+        [ -f "$rp/usr/lib/opkg/status" ] || continue
+        awk '/^Package: /{pkg=$2} /^Version: /{ver=$2} /^$/{if(pkg!="")printf "%s\t%s\n",pkg,ver; pkg="";ver=""} END{if(pkg!="")printf "%s\t%s\n",pkg,ver}' \
+            "$rp/usr/lib/opkg/status" | while IFS="$(printf '\t')" read -r pkg ver; do
+            newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
+            [ -n "$newver" ] && [ "$newver" != "$ver" ] && printf '%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$newver" "$rn"
+        done
+    done
+}
+upgrade_all() {
+    list="$(upgradable_detail)"
+    if [ -z "$list" ]; then echo "已是最新，没有可更新的包。"; return 0; fi
+    echo "可更新："; printf '%s\n' "$list" | awk -F '\t' '{printf "%s %s -> %s（%s 根）\n",$1,$2,$3,$4}'
+    if [ "${1:-}" != "--confirm" ]; then
+        echo "确认全部更新走：opkg.sh upgrade-all --confirm（网页「更新包」弹窗）。"; return 0
+    fi
+    fail=0
+    printf '%s\n' "$list" | while IFS="$(printf '\t')" read -r pkg ver newver rn; do
+        echo "更新 $pkg（$rn 根）$ver -> $newver…"
+        run_opkg -d "$rn" upgrade "$pkg" || echo "FAIL $pkg"
+    done > /tmp/ruinyan-opkg-upgrade.$$
+    cat /tmp/ruinyan-opkg-upgrade.$$
+    grep -q '^FAIL ' /tmp/ruinyan-opkg-upgrade.$$ && fail=1
+    rm -f /tmp/ruinyan-opkg-upgrade.$$
+    regen_shortcuts; ram_restore_sync
+    [ "$fail" = 0 ] && echo "全部更新完成。" || { echo "有包更新失败，看上面输出。" >&2; return 1; }
+}
 search_detail() { # TSV: 包名 版本 大小 描述；优先解析本地 lists 索引，不逐包 info
     kw="$1"; ensure_conf
     lists="$ROOT/usr/lib/opkg/lists"
     if ls "$lists"/* >/dev/null 2>&1; then
-        awk -v kw="$kw" '
+        { for f in "$lists"/*; do gzip -dc "$f" 2>/dev/null || cat "$f"; echo; done; } | awk -v kw="$kw" '
           function flush(){ if(pkg!=""){ low=tolower(pkg " " desc)
               if(index(low,tolower(kw)) && !seen[pkg]++){
                 gsub(/\t/," ",desc); printf "%s\t%s\t%s\t%s\n",pkg,ver,size,desc } }
@@ -1072,7 +1103,7 @@ search_detail() { # TSV: 包名 版本 大小 描述；优先解析本地 lists 
           /^ /{if(cur=="Description"){t=$0; sub(/^ +/,"",t); desc=desc " " t} next}
           /^$/{flush(); next}
           {cur=""}
-          END{flush()}' "$lists"/* 2>/dev/null | head -n 50
+          END{flush()}' 2>/dev/null | head -n 50
         return 0
     fi
     run_opkg find "$kw" 2>/dev/null | head -n 50 | awk -F ' - ' \
@@ -1104,6 +1135,8 @@ case "${1:-status}" in
         is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }; run_opkg update ;;
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
     search-detail) search_detail "${2:?用法: search-detail <关键词>}" ;;
+    upgradable-detail) upgradable_detail ;;
+    upgrade-all) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; upgrade_all "${2:-}" ;;
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
     list-installed-detail) # TSV: 包名 版本 服务 运行 自启 大小 新版本 根

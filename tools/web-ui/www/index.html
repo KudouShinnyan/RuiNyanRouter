@@ -635,7 +635,7 @@ fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/
 "tool-presence":"在家/离家","desc-presence":"按手机 MAC 判断在家离家，变化通知。",
 "tool-family-home":"家庭首页","desc-family-home":"在线设备/剪贴板/常用链接一处看。",
 "tool-traffic-insight":"流量洞察","desc-traffic-insight":"接口流量日统计，超上限提醒（含局域网计数）。",
-"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg；已装列表行内卸载/升级/启停/自启勾选，点「使用」开通用使用界面（服务/网页/命令/配置/日志按探测到的显隐，没探测到明说）。已装列表与孤儿依赖管全部根并标所在根；装到下拉只决定新装去哪。底部开关管包服务开机拉起，关掉会停已登记服务。","fieldOpkgPkg":"包名","fieldOpkgRelease":"OpenWrt 版本","fieldOpkgMirror":"镜像源","optMirrorOfficial":"官方","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgOrphans":"孤儿依赖","opkgNeedPkg":"先填包名","opkgSearchTitle":"搜索结果","opkgSearchEmpty":"没搜到，先更新源再搜","opkgOrphansTitle":"孤儿依赖（全部根）","opkgOrphansEmpty":"暂无孤儿依赖","opkgDeleteAll":"删全部","opkgDeleteOneConfirm":"删除孤儿依赖 {pkg}（{root} 根）？","opkgDeleteAllConfirm":"删除全部 {n} 个孤儿依赖（跨全部根）？","opkgRootAll":"全部根","opkgAvail":"可用","opkgLastUpdate":"上次更新","opkgNeverUpdated":"还没更新过索引","opkgSourceSaved":"源设置已自动保存，下次安装前会先更新源","opkgAutoUpdateFirst":"包索引过旧/刚换源，先更新源再装…","opkgUpdateFailed":"更新源失败，先不装","opkgLoading":"读取中…","opkgRamRestore":"重启后重新下载","opkgRamRestoreHint":"RAM 包重启会清；开着开机按清单重新下载到 RAM 并恢复自启，etc 整体 bind 持久目录不丢（与软件包 RAM 恢复是两份清单）","opkgRamClear":"重启清","opkgRamRegistered":"已登记恢复","opkgRamPrune":"清理 etc 残留","opkgRemoveTitle":"卸载 {pkg}？","opkgRemoveAutoremove":"同时清理孤儿依赖","opkgRemovePurge":"清空配置（conffiles）","opkgRemoveKeepHint":"默认保留配置，勾了才清。","opkgRemoveConfirm":"确认卸载","opkgRemoveCancel":"取消","opkgSortName":"按名字","opkgSortSize":"按大小","opkgSortUpdate":"有更新优先","opkgSize":"大小","opkgHasUpdate":"有更新 {ver}","opkgDeps":"依赖","opkgFiles":"文件清单","opkgFilesMore":"共 {n} 个文件，只列前 100","fieldOpkgRoot":"装到","opkgConflictConfirm":"{msg}。还要装吗？","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自定时开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自定时开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"全能文件管理：浏览、编辑文本、预览图片视频音乐、新建删除改名上传下载。/data 自由操作，扩展分区默认只动 ruinyan-router、其他区域只读解锁后可操作，敏感文件拦下。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码，手动查看，定时落盘单独开关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行，只读手动查看。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删，手动工具直接用。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰，手动清理确认。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载","fmUpload":"上传","fmRename":"改名","fmDelete":"删除","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链，手动工具直接用。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理，手动备份直接用、自动清理单独开关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
+"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg；已装列表行内卸载/升级/启停/自启勾选，点「使用」开通用使用界面（服务/网页/命令/配置/日志按探测到的显隐，没探测到明说）。已装列表与孤儿依赖管全部根并标所在根；装到下拉只决定新装去哪。底部开关管包服务开机拉起，关掉会停已登记服务。","fieldOpkgPkg":"包名","fieldOpkgRelease":"OpenWrt 版本","fieldOpkgMirror":"镜像源","optMirrorOfficial":"官方","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgOrphans":"孤儿依赖","opkgNeedPkg":"先填包名","opkgSearchTitle":"搜索结果","opkgSearchEmpty":"没搜到，先更新源再搜","opkgOrphansTitle":"孤儿依赖（全部根）","opkgOrphansEmpty":"暂无孤儿依赖","opkgDeleteAll":"删全部","opkgDeleteOneConfirm":"删除孤儿依赖 {pkg}（{root} 根）？","opkgDeleteAllConfirm":"删除全部 {n} 个孤儿依赖（跨全部根）？","opkgRootAll":"全部根","opkgAvail":"可用","opkgLastUpdate":"上次更新","opkgNeverUpdated":"还没更新过索引","opkgSourceSaved":"源设置已自动保存，下次安装前会先更新源","opkgAutoUpdateFirst":"包索引过旧/刚换源，先更新源再装…","opkgUpdateFailed":"更新源失败，先不装","opkgLoading":"读取中…","opkgRamRestore":"重启后重新下载","opkgRamRestoreHint":"RAM 包重启会清；开着开机按清单重新下载到 RAM 并恢复自启，etc 整体 bind 持久目录不丢（与软件包 RAM 恢复是两份清单）","opkgRamClear":"重启清","opkgRamRegistered":"已登记恢复","opkgRamPrune":"清理 etc 残留","opkgUpgradeAll":"更新包","opkgUpgradableTitle":"可更新的包（全部分区）","opkgUpToDate":"已是最新，没有可更新的包","opkgUpgradeAllBtn":"全部更新","opkgUpgradeAllConfirm":"全部更新 {n} 个包（跨全部分区）？","opkgRemoveTitle":"卸载 {pkg}？","opkgRemoveAutoremove":"同时清理孤儿依赖","opkgRemovePurge":"清空配置（conffiles）","opkgRemoveKeepHint":"默认保留配置，勾了才清。","opkgRemoveConfirm":"确认卸载","opkgRemoveCancel":"取消","opkgSortName":"按名字","opkgSortSize":"按大小","opkgSortUpdate":"有更新优先","opkgSize":"大小","opkgHasUpdate":"有更新 {ver}","opkgDeps":"依赖","opkgFiles":"文件清单","opkgFilesMore":"共 {n} 个文件，只列前 100","fieldOpkgRoot":"装到","opkgConflictConfirm":"{msg}。还要装吗？","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自定时开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自定时开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"全能文件管理：浏览、编辑文本、预览图片视频音乐、新建删除改名上传下载。/data 自由操作，扩展分区默认只动 ruinyan-router、其他区域只读解锁后可操作，敏感文件拦下。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码，手动查看，定时落盘单独开关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行，只读手动查看。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删，手动工具直接用。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰，手动清理确认。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载","fmUpload":"上传","fmRename":"改名","fmDelete":"删除","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链，手动工具直接用。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理，手动备份直接用、自动清理单独开关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
 };
 const TOOL_DETAIL={};let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 // 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
@@ -2139,23 +2139,68 @@ function opkgCardHtml(it){
     <label for="f-opkg-release">${esc(dict.fieldOpkgRelease||"OpenWrt 版本")}</label>
     <input id="f-opkg-release" type="text" value="${esc(rel)}" data-init="${esc(rel)}" autocomplete="off" style="flex:0 1 110px">
     <button class="act ghost" data-tool="opkg" data-op="update" data-args="mirror">${esc(dict.opkgUpdate||"更新源")}</button>
+    <button class="act ghost" id="opkg-upgrade-all">${esc(dict.opkgUpgradeAll||"更新包")}</button>
     <span class="muted" data-opkg-lists-mtime="${lm}">${lastTxt}</span></div>
    </div>`;
 }
-async function opkgInstallFlow(pkg,root,anchor){
-  if(!confirm(dict.confirmToolOp))return false;
+
+async function opkgMaybeUpdateSource(anchor){
   const lmEl=document.querySelector("[data-opkg-lists-mtime]");
   const lm=lmEl?parseInt(lmEl.dataset.opkgListsMtime||"0",10):0;
   const dirty=sessionStorage.getItem("rr-opkg-source-dirty")==="1";
-  if(dirty||!lm||Date.now()/1000-lm>86400){
-    showToolOut("opkg",dict.opkgAutoUpdateFirst||"包索引过旧/刚换源，先更新源再装…",anchor);
-    const mirEl=document.getElementById("f-opkg-mirror");
-    try{const ur=await objectsPost("opkg","update",[mirEl?mirEl.value:"official"],true);
-      if(ur.error)throw new Error(ur.error);
-      sessionStorage.removeItem("rr-opkg-source-dirty");
-      setToolOutText(((ur.output||"").trim()+"\n"+(dict.opkgInstall||"安装")+" "+pkg+"…").trim());
-    }catch(e){setToolOutText(dict.opkgUpdateFailed||"更新源失败，先不装");return false;}
-  }
+  if(!(dirty||!lm||Date.now()/1000-lm>86400))return true;
+  showToolOut("opkg",dict.opkgAutoUpdateFirst||"包索引过旧/刚换源，先更新源再装…",anchor);
+  const mirEl=document.getElementById("f-opkg-mirror");
+  try{const ur=await objectsPost("opkg","update",[mirEl?mirEl.value:"official"],true);
+    if(ur.error)throw new Error(ur.error);
+    sessionStorage.removeItem("rr-opkg-source-dirty");
+    setToolOutText((ur.output||"").trim());
+    return true;
+  }catch(e){setToolOutText(dict.opkgUpdateFailed||"更新源失败，先不装");return false;}
+}
+async function openOpkgUpgradable(anchor){
+  if(!await opkgMaybeUpdateSource(anchor))return;
+  const m=opkgModal(dict.opkgUpgradableTitle||"可更新的包（全部分区）");
+  const list=m.querySelector(".opkg-modal-list"),msg=m.querySelector(".opkg-modal-msg");
+  const btns=m.querySelector(".modal-btns");
+  const load=async()=>{
+    list.innerHTML=`<p class="muted">${esc(dict.opkgLoading||"读取中…")}</p>`;
+    let lines=[];
+    try{const r=await objectsPost("opkg","upgradable-detail",[]);
+      lines=(r.output||"").split("\n").filter(x=>x.trim());
+      if(r.error)msg.textContent=r.error;
+    }catch(e){msg.textContent=dict.cmdFailed||"";}
+    btns.innerHTML=(lines.length?`<button class="act" id="opkg-upg-all">${esc(dict.opkgUpgradeAllBtn||"全部更新")}</button>`:"")
+      +`<button class="act ghost" id="opkg-upg-close">${esc(dict.close||"关闭")}</button>`;
+    btns.querySelector("#opkg-upg-close").onclick=()=>m.remove();
+    if(!lines.length){list.innerHTML=`<p class="muted">${esc(dict.opkgUpToDate||"已是最新，没有可更新的包")}</p>`;return;}
+    list.innerHTML=lines.map(line=>{
+      const [pkg,ver,newver,rootName]=line.split("\t");
+      return `<div class="kv"><span><span class="obj-name">${esc(pkg)}</span>
+       <div class="obj-meta">${esc(ver||"")} → ${esc(newver||"")} · ${esc(rootName||"")}</div></span>
+       <span><button class="act" data-opkg-upg-one="${esc(pkg)}" data-opkg-upg-root="${esc(rootName||"")}">${esc(dict.opkgUpgrade||"升级")}</button></span></div>`;
+    }).join("");
+    list.querySelectorAll("[data-opkg-upg-one]").forEach(b=>b.onclick=async()=>{
+      if(!confirm(dict.confirmToolOp))return;
+      msg.textContent=dict.runningCmd||"";
+      try{const r=await objectsPost("opkg","upgrade",[b.dataset.opkgUpgOne,b.dataset.opkgUpgRoot],true);
+        msg.textContent=(r.output||r.error||"").trim();}catch(e){msg.textContent=dict.cmdFailed||"";}
+      await load();refresh(true);
+    });
+    const allBtn=btns.querySelector("#opkg-upg-all");
+    if(allBtn)allBtn.onclick=async()=>{
+      if(!confirm((dict.opkgUpgradeAllConfirm||"全部更新 {n} 个包（跨全部分区）？").replace("{n}",lines.length)))return;
+      msg.textContent=dict.runningCmd||"";
+      try{const r=await objectsPost("opkg","upgrade-all",[],true);
+        msg.textContent=(r.output||r.error||"").trim();}catch(e){msg.textContent=dict.cmdFailed||"";}
+      await load();refresh(true);
+    };
+  };
+  await load();
+}
+async function opkgInstallFlow(pkg,root,anchor){
+  if(!confirm(dict.confirmToolOp))return false;
+  if(!await opkgMaybeUpdateSource(anchor))return false;
   const params={tool:"opkg",op:"install",arg1:pkg,arg2:root||"data",confirm:"1"};
   try{const cr=await post("tool",{tool:"opkg",op:"conflict",arg1:pkg,arg2:params.arg2});
     const co=String(cr.output||cr.error||"");
@@ -3670,6 +3715,9 @@ function bindToolOps(root){
       const rr=document.getElementById("opkg-ram-row");if(rr)rr.hidden=opkgRootSel.value!=="ram";
     }).catch(()=>{});
   }
+  const upgBtn=root.querySelector("#opkg-upgrade-all");
+  if(upgBtn&&!upgBtn.dataset.bound){upgBtn.dataset.bound="1";
+    upgBtn.onclick=()=>openOpkgUpgradable(upgBtn.closest("[data-tool-card]"));}
   const ramPrune=root.querySelector("#opkg-ram-prune");
   if(ramPrune&&!ramPrune.dataset.bound){ramPrune.dataset.bound="1";
     ramPrune.onclick=async()=>{if(!confirm(dict.confirmToolOp))return;
