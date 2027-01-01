@@ -419,6 +419,10 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 <button class="act ghost" id="relay-rule-form-cancel"></button>
 <button class="act" id="relay-rule-form-save"></button>
 </div></div></div>
+<div id="objects-modal" class="modal" hidden>
+<div class="modal-box" role="dialog" aria-modal="true" style="max-width:640px;max-height:90vh;overflow:auto">
+<h3 id="objects-title"></h3><div id="objects-list"></div><p id="objects-msg" class="muted"></p>
+<div class="modal-btns"><button class="act" id="objects-close"></button></div></div></div>
 <div id="wizard-modal" class="modal" hidden>
 <div class="modal-box" role="dialog" aria-modal="true">
 <h3 id="wizard-title"></h3>
@@ -473,7 +477,7 @@ a.act{display:inline-block;margin:4px 4px 4px 0;padding:8px 14px;border-radius:8
 </div></div></div>
 <script>
 // 内置中文兜底：断网/语言包拉不到也能用
-const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgCheckSummary:"软件包：已出包 {n} 个，有更新 {m} 个",pkgCheckUpdatesList:"有更新：",pkgBootOn:"开启开机恢复（RAM包）",pkgBootOff:"关闭开机恢复（RAM包）",pkgBootHint:"开机恢复只管 RAM 模式的包：重启后自动重新下载；闪存包不用。装卸不受这个开关影响。",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",proxySubState:"订阅",proxySubSaved:"已存",proxySubNone:"未存",proxyManualNodes:"手动节点",proxySubNodes:"订阅节点",proxyNoNodes:"暂无",nodeCurrent:"当前节点",nodeInUse:"使用中",nodeGroup:"策略组",nodeOfflineHint:"内核没运行：可以看/编辑/删除节点，切换和测延迟要先启动内核。",nodeEmpty:"还没有节点，在卡片里加分享链接或手动节点。",nodeRename:"改名",nodeRenamePrompt:"新节点名：",nodeDeleteConfirm:"删除节点 {name}？",nodeAdd:"添加节点",nodeEditHint:"已填回卡片，密码/UUID 和额外参数不回显，改完重新填再点加手动节点（同名覆盖）。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"这张适配 mihomo / sing-box；xray / hysteria / shadowsocks / gost 用下面其它代理卡。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
+const ZH={pkgGroupNet:"组网",pkgGroupProxy:"代理",pkgGroupDns:"DNS",pkgGroupFiles:"下载/文件",pkgGroupTools:"小工具",tsConsole:"Tailscale 官网控制台",tsNodes:"节点",tsPing:"Ping",tsRoutes:"子网路由（CIDR，off 关）",tsExitNode:"Exit node",tsLoginState:"登录状态",tsApply:"应用",tsOff:"关",tsExitAdvertise:"广播本机为 exit node",tsExitGuide:"广播后还要在官网控制台批准：点本机 ⋯ → Edit route settings → 勾 Use as exit node → Save；子网路由同理逐条批准。没批准的节点选不到。",pkgLatest:"最新",pkgHasUpdate:"有更新",pkgNotPublished:"未出包",pkgCheckUpdates:"检查更新",pkgCheckSummary:"软件包：已出包 {n} 个，有更新 {m} 个",pkgCheckUpdatesList:"有更新：",pkgBootOn:"开启开机恢复（RAM包）",pkgBootOff:"关闭开机恢复（RAM包）",pkgBootHint:"开机恢复只管 RAM 模式的包：重启后自动重新下载；闪存包不用。装卸不受这个开关影响。",pkgUpdate:"更新",tsAnnotate:"标注",tsDismiss:"不用管",proxyNotInstalled:"还没装内核，去软件包装 mihomo 或 sing-box 后回来用。",proxySubState:"订阅",proxySubSaved:"已存",proxySubNone:"未存",proxyManualNodes:"手动节点",proxySubNodes:"订阅节点",proxyNoNodes:"暂无",nodeCurrent:"当前节点",nodeInUse:"使用中",nodeGroup:"策略组",nodeOfflineHint:"内核没运行：可以看/编辑/删除节点，切换和测延迟要先启动内核。",nodeEmpty:"还没有节点，在卡片里加分享链接或手动节点。",nodeRename:"改名",nodeRenamePrompt:"新节点名：",nodeDeleteConfirm:"删除节点 {name}？",nodeAdd:"添加节点",nodeEditHint:"已填回卡片，密码/UUID 和额外参数不回显，改完重新填再点加手动节点（同名覆盖）。",pkgUseStart:"启动",pkgUseStop:"停止",pkgUseStatus:"状态",pkgUseRun:"运行一次",pkgUseDedicated:"专属卡在对应页",pkgOpenUi:"打开界面",officialUi:"官方管理界面",officialUiHint:"宽带、WiFi、DHCP 等官方页面已有的设置不在这里复刻，点下面跳官方界面改；这里只留官方没有的工具，现状在首页只读展示。",officialUiOpen:"打开官方管理界面",proxyOnlyNote:"这张适配 mihomo / sing-box；xray / hysteria / shadowsocks / gost 用下面其它代理卡。",optOn:"开",optOff:"关",optDaily:"每天",optWeekday:"工作日",optWeekend:"周末",optAuto:"自动",opkgAutoLabel:"包服务开机拉起",opkgBoot:"开机自启",objectEmpty:"暂无",close:"关闭",stopped:"已停止",optExecute:"执行",optOtherOps:"其他操作",fieldWanIp:"静态 IP",fieldWanMask:"子网掩码",fieldWanDns:"DNS",fieldIpv6:"IPv6",fieldUpnp:"UPnP",fieldWanPing:"WAN 口 ping",fieldHidden:"隐藏 SSID",fieldRoaming:"802.11r/k/v 漫游",fieldSamba:"Samba",fieldFtp:"FTP",fieldOpenvpn:"OpenVPN",fieldAddMode:"添加方式",optAddLink:"分享链接",optAddManual:"手动填节点",login:"登录",logout:"退出",readonlyTitle:"只读账号",readonlyNote:"设一个只读密码给家人看状态：用它登录只能看，不能改任何设置。",readonlyState:"状态",readonlyOn:"已开启",readonlyOffState:"未开启",readonlyNewPw:"只读密码（至少 6 位，不能和管理员密码一样）",readonlySave:"保存只读密码",readonlyOff:"关闭只读账号",readonlyBanner:"只读账号登录：只能看，不能改设置。",wizardOpen:"重新打开首次向导",wizardTitle:"首次设置向导",wizardStep:"第 {n} / 4 步",wizardNext:"下一步",wizardSkip:"跳过这步",wizardFinish:"完成",wizardPw:"先改管理员密码（默认密码谁都能猜到）",wizardPwOld:"旧密码",wizardPwNew:"新密码（至少 6 位）",wizardReadonly:"要不要给家人一个只读密码？只能看状态、改不了设置，不需要就跳过。",wizardPort:"网页端口（改完重启网页界面生效，不改就跳过）",wizardDone:"都设置好了。提醒通道、工具开关都在配置页和工具页，随时能改。",validateBad:"格式不对：",home:"首页",tools:"工具",config:"配置",navDevices:"设备",navProxy:"代理",navExtras:"软件包",navFiles:"下载/文件",status:"状态",
 install:"安装 Tailscale",uninstall:"卸载",keepConfig:"保留配置（登录状态，重装免授权）",checkUpdate:"查更新",checking:"检查中…",runningCmd:"执行中…",update:"更新",confirm:"确认执行？",confirmUninstallKeep:"卸载 Tailscale？停服务、撤销自启、删二进制与脚本，保留登录状态/配置。",confirmUninstallClean:"卸干净？连登录状态/配置一起删，重装要重新授权。",updateCancelled:"已取消更新。",cancel:"取消",badPw:"密码不对",
 devices:"在线设备",connection:"连接",connWired:"有线",connWifi:"WiFi",onlineState:"在线",offlineState:"离线",renameDevice:"改名",renamePrompt:"给这个设备起个名字（留空恢复自动识别）：",hideDevice:"隐藏",unhideDevice:"取消隐藏",showHiddenDevices:"显示隐藏设备",hideHiddenDevices:"收起隐藏设备",memory:"内存",flash:"闪存",uptime:"已运行",available:"可用",total:"总计",
 form:"形态",native:"本机原生",docker:"本机 Docker",external:"外部节点",unknown:"未知",
@@ -582,7 +586,7 @@ fieldServices:"看哪些服务（空格分隔，可选 web-ui/tailscale/dnsmasq/
 "tool-presence":"在家/离家","desc-presence":"按手机 MAC 判断在家离家，变化通知。",
 "tool-family-home":"家庭首页","desc-family-home":"在线设备/剪贴板/常用链接一处看。",
 "tool-traffic-insight":"流量洞察","desc-traffic-insight":"接口流量日统计，超上限提醒（含局域网计数）。",
-"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","fieldOpkgMirror":"镜像源","optMirrorOfficial":"官方","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自定时开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自定时开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下，手动工具直接用。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码，手动查看，定时落盘单独开关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行，只读手动查看。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删，手动工具直接用。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰，手动清理确认。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链，手动工具直接用。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理，手动备份直接用、自动清理单独开关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
+"tool-migrate":"一键迁移","tool-firmware-plus":"固件交互地基","desc-firmware-plus":"未保存变更回滚、注册表、钩子、页签槽、家长档案、安全体检。","tool-ssh-client":"SSH 客户端","desc-ssh-client":"用自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行（记住当前路径和历史），默认关启用须确认。","tool-shell-shortcuts":"终端快捷命令","desc-shell-shortcuts":"ruinyan 入口短命令，opkg 保留 PATH，SSH 与网页终端不用打全路径；opkg 装的包也直接敲（shim 带库路径）。默认关，启用后注入 PATH 与 alias，重启自动恢复。内核模块/LuCI 界面/开机服务与 OpenWrt 不同，见 opkg 卡。","fieldAliasName":"alias 名","fieldAliasCmd":"alias 命令","aliasAdd":"加 alias","aliasRemove":"删 alias","aliasList":"alias 列表","tool-opkg":"OpenWrt 包管理器","desc-opkg":"opkg 装 OpenWrt 生态包到独立目录，不碰系统；搜索/装卸/兼容性自动判（内核模块拦下、LuCI 明说）。二进制在软件包装 opkg；已装列表行内卸载/升级/启停/自启勾选。底部开关管包服务开机拉起，关掉会停已登记服务。","fieldOpkgPkg":"包名","fieldOpkgKw":"搜索关键词","fieldOpkgRelease":"OpenWrt 版本","fieldOpkgMirror":"镜像源","optMirrorOfficial":"官方","opkgUpdate":"更新源","opkgSearch":"搜索","opkgInfo":"包信息","opkgCompat":"兼容性","opkgInstall":"安装","opkgInstalled":"已装列表","opkgRemove":"卸载","opkgUpgrade":"升级","opkgUseStart":"启动服务","opkgUseStop":"停止服务","opkgSvcList":"服务列表","opkgSvcEnable":"服务自启","opkgSvcDisable":"取消自启","opkgSvcRestart":"重启服务","tool-autostart":"统一自启管理","desc-autostart":"工具、opkg包服务、自定义脚本自启一处看，逐项启用停用排顺序；网页/Tailscale/SSH恢复特殊只看不动。默认关。","tool-mihoyo-helper-group":"米哈游助手","desc-mihoyo-helper-group":"原神/星铁/绝区零/崩坏三四款分区，各自定时开关、签到、登记与状态互不混。默认关。","tool-wos-redeem-group":"寒霜 / 无尽自动兑换","desc-wos-redeem-group":"寒霜启示录与无尽冬日两分区，各自定时开关、登记与状态互不混。默认关。","tool-file-manager":"文件管理器","desc-file-manager":"浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下，手动工具直接用。","tool-log-center":"日志中心","desc-log-center":"各工具与系统日志汇总、筛选、导出，敏感串打码，手动查看，定时落盘单独开关。","tool-connections":"连接查看","desc-connections":"连接数、源/目的与排行，只读手动查看。","tool-cron-manager":"定时任务管理","desc-cron-manager":"cron 查看增删，工具条目与用户条目分开，工具条目只看不删，手动工具直接用。","tool-storage-clean":"存储清理","desc-storage-clean":"闪存占用排行，清旧备份与缓存确认，配置/状态/Tailscale/SSH 不碰，手动清理确认。","fieldPath":"路径","fieldPath2":"新路径/上传base64","fieldKw":"关键词","fieldCronExpr":"表达式 分 时 日 月 周","fieldCronCmd":"命令","fieldCronLine":"行号","fmList":"浏览","fmUsage":"占用","fmDownload":"下载(base64)","fmUpload":"上传确认","fmRename":"改名确认","fmDelete":"删除确认","fmMkdir":"建目录","lcList":"日志来源","lcShow":"筛选查看","lcLevel":"按级别","lcExport":"导出","connList":"连接列表","connSummary":"连接排行","cronList":"定时列表","cronAdd":"加定时确认","cronRemove":"删定时确认","scRanking":"占用排行","scList":"可清理候选","scClean":"清理确认","tool-task-manager":"任务管理器","desc-task-manager":"进程PID/命令/CPU/内存/运行时长，搜索排序，结束进程二次确认，关键进程拦下。与自启管理互链，手动工具直接用。","fieldAutoItem":"项目 tool:/opkg:/custom:名字","fieldAutoOrder":"开机顺序","autoList":"自启列表","autoItemEnable":"启用该项","autoItemDisable":"停用该项","autoSetOrder":"设顺序","fieldTaskKw":"搜索进程","fieldTaskPid":"PID","fieldTaskSort":"排序 cpu/mem/pid/time","taskList":"进程列表","taskSearch":"搜索","taskKill":"结束进程","fieldSshHost":"主机 IP/域名","fieldSshCmd":"远程命令","fieldSshKey":"导入私钥（\\n 表示换行，留空不导入）","sshAdd":"存主机","sshKeygen":"生成密钥","sshPubkey":"看公钥","sshTest":"测连通","sshRun":"远程执行","sshImportKey":"导入私钥","fieldSshPass":"登录密码（保存到本机）","sshSavePass":"保存密码","sshClearPass":"删密码","sshConnect":"连接","sshHistory":"历史","diffNow":"看变更","applyNow":"应用(90秒确认)","confirmNow":"确认保留","revertNow":"回滚","healthCheck":"安全体检","registryNow":"注册表","hookList":"钩子","profileList":"家长档案","backupPreview":"备份预览","catalogNow":"精选目录","stageNow":"暂存变更","fieldKey":"键","fieldValue":"值","basicMode":"简洁","advancedMode":"全部","tool-boost":"一键加速","desc-boost":"指定设备限时优先带宽，超时自动恢复；其余设备临时限速。与 QoS/设备限速共用 tc 选一，硬件加速可能绕过。默认关。","tool-wan-import":"旧路由迁移","desc-wan-import":"旧路由宽带账号迁移：接法引导、探测、手动填 PPPoE 确认写入。旧密码通常读不出来，不承诺自动找回，密码不回显。默认关。","tool-store-accel":"应用商店加速","desc-store-accel":"商店域名 DNS 优选钉最快解析，每日刷新。商店国内多有 CDN，收益主要是解析快，不打包票。默认关。","fieldBoostTarget":"设备 IP/MAC","fieldBoostMins":"分钟","boostStart":"开始加速","boostStop":"结束加速","fieldWanUser":"宽带账号","fieldWanPass":"宽带密码","wanGuide":"迁移步骤","wanProbe":"探测","wanSaveUser":"存账号","wanSavePass":"存密码","wanApply":"应用 PPPoE","storeProbe":"测 DNS","storeApply":"应用加速","tool-backup-manager":"备份管理","desc-backup-manager":"逐份列部署/配置备份（大小时间），手动备份可命名，逐份删除/恢复确认，保留最新N份可自动清理，手动备份直接用、自动清理单独开关。","fieldBackupName":"备份名（可选）/要删恢复的名字","fieldBackupKeep":"保留最新份数","bmCreate":"手动备份","bmDelete":"删除该份","bmRestoreDry":"恢复预览","bmRestore":"恢复该份","bmPrune":"清理超出份数","bmAutoOn":"开自动清理","bmAutoOff":"关自动清理","desc-migrate":"导出/导入迁移包，凭证不进包到新机重填。"
 };
 const TOOL_DETAIL={};let dict=ZH,lastStatus=null,lastTools=null,lastConfig=null,hostsBaseHash=null,wifiQrVersion=0;
 // 分标签懒渲染+状态缓存：切页先用内存缓存立即渲染当前页，
@@ -1545,6 +1549,7 @@ function askExtrasUninstall(name){
 // switch 真常驻未启用只露启用按钮。未启用折叠区只剩 switch。
 const TOOL_CONFIRM_ENABLE=["autostart","boost","wan-import","store-accel","opkg","ssh-client","device-control","guest-portal","pxe","guest-ssid","custom-scripts","udp-relay","port-forward","scheduled-reboot","wifi-schedule","led-control","parental-control","mac-filter","qos","usb-share","vpn-client","clash-card","single-proxy"];
 const SAVE_OPS={};
+const OBJECT_TOOLS=new Set(["backup-manager","custom-scripts","port-forward","parental-control","mac-filter","acme","fail2ban","config-rollback","ssh-client","cron-manager","guest-portal","usb-share","shell-shortcuts","autostart","opkg","subscribe-watch","stock-watch"]);
 // 分流模式默认值一处可改（与 clash-card.sh 的 SPLIT_MODE_DEFAULT 同步改）；下拉顺序按轻量程度：全代理/ipset轻量/订阅规则
 const SPLIT_MODE_DEFAULT="global";
 const TOOL_META={
@@ -1669,10 +1674,10 @@ const TOOL_META={
 "wjdr-redeem":{fields:[["code","fieldRedeemCode","text",""]],
  ops:[["poll","pollNow"],["redeem","redeemNow",1,["code"]],["results","resultsNow"],["@players","playerManage"],["@sources","sourceManage"],["@mailset","mailManage"]]},
 "subscribe-watch":{fields:[["sname","fieldName","text",""],["surl","fieldSubUrl","text","https://github.com/owner/repo"],["interval","fieldIntervalMin","number","30"]],
- ops:[["poll","pollNow"],["results","resultsNow"],
+ ops:[["poll","pollNow"],["results","resultsNow"],["@objects","listNow"],
  ["@act","optOtherOps",0,[["add","subAdd",0,["sname","surl"]],["remove","subRemove",0,["sname"]],["set-interval","saveSetting",0,["interval"]]]]]},
 "stock-watch":{fields:[["code","fieldStockCode","text","510300"],["sname","fieldName","text",""],["buy","fieldBuyPrice","text",""],["sell","fieldSellPrice","text",""],["near","fieldNearPct","text","1"]],
- ops:[["poll","pollNow"],["results","resultsNow"],
+ ops:[["poll","pollNow"],["results","resultsNow"],["@objects","listNow"],
  ["@act","optOtherOps",0,[["add","stockAdd",0,["code","sname","buy","sell","near"]],["remove","stockRemove",0,["code"]]]]]},
 "git-sync":{fields:[["repo","fieldRepo","text","owner/repo"],["token","fieldToken","password",""],["provider","fieldProvider","select","github",[["github","GitHub"],["gitee","Gitee"]]]],
  ops:[["preview","previewNow"],["push","pushNow",1],["pull-preview","listNow"],["@act","optOtherOps",0,[["set-repo","saveSetting",0,["repo"]],["set-token","saveSetting",0,["token"]],["set-provider","saveSetting",0,["provider"]]]]]},
@@ -1705,8 +1710,8 @@ const TOOL_META={
 "ssh-client":{fields:[["name","fieldName","text","nas"],["host","fieldSshHost","text","192.168.31.10"],["port","fieldPort","number","22"],["user","fieldUser","text","root"],["pass","fieldSshPass","password",""],["cmd","fieldSshCmd","text","pwd"],["key","fieldSshKey","password",""]],
  ops:[["list","listNow"],["add","sshAdd",0,["name","host","port","user"]],["password-set","sshSavePass",1,["name","pass"]],["connect","sshConnect",1,["name"]],["run","sshRun",1,["name","cmd"]],["history","sshHistory",0,["name"]],["@act","optOtherOps",0,[["keygen","sshKeygen",0,["name"]],["pubkey","sshPubkey",0,["name"]],["test","sshTest",1,["name"]],["key-import","sshImportKey",1,["name","key"]],["password-clear","sshClearPass",1,["name"]],["remove","removeDevice",1,["name"]],["logs","auditNow",0]]]]},
 "opkg":{fields:[["pkg","fieldOpkgPkg","text","htop"],["kw","fieldOpkgKw","text",""],["release","fieldOpkgRelease","text","24.10.2"],["mirror","fieldOpkgMirror","select","official",[["official","optMirrorOfficial"],["tuna","TUNA 清华"],["bfsu","BFSU 北外"],["ustc","USTC 中科大"],["aliyun","Aliyun 阿里云"],["nju","NJU 南大"],["sjtu","SJTU 上交大"]]]],
- ops:[["update","opkgUpdate",0,["mirror"]],["search","opkgSearch",0,["kw"]],["info","opkgInfo",0,["pkg"]],["compat","opkgCompat",0,["pkg"]],["install","opkgInstall",1,["pkg"]],["list-installed","opkgInstalled"],["service-list","opkgSvcList"],["@act","optOtherOps",0,[["remove","opkgRemove",1,["pkg"]],["upgrade","opkgUpgrade",1,["pkg"]],["use-start","opkgUseStart",1,["pkg"]],["use-stop","opkgUseStop",0,["pkg"]],["service-enable","opkgSvcEnable",1,["pkg"]],["service-disable","opkgSvcDisable",1,["pkg"]],["service-restart","opkgSvcRestart",1,["pkg"]],["set-release","saveSetting",0,["release"]]]]]},
-"autostart":{fields:[["item","fieldAutoItem","text","opkg:"],["order","fieldAutoOrder","text","50"]],ops:[["list","autoList"],["item-enable","autoItemEnable",1,["item"]],["item-disable","autoItemDisable",1,["item"]],["set-order","autoSetOrder",0,["item","order"]]]},
+ ops:[["update","opkgUpdate",0,["mirror"]],["search","opkgSearch",0,["kw"]],["info","opkgInfo",0,["pkg"]],["compat","opkgCompat",0,["pkg"]],["install","opkgInstall",1,["pkg"]],["@objects","opkgInstalled"],["set-release","saveSetting",0,["release"]],["set-mirror","saveSetting",0,["mirror"]]]},
+"autostart":{fields:[["item","fieldAutoItem","text","opkg:"],["order","fieldAutoOrder","text","50"]],ops:[["@objects","autoList"],["set-order","autoSetOrder",0,["item","order"]]]},
 "file-manager":{fields:[["path","fieldPath","text","/data"],["path2","fieldPath2","text",""]],ops:[["list","fmList",0,["path"]],["usage","fmUsage",0,["path"]],["download","fmDownload",0,["path"]],["upload","fmUpload",1,["path","path2"]],["rename","fmRename",1,["path","path2"]],["delete","fmDelete",1,["path"]],["mkdir","fmMkdir",1,["path"]]]},
 "connections":{fields:[["kw","fieldKw","text",""]],ops:[["summary","connSummary"],["list","connList",0,["kw"]]]},
 "cron-manager":{fields:[["expr","fieldCronExpr","text","0 3 * * *"],["cmd","fieldCronCmd","text",""],["line","fieldCronLine","text",""]],ops:[["list","cronList"],["add","cronAdd",1,["expr","cmd"]],["remove","cronRemove",1,["line"]]]},
@@ -1751,9 +1756,9 @@ const PAGE_TOOLS={
  devices:["topology","parental-control","presence","mac-filter","lan-sentinel"],
  network:["wifi-qr","connections","traffic-stats","net-monitor","net-diag","channel-scan","ddns","dns-record","port-forward","guest-ssid","wifi-schedule","dns-filter","boost","qos","store-accel","udp-relay","exposure-audit","vpn-client","guest-portal","wan-import"],
  proxy:["clash-card","single-proxy"],
- extras:["extras"],
+ extras:["extras","opkg"],
  files:["file-manager","file-share","backup-manager","storage-clean","usb-share","git-sync","cloud-sync","config-rollback","migrate","pxe"],
- tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","log-viewer","task-manager","speedtest","opkg","cron-manager","autostart","ssh-client","shell-shortcuts","family-home","service-watchdog","temp-alert","power-notify","scheduled-reboot","led-control","custom-scripts","acme","fail2ban","firmware-plus","mqtt"],
+ tools:["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","log-viewer","task-manager","speedtest","cron-manager","autostart","ssh-client","shell-shortcuts","family-home","service-watchdog","temp-alert","power-notify","scheduled-reboot","led-control","custom-scripts","acme","fail2ban","firmware-plus","mqtt"],
  config:["firmware-api","router-ssh","firmware-update","firmware-ssh-check"]};
 // 重复整合（2027-01-01）：一个对象一个列表/一张卡，后端工具不删，前端入口合并。
 // MERGED_INTO 主卡->并入的工具（状态详情并入主卡，操作带 tool override）；
@@ -1777,7 +1782,7 @@ const PKG_USE_PAGE={"clash-mihomo":"proxy","sing-box":"proxy","adguardhome":"net
  "frp":"network","cloudflared":"network","easytier":"network","zerotier":"network","wireguard-tools":"network",
  "xray":"proxy","hysteria":"proxy","shadowsocks-rust":"proxy","gost":"proxy",
  "aria2":"files","qbittorrent-nox":"files","transmission":"files","openlist":"files","filebrowser":"files","syncthing":"files","webdav":"files","minidlna":"files",
- "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools","net-diag":"network","udp-relay":"network","smartmontools":"tools","hdparm":"tools","opkg":"tools"};
+ "iperf3":"tools","tcpdump":"tools","ttyd":"tools","socat":"tools","udpxy":"tools","mihoyo-helper":"tools","wos-redeem":"tools","subscribe-watch":"tools","stock-watch":"tools","router-diag":"tools","net-diag":"network","udp-relay":"network","smartmontools":"tools","hdparm":"tools","opkg":"extras"};
 const PKG_UI_PORT={"qbittorrent-nox":8080,"adguardhome":3000,"aria2":6800,"transmission":9091,"openlist":5244,"filebrowser":8080,"syncthing":8384,"ttyd":7681};
 const PKG_DEDICATED={"clash-mihomo":1,"sing-box":1,"xray":1,"hysteria":1,"shadowsocks-rust":1,"gost":1,"mihoyo-helper":1,"wos-redeem":1,"subscribe-watch":1,"stock-watch":1,"opkg":1,"udp-relay":1,"net-diag":1};
 const PKG_ONESHOT={"router-diag":1,"smartmontools":1,"hdparm":1,"wireguard-tools":1,"tcpdump":1};
@@ -2055,7 +2060,7 @@ function toolCard(it,section){
       if(mailF.length)body+=`<details class="mail-fold"><summary>${esc(dict.mailFold||"邮件登记设置（不填复用通知邮件）")}</summary><div class="tool-fields">`+mailF.map(fieldHtml).join("")+"</div></details>";
     }
     // 同卡多个「保存设置」合并成一个：一次保存全部已填字段
-    SAVE_OPS[it.id]=(meta.ops||[]).filter(o=>o[1]==="saveSetting");
+    SAVE_OPS[it.id]=(meta.ops||[]).flatMap(o=>o[0]==="@act"?(o[3]||[]):[o]).filter(o=>o[1]==="saveSetting");
     let saveRendered=false;
     const toggleBtn=o=>{
       const tool=o[7]||it.id;
@@ -2073,14 +2078,18 @@ function toolCard(it,section){
       if(o[0]==="@rules")return `<button class="act" data-relay-rules="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@saveform")return `<button class="act" data-save-form="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
       if(o[0]==="@subnet")return `<button class="act" data-subnet="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="@objects")return `<button class="act" data-objects="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
+      if(o[0]==="list"&&OBJECT_TOOLS.has(it.id))return `<button class="act" data-objects="${esc(it.id)}">${esc(dict[o[1]]||o[1])}</button>`;
       if(o[0]==="@act"){
+        // 直觉化：不再下拉选操作+执行两步，全部直接按钮；saveSetting 合并成一个保存按钮
         const tgl=(o[3]||[]).filter(a=>a[0]==="@toggle").map(toggleBtn).join("");
-        const rest=(o[3]||[]).filter(a=>a[0]!=="@toggle");
-        // 其他操作只剩三项以内就直接按钮化，不用先下拉选再点执行
-        if(rest.length<=3)return tgl+rest.map(a=>`<button class="act ghost" data-tool="${esc(a[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</button>`).join("");
-        return tgl+`<span class="op-select"><select id="act-${esc(it.id)}" aria-label="${esc(dict[o[1]]||o[1])}">`
-        +rest.map(a=>`<option value="${esc(a[0])}" data-tool="${esc(a[4]||it.id)}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</option>`).join("")
-        +`</select><button class="act ghost" data-act-exec="${esc(it.id)}">${esc(dict.optExecute||"执行")}</button></span>`;}
+        const seen=new Set((meta.ops||[]).filter(x=>x[0]!=="@act").map(x=>(x[4]||it.id)+":"+x[0]+":"+(x[3]||[]).join(",")));
+        const rest=(o[3]||[]).filter(a=>a[0]!=="@toggle"&&a[1]!=="saveSetting")
+          .filter(a=>{const k=(a[4]||it.id)+":"+a[0]+":"+(a[3]||[]).join(",");if(seen.has(k))return false;seen.add(k);return true;});
+        let saveBtn="";
+        if((o[3]||[]).some(a=>a[1]==="saveSetting")&&!saveRendered){saveRendered=true;
+          saveBtn=`<button class="act" data-save-all="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;}
+        return tgl+rest.map(a=>`<button class="act ghost" data-tool="${esc(a[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</button>`).join("")+saveBtn;}
       if(o[1]==="saveSetting"){
         if(saveRendered)return "";
         saveRendered=true;
@@ -2093,7 +2102,7 @@ function toolCard(it,section){
     else if(it.kind==="switch"&&!it.enabled)
       body+=`<button class="act" data-tool="${esc(it.id)}" data-op="enable" aria-pressed="false">${esc(dict.stateEnabled||"启用")}: ${esc(dict.optOff||"关")}</button>`;
     else if(it.kind==="hybrid"){ // 开关只管定时/自动，手动操作上面直接可用；状态融进按钮文案
-      const lbl=it.cron!==null&&it.cron!==undefined?(dict.stateTimer||"定时"):(dict.stateAuto||"自动");
+      const lbl=it.id==="opkg"?(dict.opkgAutoLabel||"包服务开机拉起"):it.cron!==null&&it.cron!==undefined?(dict.stateTimer||"定时"):(dict.stateAuto||"自动");
       body+=`<button class="act ghost" data-tool="${esc(it.id)}" data-op="${it.enabled?"disable":"enable"}" aria-pressed="${!!it.enabled}">${esc(lbl)}: ${esc(it.enabled?(dict.optOn||"开"):(dict.optOff||"关"))}</button>`;}
   }
   if(it.group){
@@ -2674,18 +2683,88 @@ function subnetCalc(ip,prefix){
   return {network:fmt(network),broadcast:fmt(broadcast),first:fmt(first),
     last:fmt(last),mask:fmt(mask),count:Math.pow(2,32-p),prefix:p};
 }
+
+// 对象列表对话框：一个对象一行、操作行内，不用日志框看列表再回卡片填名字
+let objectsTid=null;
+async function objectsPost(tool,op,args,confirmFlag){
+  const params={tool,op}; (args||[]).forEach((a,i)=>params["arg"+(i+1)]=a);
+  if(confirmFlag)params.confirm="1";
+  return post("tool",params);
+}
+function objectRowActions(tid,line){
+  const first=(line.trim().split(/\s+/)[0]||"").replace(/[:：]$/,"");
+  const B=(op,label,arg,confirmFlag)=>({op,label,args:[arg===undefined?first:arg],confirm:confirmFlag});
+  switch(tid){
+    case "backup-manager": return [B("restore-confirm",dict.bmRestore||"恢复",first,1),B("delete",dict.bmDelete||"删除",first,1)];
+    case "custom-scripts": return [B("run",dict.runNow||"运行",first,1),B("remove",dict.removeDevice||"删除",first,1)];
+    case "port-forward": return [B("remove",dict.removeDevice||"删除",first,0)];
+    case "parental-control": return [B("remove",dict.parentRemove||"移除",first,0)];
+    case "mac-filter": return [B("revoke",dict.removeDevice||"移除",first,0)];
+    case "acme": return [B("remove",dict.removeDevice||"删除",first,0)];
+    case "fail2ban": return [B("unban",dict.unbanNow||"解封",first,0)];
+    case "config-rollback": return [B("restore-confirm",dict.restoreConfirm||"恢复",first,1)];
+    case "ssh-client": return [B("connect",dict.sshConnect||"连接",first,1),B("test",dict.sshTest||"测连通",first,1),B("history",dict.sshHistory||"历史",first,0),B("remove",dict.removeDevice||"删除",first,1)];
+    case "cron-manager": {const n=(line.match(/^\s*(\d+)[\s.:]/)||[])[1];return n?[B("remove",dict.cronRemove||"删定时",n,1)]:[];}
+    case "autostart": {const on=/\bon\b|enabled|启用|开/.test(line)&&!/\boff\b|disabled|停用/.test(line);
+      return [B(on?"item-disable":"item-enable",(dict.stateEnabled||"启用")+": "+(on?(dict.optOn||"开"):(dict.optOff||"关")),first,1)];}
+    case "subscribe-watch": case "stock-watch": return [B("remove",dict.removeDevice||"删除",first,0)];
+    case "shell-shortcuts": return [B("alias-remove",dict.aliasRemove||"删 alias",first,1)];
+    default: return [];
+  }
+}
+async function loadObjects(){
+  const tid=objectsTid,list=document.getElementById("objects-list"),msg=document.getElementById("objects-msg");
+  msg.textContent=dict.runningCmd||"";
+  try{
+    if(tid==="opkg"){
+      const r=await objectsPost("opkg","list-installed-detail",[]);
+      const lines=(r.output||"").split("\n").filter(x=>x.trim());
+      list.innerHTML=lines.length?lines.map(line=>{
+        const [pkg,ver,svc,run,boot]=line.split("\t");
+        const svcBtn=svc==="1"?`<button class="act ghost" data-obj-op="${run==="1"?"use-stop":"use-start"}" data-obj-arg="${esc(pkg)}" data-obj-confirm="1">${esc(run==="1"?(dict.opkgUseStop||"停止服务"):(dict.opkgUseStart||"启动服务"))}</button>`:"";
+        const bootBox=svc==="1"?`<label><input type="checkbox" data-obj-boot="${esc(pkg)}"${boot==="1"?" checked":""}> ${esc(dict.opkgBoot||"开机自启")}</label>`:"";
+        return `<div class="kv"><span>${esc(pkg)} <small class="muted">${esc(ver||"")}${svc==="1"?" · "+esc(run==="1"?(dict.running||"运行中"):(dict.stopped||"已停止")):""}</small></span><span>${svcBtn}${bootBox}<button class="act ghost" data-obj-op="upgrade" data-obj-arg="${esc(pkg)}" data-obj-confirm="1">${esc(dict.opkgUpgrade||"升级")}</button><button class="act ghost" data-obj-op="remove" data-obj-arg="${esc(pkg)}" data-obj-confirm="1">${esc(dict.opkgRemove||"卸载")}</button></span></div>`;
+      }).join(""):`<p class="muted">${esc(dict.objectEmpty||"暂无")}</p>`;
+    }else{
+      const op=(tid==="subscribe-watch"||tid==="stock-watch")?"results":"list";
+      const r=await objectsPost(tid,op,[]);
+      const lines=(r.output||r.error||"").split("\n").filter(x=>x.trim());
+      list.innerHTML=lines.length?lines.map(line=>{
+        const acts=objectRowActions(tid,line);
+        return `<div class="kv"><span>${esc(line.trim())}</span><span>${acts.map(a=>`<button class="act ghost" data-obj-op="${esc(a.op)}" data-obj-arg="${esc(a.args[0])}" data-obj-confirm="${a.confirm?1:0}">${esc(a.label)}</button>`).join("")}</span></div>`;
+      }).join(""):`<p class="muted">${esc(dict.objectEmpty||"暂无")}</p>`;
+    }
+    msg.textContent="";
+  }catch(e){msg.textContent=dict.cmdFailed||"";}
+  list.querySelectorAll("[data-obj-op]").forEach(b=>b.onclick=async()=>{
+    if(b.dataset.objConfirm==="1"&&!confirm(dict.confirmToolOp))return;
+    msg.textContent=dict.runningCmd||"";
+    try{const r=await objectsPost(objectsTid,b.dataset.objOp,[b.dataset.objArg],b.dataset.objConfirm==="1");
+      msg.textContent=(r.output||r.error||"").trim();}catch(e){msg.textContent=dict.cmdFailed||"";}
+    await loadObjects();refresh(true);
+  });
+  list.querySelectorAll("[data-obj-boot]").forEach(c=>c.onchange=async()=>{
+    msg.textContent=dict.runningCmd||"";
+    try{const r=await objectsPost("opkg",c.checked?"service-boot-on":"service-boot-off",[c.dataset.objBoot],true);
+      msg.textContent=(r.output||r.error||"").trim();if(r.error)c.checked=!c.checked;}
+    catch(e){msg.textContent=dict.cmdFailed||"";c.checked=!c.checked;}
+    refresh(true);
+  });
+}
+function openObjects(tid){
+  objectsTid=tid;
+  const modal=document.getElementById("objects-modal");
+  document.getElementById("objects-title").textContent=dict["tool-"+tid]||tid;
+  document.getElementById("objects-close").textContent=dict.close||dict.cancel||"关闭";
+  modal.hidden=false;
+  document.getElementById("objects-close").onclick=()=>{modal.hidden=true;};
+  modal.onclick=e=>{if(e.target===modal)modal.hidden=true;};
+  loadObjects();
+}
 function bindToolOps(root){
   root=root||document;
   syncFieldShow(root);
   root.querySelectorAll(".tool-fields select").forEach(sel=>sel.onchange=()=>syncFieldShow(sel.closest("[data-tool-card]")));
-  root.querySelectorAll("[data-act-exec]").forEach(b=>b.onclick=()=>{
-    const tid=b.dataset.actExec,sel=document.getElementById("act-"+tid);
-    if(!sel)return; const o=sel.selectedOptions[0];
-    const tmp=document.createElement("button");
-    tmp.dataset.tool=o.dataset.tool||tid;tmp.dataset.card=tid;tmp.dataset.op=sel.value;tmp.dataset.confirm=o.dataset.confirm;tmp.dataset.args=o.dataset.args;
-    tmp.textContent=o.textContent; tmp.closest=()=>b.closest("[data-tool-card]");
-    runToolOp(tmp);
-  });
   root.querySelectorAll("[data-save-form]").forEach(b=>b.onclick=()=>saveForm(b));
   root.querySelectorAll("[data-copy-target],#share-copy").forEach(btn=>{
     btn.onclick=async()=>{
@@ -2751,6 +2830,7 @@ function bindToolOps(root){
   root.querySelectorAll("[data-mailset]").forEach(b=>b.onclick=()=>openMailSet(b.dataset.mailset));
   root.querySelectorAll("[data-nodes]").forEach(b=>b.onclick=()=>openNodes());
   root.querySelectorAll("[data-relay-rules]").forEach(b=>b.onclick=()=>openRelayRules());
+  root.querySelectorAll("[data-objects]").forEach(b=>b.onclick=()=>openObjects(b.dataset.objects));
   root.querySelectorAll("[data-subnet]").forEach(b=>b.onclick=()=>{
     const tid=b.dataset.subnet;
     const ipEl=document.getElementById("f-"+tid+"-ip");
@@ -2834,7 +2914,7 @@ async function saveForm(b){
   if(!jobs.length){showToolOut(tid,dict.saveNothing,anchor);return;}
   if(!confirm(dict.confirmToolOp))return;
   cmdBusy=true;
-  const btns=[...document.querySelectorAll("[data-tool],[data-cmd],[data-save-all],[data-save-form],[data-act-exec]")];
+  const btns=[...document.querySelectorAll("[data-tool],[data-cmd],[data-save-all],[data-save-form]")];
   btns.forEach(x=>x.disabled=true);
   const label=b.textContent;b.textContent=dict.runningCmd;
   showToolOut(tid,dict.runningCmd,anchor);

@@ -317,9 +317,10 @@ grep -q 'hasAll=it.id==="mihoyo-helper-group"' tools/web-ui/www/index.html \
     && grep -q 'data-all-op' tools/web-ui/www/index.html \
     && grep -q 'op+"-all"' tools/web-ui/www/index.html \
     && ok "web 米哈游全部tab共同操作寒霜无全部" || bad "web 米哈游全部tab共同操作寒霜无全部"
-grep -q 'extras:\["extras"\]' tools/web-ui/www/index.html \
-    && grep -q '"log-viewer","task-manager","speedtest","opkg"' tools/web-ui/www/index.html \
-    && ok "web opkg使用卡回工具页/软件包页只留装卸列表" || bad "web opkg使用卡回工具页"
+grep -q 'extras:\["extras","opkg"\]' tools/web-ui/www/index.html \
+    && ! grep -q '"speedtest","opkg","cron-manager"' tools/web-ui/www/index.html \
+    && grep -q 'data-objects' tools/web-ui/www/index.html && ! grep -q 'data-act-exec' tools/web-ui/www/index.html \
+    && ok "web opkg在软件包页/对象列表对话框/无下拉执行" || bad "web opkg软件包页直觉化"
 grep -q 'ouiLookup' tools/web-ui/www/index.html \
     && grep -q 'wireshark.org/download/automated/data/manuf.gz' tools/web-ui/www/index.html \
     && grep -q 'rr-oui' tools/web-ui/www/index.html \
@@ -2115,7 +2116,7 @@ grep -q 'if(!termEnabled){' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/ja.json" \
     && grep -q '"openTerminal"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
     && ok "web 终端入口未开启走确认+四语" || bad "web 终端入口未开启走确认+四语"
-[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "4" ] \
+[ "$(grep -c 'dict.saveSetting' "$ROOT/tools/web-ui/www/index.html")" = "5" ] \
     && grep -q 'relay-rule-form-save").textContent=dict.saveSetting' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'player-form-save").textContent=dict.saveSetting' "$ROOT/tools/web-ui/www/index.html" \
     && grep -q 'data-save-all' "$ROOT/tools/web-ui/www/index.html" \
@@ -2680,9 +2681,9 @@ expected={
  "devices":["topology","parental-control","presence","mac-filter","lan-sentinel"],
  "network":["wifi-qr","connections","traffic-stats","net-monitor","net-diag","channel-scan","ddns","dns-record","port-forward","guest-ssid","wifi-schedule","dns-filter","boost","qos","store-accel","udp-relay","exposure-audit","vpn-client","guest-portal","wan-import"],
  "proxy":["clash-card","single-proxy"],
- "extras":["extras"],
+ "extras":["extras","opkg"],
  "files":["file-manager","file-share","backup-manager","storage-clean","usb-share","git-sync","cloud-sync","config-rollback","migrate","pxe"],
- "tools":["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","log-viewer","task-manager","speedtest","opkg","cron-manager","autostart","ssh-client","shell-shortcuts","family-home","service-watchdog","temp-alert","power-notify","scheduled-reboot","led-control","custom-scripts","acme","fail2ban","firmware-plus","mqtt"],
+ "tools":["genshin-helper","starrail-helper","zzz-helper","bh3-helper","wos-redeem","wjdr-redeem","subscribe-watch","stock-watch","log-viewer","task-manager","speedtest","cron-manager","autostart","ssh-client","shell-shortcuts","family-home","service-watchdog","temp-alert","power-notify","scheduled-reboot","led-control","custom-scripts","acme","fail2ban","firmware-plus","mqtt"],
  "config":["firmware-api","router-ssh","firmware-update","firmware-ssh-check"]}
 assert pages==expected, pages
 hidden={"device-watch","device-control","wol","log-center","cert-manager",

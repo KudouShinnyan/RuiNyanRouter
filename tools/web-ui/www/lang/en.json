@@ -1016,5 +1016,10 @@
  "wolListSaved": "Wake list",
  "wolMacPrompt": "MAC address:",
  "wolNamePrompt": "Device name:",
- "wolRemoveSaved": "Remove wake device"
+ "wolRemoveSaved": "Remove wake device",
+ "opkgAutoLabel": "Package services at boot",
+ "opkgBoot": "Start at boot",
+ "objectEmpty": "Nothing here yet",
+ "close": "Close",
+ "stopped": "Stopped"
 }

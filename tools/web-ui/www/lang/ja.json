@@ -1010,5 +1010,10 @@
  "wolListSaved": "Wake一覧",
  "wolMacPrompt": "MACアドレス：",
  "wolNamePrompt": "デバイス名：",
- "wolRemoveSaved": "Wakeデバイス削除"
+ "wolRemoveSaved": "Wakeデバイス削除",
+ "opkgAutoLabel": "パッケージサービスの自動起動",
+ "opkgBoot": "自動起動",
+ "objectEmpty": "まだありません",
+ "close": "閉じる",
+ "stopped": "停止中"
 }

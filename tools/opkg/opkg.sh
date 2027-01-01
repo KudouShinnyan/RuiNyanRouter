@@ -280,6 +280,19 @@ svc_enable() {
     echo "$name 已登记开机自启（START=$(svc_start_order "$name")，${c#* }）"
     svc_start "$name"
 }
+svc_boot_on() { # 只登记开机自启不拉起，网页勾选实时生效
+    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; return 1; }
+    c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
+    mkdir -p "$DATA_DIR"; touch "$SVC_REG"; svc_enabled "$name" || echo "$name" >> "$SVC_REG"
+    svc_register_boot; echo "$name 开机自启已开（当前运行状态不变）"
+}
+svc_boot_off() { # 只摘开机登记不停当前服务
+    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    [ -f "$SVC_REG" ] && { grep -vx "$name" "$SVC_REG" > "$SVC_REG.tmp" || true; mv "$SVC_REG.tmp" "$SVC_REG"; }
+    [ -s "$SVC_REG" ] || svc_unregister_boot
+    echo "$name 开机自启已关（当前运行状态不变）"
+}
 svc_disable() {
     name="$1"; svc_stop "$name"
     [ -f "$SVC_REG" ] && { grep -vx "$name" "$SVC_REG" > "$SVC_REG.tmp" || true; mv "$SVC_REG.tmp" "$SVC_REG"; }
@@ -336,6 +349,15 @@ case "${1:-status}" in
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
+    list-installed-detail) # TSV: 包名 版本 有服务 运行中 开机自启（网页对话框列表用）
+        run_opkg list-installed 2>/dev/null | while IFS= read -r line; do
+            pkg="${line%% - *}"; ver="${line#* - }"; [ "$ver" = "$line" ] && ver=""
+            svc=0; run=0; boot=0
+            [ -f "$(svc_file "$pkg")" ] && svc=1
+            svc_running "$pkg" && run=1
+            svc_enabled "$pkg" && boot=1
+            printf '%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot"
+        done ;;
     info) run_opkg info "${2:?用法: info <包名>}" ;;
     compat) compat "${2:?用法: compat <包名>}" ;;
     install)
@@ -368,6 +390,8 @@ case "${1:-status}" in
             list) svc_list ;;
             status) [ -n "$name" ] && svc_list | grep "^$name " || svc_list ;;
             enable) svc_enable "$name" ;;
+            boot-on) svc_boot_on "$name" ;;
+            boot-off) svc_boot_off "$name" ;;
             disable) svc_disable "$name" ;;
             start) svc_start "$name" ;;
             stop) svc_stop "$name" ;;
@@ -375,5 +399,5 @@ case "${1:-status}" in
             *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
         esac ;;
     boot) svc_boot ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|start|stop|restart|boot" >&2; exit 2 ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
 esac

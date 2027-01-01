@@ -314,9 +314,9 @@ page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70
         devices) echo "extras device-watch device-control wol topology parental-control presence mac-filter lan-sentinel" ;;
         network) echo "extras wifi-qr connections traffic-stats traffic-insight net-monitor net-diag channel-scan ddns dns-record port-forward guest-ssid wifi-schedule dns-filter boost qos store-accel udp-relay exposure-audit vpn-client guest-portal wan-import" ;;
         proxy) echo "extras clash-card single-proxy" ;;
-        extras) echo "extras" ;;
+        extras) echo "extras opkg" ;;
         files) echo "extras file-manager file-share backup-manager config-backup storage-clean usb-share git-sync cloud-sync config-rollback migrate pxe" ;;
-        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest opkg cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt" ;;
+        tools) echo "extras genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt" ;;
         config) echo "extras firmware-api router-ssh firmware-update update-sentinel firmware-ssh-check notify-center" ;;
         *) echo "$TOOL_IDS" ;;
     esac
@@ -1346,7 +1346,7 @@ case "$action" in
                     ssh-client:key-import) set -- key-import "$a1" "$a2" ;;
                     ssh-client:password-set) set -- password-set "$a1" "$a2" ;;
                     ssh-client:run) set -- run "$a1" "$a2" ;;
-                    opkg:enable|opkg:disable|opkg:list-installed) set -- "$top" ;;
+                    opkg:enable|opkg:disable|opkg:list-installed|opkg:list-installed-detail) set -- "$top" ;;
                     opkg:update) set -- update "$a1" ;;
                     opkg:search) set -- search "$a1" ;;
                     opkg:info|opkg:compat|opkg:install|opkg:remove|opkg:upgrade) set -- "$top" "$a1" ;;
@@ -1355,7 +1355,7 @@ case "$action" in
                     shell-shortcuts:alias-remove) set -- alias-remove "$a1" ;;
                     opkg:use-start|opkg:use-stop) set -- "$top" "$a1" ;;
                     opkg:service-list) set -- service list ;;
-                    opkg:service-enable|opkg:service-disable|opkg:service-start|opkg:service-stop|opkg:service-restart) set -- service "${top#service-}" "$a1" ;;
+                    opkg:service-enable|opkg:service-disable|opkg:service-start|opkg:service-stop|opkg:service-restart|opkg:service-boot-on|opkg:service-boot-off) set -- service "${top#service-}" "$a1" ;;
                     autostart:enable|autostart:list|autostart:status) set -- "$top" ;;
                     autostart:disable) set -- disable --confirm ;;
                     autostart:item-enable) set -- item-enable "$a1" ;;

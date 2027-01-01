@@ -1010,5 +1010,10 @@
  "wolListSaved": "喚醒列表",
  "wolMacPrompt": "MAC 位址：",
  "wolNamePrompt": "設備名稱：",
- "wolRemoveSaved": "刪除喚醒設備"
+ "wolRemoveSaved": "刪除喚醒設備",
+ "opkgAutoLabel": "套件服務開機拉起",
+ "opkgBoot": "開機自啟",
+ "objectEmpty": "暫無",
+ "close": "關閉",
+ "stopped": "已停止"
 }

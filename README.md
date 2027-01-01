@@ -64,7 +64,7 @@
 | [Git 同步+12 点子](tools/router-plus/README.md) | 一份 shell 共用：Git 同步/云同步/证书/ACME 签发/fail2ban/DNS 记录/更新哨兵/通知中心/配置回滚/服务看门狗（按需勾选）/局域网哨兵/在家离家/家庭首页/流量洞察/一键迁移，通知走提醒通道，无常驻 |
 | [SSH 客户端](tools/ssh-client/README.md) | 自带 dbclient 连其他 SSH 主机：主机列表、密钥/密码登录、终端式远程执行记当前路径和历史，启用须确认、命令审计 |
 | [终端快捷命令](tools/shell-shortcuts/README.md) | ruinyan 入口、opkg 保留 PATH，bin+profile.d 注入 PATH 与 alias，SSH/网页终端生效，重启自动恢复 |
-| [OpenWrt 包管理器](tools/opkg/README.md) | opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），启用须确认 |
+| [OpenWrt 包管理器](tools/opkg/README.md) | opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），软件包页已装列表行内卸载/升级/启停/自启勾选 |
 | [统一自启管理](tools/autostart/README.md) | 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
 | [任务管理器](tools/task-manager/README.md) | 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
 | [文件管理器](tools/file-manager/README.md) | 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
