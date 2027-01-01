@@ -2101,7 +2101,7 @@ function groupedToolsHtml(items,tailscaleHtml,onlyPage){
     const tsShown=page==="network"&&(!q||"tailscale".includes(q))&&state!=="disabled";
     const form=FORM_PAGES.has(page);
     const wrap=h=>form?h:`<div class="grid">${h}</div>`;
-    const cardHtml=it=>it.id==="extras"?extrasListHtml(it):it.id==="file-manager"?fmCardHtml(it):toolCard(it);
+    const cardHtml=it=>{try{return it.id==="extras"?extrasListHtml(it):it.id==="file-manager"?fmCardHtml(it):toolCard(it);}catch(e){return `<div class="card" data-tool-card="${esc(it.id)}"><h3>${esc(dict["tool-"+it.id]||it.id)}</h3><p class="err">${esc(dict.requestFailed||"渲染失败")}</p></div>`;}};
     const formIds=new Set();
     const on=shown.filter(it=>it.enabled||it.kind==="manual"||it.kind==="hybrid"||it.id==="firmware-api");
     const off=shown.filter(it=>!on.includes(it));
@@ -2460,7 +2460,7 @@ function toolCard(it,section){
       const src=o[7]?(((window.__toolItems||{})[o[7]]||{}).detail||""):(it.detail||"");
       const v=parseDetail(src)[o[2]];
       const on=["1","true","on","yes"].includes(String(v).toLowerCase());
-      return `<button class="act ghost" data-tool="${esc(tool)}" data-card="${esc(it.id)}" data-op="${esc(on?o[4]:o[3])}" data-confirm="${o[5]?1:0}" data-args="${esc((o[6]||[]).join(","))}" aria-pressed="${on}">${esc(dict[o[1]]||o[1])}: ${esc(on?(dict.optOn||"开"):(dict.optOff||"关"))}</button>`;};
+      return `<button class="act ghost" data-tool="${esc(tool)}" data-card="${esc(it.id)}" data-op="${esc(on?o[4]:o[3])}" data-confirm="${o[5]?1:0}" data-args="${esc((Array.isArray(o[6])?o[6]:[]).join(","))}" aria-pressed="${on}">${esc(dict[o[1]]||o[1])}: ${esc(on?(dict.optOn||"开"):(dict.optOff||"关"))}</button>`;};
     body+=it.id==="opkg"?opkgCardHtml(it):(clashNoCore?[]:(meta.ops||[])).map(o=>{
       if(o[0]==="@toggle")return toggleBtn(o);
       if(o[0]==="@mailto"||o[0]==="@mailcopy")return `<button class="act ghost" data-mail-template="${esc(it.id)}" data-mail-mode="${o[0]==="@mailto"?"open":"copy"}">${esc(dict[o[1]]||o[1])}</button>`;
@@ -2476,19 +2476,23 @@ function toolCard(it,section){
       if(o[0]==="@act"){
         // 直觉化：不再下拉选操作+执行两步，全部直接按钮；saveSetting 合并成一个保存按钮
         const tgl=(o[3]||[]).filter(a=>a[0]==="@toggle").map(toggleBtn).join("");
-        const seen=new Set((meta.ops||[]).filter(x=>x[0]!=="@act").map(x=>(x[4]||it.id)+":"+x[0]+":"+(x[3]||[]).join(",")));
+        // @toggle 的 o[3]/o[4] 是开/关 op 字符串不是参数数组，去重只认普通 op；
+        // 混进来对字符串 .join 会抛错中断整页渲染（工具页 led-control、
+        // 文件页 backup-manager 曾因此整页刷不出）
+        const argKey=v=>Array.isArray(v)?v.join(","):"";
+        const seen=new Set((meta.ops||[]).filter(x=>!String(x[0]).startsWith("@")).map(x=>(x[4]||it.id)+":"+x[0]+":"+argKey(x[3])));
         const rest=(o[3]||[]).filter(a=>a[0]!=="@toggle"&&a[1]!=="saveSetting")
-          .filter(a=>{const k=(a[4]||it.id)+":"+a[0]+":"+(a[3]||[]).join(",");if(seen.has(k))return false;seen.add(k);return true;});
+          .filter(a=>{const k=(a[4]||it.id)+":"+a[0]+":"+argKey(a[3]);if(seen.has(k))return false;seen.add(k);return true;});
         let saveBtn="";
         if((o[3]||[]).some(a=>a[1]==="saveSetting")&&!saveRendered){saveRendered=true;
           saveBtn=`<button class="act" data-save-all="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;}
-        return tgl+rest.map(a=>`<button class="act ghost" data-tool="${esc(a[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((a[3]||[]).join(","))}">${esc(dict[a[1]]||a[1])}</button>`).join("")+saveBtn;}
+        return tgl+rest.map(a=>`<button class="act ghost" data-tool="${esc(a[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(a[0])}" data-confirm="${a[2]?1:0}" data-args="${esc((Array.isArray(a[3])?a[3]:[]).join(","))}">${esc(dict[a[1]]||a[1])}</button>`).join("")+saveBtn;}
       if(o[1]==="saveSetting"){
         if(saveRendered)return "";
         saveRendered=true;
         return `<button class="act" data-save-all="${esc(it.id)}">${esc(dict.saveSetting)}</button>`;
       }
-      return `<button class="act" data-tool="${esc(o[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(o[0])}" data-confirm="${o[2]?1:0}" data-args="${esc((o[3]||[]).join(","))}">${esc(dict[o[1]]||o[1])}</button>`;
+      return `<button class="act" data-tool="${esc(o[4]||it.id)}" data-card="${esc(it.id)}" data-op="${esc(o[0])}" data-confirm="${o[2]?1:0}" data-args="${esc((Array.isArray(o[3])?o[3]:[]).join(","))}">${esc(dict[o[1]]||o[1])}</button>`;
     }).join("");
     if(it.kind==="switch"&&it.enabled)
       body+=`<button class="act ghost" data-tool="${esc(it.id)}" data-op="disable" aria-pressed="true">${esc(dict.stateEnabled||"启用")}: ${esc(dict.optOn||"开")}</button>`;

@@ -378,6 +378,10 @@ grep -q 'extras:\["extras","opkg"\]' tools/web-ui/www/index.html \
     && ! grep -q '"speedtest","opkg","cron-manager"' tools/web-ui/www/index.html \
     && grep -q 'data-objects' tools/web-ui/www/index.html && ! grep -q 'data-act-exec' tools/web-ui/www/index.html \
     && ok "web opkg在软件包页/对象列表对话框/无下拉执行" || bad "web opkg软件包页直觉化"
+grep -q 'argKey' tools/web-ui/www/index.html \
+    && grep -q 'startsWith("@")' tools/web-ui/www/index.html \
+    && ! grep -q '(x\[3\]||\[\]).join' tools/web-ui/www/index.html \
+    && ok "web @toggle+@act卡不抛错整页（led/backup）" || bad "web @toggle+@act卡不抛错整页"
 grep -q 'ouiLookup' tools/web-ui/www/index.html \
     && grep -q 'wireshark.org/download/automated/data/manuf.gz' tools/web-ui/www/index.html \
     && grep -q 'rr-oui' tools/web-ui/www/index.html \
