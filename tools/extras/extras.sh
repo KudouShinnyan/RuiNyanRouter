@@ -11,6 +11,25 @@ CONF="$CONFIG_DIR/$TOOL.conf"
 EXTRAS_DIR="${EXTRAS_DIR:-/data/extras}"
 COMPONENTS="clash-mihomo sing-box adguardhome xray hysteria mosdns smartdns frp cloudflared easytier zerotier aria2 qbittorrent-nox transmission openlist filebrowser syncthing webdav shadowsocks-rust iperf3 tcpdump ttyd socat gost udpxy minidlna wireguard-tools mihoyo-helper wos-redeem subscribe-watch stock-watch router-diag net-diag smartmontools hdparm opkg udp-relay"
 
+# 组件编程语言（单一来源，UI 徽标读 status 的 lang_<组件>；与 Extras 仓
+# components.json 的 language 字段保持一致。语言不是构建工具链：如
+# syncthing 是 Go、filebrowser 后端 Go、minidlna 是 C、qbittorrent 是 C++）
+comp_lang(){ case "$1" in
+    clash-mihomo|sing-box|adguardhome|xray|hysteria|mosdns|frp|cloudflared|openlist|filebrowser|syncthing|gost|mihoyo-helper|wos-redeem|subscribe-watch|tailscale) echo Go ;;
+    easytier|webdav|shadowsocks-rust) echo Rust ;;
+    zerotier|aria2|qbittorrent-nox|transmission|smartmontools) echo C++ ;;
+    smartdns|iperf3|tcpdump|ttyd|socat|udpxy|minidlna|wireguard-tools|stock-watch|router-diag|net-diag|hdparm|opkg|udp-relay) echo C ;;
+    *) echo "" ;;
+esac; }
+# 组件二进制文件名（UI 名字下方小字显示；与 pkg_bin 的主二进制口径一致）
+comp_bin_name(){ case "$1" in
+    transmission) echo transmission-daemon ;;
+    frp) echo frpc ;;
+    shadowsocks-rust) echo sslocal ;;
+    smartmontools) echo smartctl ;;
+    wireguard-tools) echo wg ;;
+    *) echo "$1" ;;
+esac; }
 kv_get() {
     if [ -f "$1" ]; then
         v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"
@@ -37,8 +56,11 @@ usage() { cat <<EOF
   status                 状态（默认关、已装组件与体积）
   enable|disable         开关本卡（默认关）
   list                   组件清单（已装/未装/最新版/有无更新，读缓存）
-  check-updates          查 Extras Releases 最新版并缓存（列表显示更新）
-  install <组件> --confirm [--mode flash|extra[:<分区>]|ram] [--to external:<目录>]
+  check-updates          查 Extras Releases 全部版本并缓存（列表显示更新/可选版本）
+  versions <组件>        列可选版本（最新/已装/锁定/大小，读缓存）
+  install <组件> --confirm [--mode flash|extra[:<分区>]|ram] [--version <版本>] [--to external:<目录>]
+                         不带 --version 装最新版；手动选非最新版记锁定，
+                         更新检查不再催更，换回最新版解除锁定
                          按需拉取（镜像优先+sha256）；flash 装 /data 重启还在，
                          extra 装已挂载的扩展分区（首页闪存区挂载，没挂明说），
                          ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件）；
@@ -144,57 +166,177 @@ do_check_updates(){
     done
     [ "$got" = 1 ] || { rm -f "$tmp" "$out"; echo "查更新失败：连不上 GitHub，列表保留旧缓存。" >&2; return 1; }
   fi
-  # 顺带记本机架构资产大小（字节）：Releases JSON 里 tag 在前、assets 的
-  # name/size 在后，awk 跟踪当前 tag，只认 <组件>-slim-<本机架构>[.tar]，
-  # 每条 Release 都记（组件/版本/大小），下面按最高版本取大小，不靠 API 顺序。
-  a="$(arch)"; sizes="$(mktemp 2>/dev/null || echo /tmp/extras-sizes.$$)"; : > "$sizes"
-  if [ -n "$a" ]; then
-    awk -v arch="$a" '
-      /"tag_name":/ { line=$0; sub(/.*"tag_name": *"/,"",line); sub(/".*/,"",line);
-        comp=""; ver=""; if (line ~ /-slim-/) { comp=line; sub(/-slim-.*/,"",comp);
-          ver=line; sub(/^.*-slim-/,"",ver) } asset=""; next }
-      /"name":/ { line=$0; sub(/.*"name": *"/,"",line); sub(/".*/,"",line);
-        asset=(comp!="" && (line==comp"-slim-"arch || line==comp"-slim-"arch".tar")) ? comp : ""; next }
-      /"size":/ { if (asset!="" && !((asset SUBSEP ver) in seen)) { line=$0; sub(/.*"size": */,"",line); sub(/[^0-9].*/,"",line);
-          if (line ~ /^[0-9]+$/) { print asset"\t"ver"\t"line; seen[asset,ver]=1 } } asset="" }
-    ' "$tmp" > "$sizes"
-  fi
+  # 缓存全部版本：每条 Release 一行 组件/版本/本机架构资产字节/发布时间/有无本机包。
+  # Releases JSON 里 tag_name 在前、published_at 在 assets 前，awk 跟踪当前
+  # tag，只认 <组件>-slim-<本机架构>[.tar] 记大小；没本机包的版本也记行
+  # （has_arch=0），选版本时明说不可选。行按版本降序写，旧版代码读首行
+  # 仍是最新版，缓存格式向后兼容。
+  a="$(arch)"; rows="$(mktemp 2>/dev/null || echo /tmp/extras-rows.$$)"; : > "$rows"
+  # 紧凑 JSON（一行多字段）先把关键键拆到行首，pretty/compact 都能解析
+  sed 's/"tag_name":/\n"tag_name":/g; s/"published_at":/\n"published_at":/g; s/"name":/\n"name":/g; s/"size":/\n"size":/g' "$tmp" | awk -v arch="$a" '
+    function flush() { if (comp!="") print comp"\t"ver"\t"size"\t"pub"\t"has }
+    /"tag_name":/ { line=$0; sub(/.*"tag_name": *"/,"",line); sub(/".*/,"",line);
+      flush(); comp=""; ver=""; size=""; pub=""; has=0; asset="";
+      if (line ~ /-slim-/) { comp=line; sub(/-slim-.*/,"",comp);
+        ver=line; sub(/^.*-slim-/,"",ver) } next }
+    /"published_at":/ { if (comp!="") { line=$0; sub(/.*"published_at": *"/,"",line);
+        sub(/".*/,"",line); pub=substr(line,1,10) } next }
+    /"name":/ { line=$0; sub(/.*"name": *"/,"",line); sub(/".*/,"",line);
+      asset=(comp!="" && arch!="" && (line==comp"-slim-"arch || line==comp"-slim-"arch".tar")) ? 1 : 0; next }
+    /"size":/ { if (asset && size=="") { line=$0; sub(/.*"size": */,"",line);
+        sub(/[^0-9].*/,"",line); if (line ~ /^[0-9]+$/) { size=line; has=1 } } asset=0; next }
+    END { flush() }
+  ' > "$rows"
   for c in $COMPONENTS; do
-    v="$(max_version_in "$c" "$tmp")"
-    sz="$(awk -F'\t' -v c="$c" -v v="$v" '$1==c && $2==v{print $3; exit}' "$sizes")"
-    printf '%s\t%s\t%s\n' "$c" "$v" "$sz" >> "$out"
+    # 该组件全部版本去重后按 ver_gt 降序（版本数少，插入排序够用）
+    vers=""
+    for v in $(awk -F'\t' -v c="$c" '$1==c && $2!=""{print $2}' "$rows" | sort -u); do
+      placed=""; srt=""
+      for e in $vers; do
+        if [ -z "$placed" ] && ver_gt "$v" "$e"; then srt="$srt $v"; placed=1; fi
+        srt="$srt $e"
+      done
+      [ -n "$placed" ] || srt="$srt $v"
+      vers="${srt# }"
+    done
+    if [ -z "$vers" ]; then printf '%s\t\t\t\t0\n' "$c" >> "$out"; continue; fi
+    for v in $vers; do
+      awk -F'\t' -v c="$c" -v v="$v" '$1==c && $2==v{print; exit}' "$rows" >> "$out"
+    done
   done
-  rm -f "$sizes"
+  rm -f "$rows"
   mkdir -p "$STATE_DIR"; mv "$out" "$RELEASE_CACHE"; rm -f "$tmp"
+  # 锁定自洽修复：锁定版已是最新版/没装还留锁定，清掉不长矛盾状态
+  for c in $COMPONENTS; do
+    pin="$(cfg_get "pinned_$c" '')"; [ -n "$pin" ] || continue
+    cur="$(cfg_get "installed_$c" '')"; lat="$(latest_cached "$c")"
+    if [ -z "$cur" ] || { [ -n "$lat" ] && [ "$pin" = "$lat" ]; }; then cfg_set "pinned_$c" ""; fi
+  done
   echo "已查 Extras Releases（缓存 $RELEASE_CACHE）："
   print_updates
 }
-latest_cached(){ [ -f "$RELEASE_CACHE" ] && awk -F'\t' -v c="$1" '$1==c{print $2; exit}' "$RELEASE_CACHE"; }
+# 缓存行：组件/版本/大小字节/发布时间/有无本机包；旧缓存只有前三列、
+# 每组件一行最新版，同样能读（版本列表就一个）。最新版取最高版本，
+# 不靠行序。
+cache_versions(){ # <组件> -> 版本列表（降序，空格分隔）
+  [ -f "$RELEASE_CACHE" ] || return 0
+  vers=""
+  for v in $(awk -F'\t' -v c="$1" '$1==c && $2!=""{print $2}' "$RELEASE_CACHE" | sort -u); do
+    placed=""; srt=""
+    for e in $vers; do
+      if [ -z "$placed" ] && ver_gt "$v" "$e"; then srt="$srt $v"; placed=1; fi
+      srt="$srt $e"
+    done
+    [ -n "$placed" ] || srt="$srt $v"
+    vers="${srt# }"
+  done
+  [ -n "$vers" ] && echo "$vers"
+}
+latest_cached(){ v="$(cache_versions "$1")"; echo "${v%% *}"; }
+cache_row(){ # <组件> <版本> -> 整行
+  [ -f "$RELEASE_CACHE" ] && awk -F'\t' -v c="$1" -v v="$2" '$1==c && $2==v{print; exit}' "$RELEASE_CACHE"
+}
 # 缓存第 3 列=本机架构资产字节数（旧缓存没这列则空，检查更新后就有）
-dl_size_kb_cached(){ [ -f "$RELEASE_CACHE" ] || return 0
-  awk -F'\t' -v c="$1" '$1==c && $3 ~ /^[0-9]+$/ {print int(($3+1023)/1024); exit}' "$RELEASE_CACHE"; }
+dl_size_kb_cached(){ lat="$(latest_cached "$1")"; [ -n "$lat" ] || return 0
+  cache_row "$1" "$lat" | awk -F'\t' '$3 ~ /^[0-9]+$/{print int(($3+1023)/1024)}'; }
+# 有效锁定：锁定版非空、不是最新版、且已装正是锁定版；不一致单独标
+# pin_mismatch，显示出来靠换版本/更新到最新修复，不装作正常。
+pin_state(){ # <组件> <已装> <最新> -> 空|锁定版|mismatch:锁定版
+  pin="$(cfg_get "pinned_$1" '')"
+  [ -n "$pin" ] || return 0
+  [ -n "$3" ] && [ "$pin" = "$3" ] && return 0
+  if [ -n "$2" ] && [ "$pin" = "$2" ]; then echo "$pin"; else echo "mismatch:$pin"; fi
+}
 print_updates(){
   for c in $COMPONENTS; do
-    lat="$(latest_cached "$c")"; cur="$(cfg_get "installed_$c" '')"
+    vers="$(cache_versions "$c")"; lat="${vers%% *}"; cur="$(cfg_get "installed_$c" '')"
+    pin="$(pin_state "$c" "$cur" "$lat")"
+    # 全部版本给 UI 下拉：版本|大小KB|发布时间|有无本机包，; 分隔，降序
+    vlist=""; dlkb=""
+    for v in $vers; do
+      row="$(cache_row "$c" "$v")"
+      sz="$(printf '%s' "$row" | awk -F'\t' '$3 ~ /^[0-9]+$/{print int(($3+1023)/1024)}')"
+      pub="$(printf '%s' "$row" | awk -F'\t' '{print $4}')"
+      has="$(printf '%s' "$row" | awk -F'\t' '{print ($5==""?1:$5)}')"
+      vlist="${vlist:+$vlist;}$v|$sz|$pub|$has"
+      [ "$v" = "$lat" ] && dlkb="$sz"
+    done
+    echo "lang_$c=$(comp_lang "$c")"; echo "bin_$c=$(comp_bin_name "$c")"
+    echo "versions_$c=$vlist"
+    case "$pin" in
+      mismatch:*) echo "pinned_$c=${pin#mismatch:}"; echo "pin_mismatch_$c=1" ;;
+      "") echo "pinned_$c="; echo "pin_mismatch_$c=0" ;;
+      *) echo "pinned_$c=$pin"; echo "pin_mismatch_$c=0" ;;
+    esac
     if [ -z "$lat" ]; then echo "latest_$c="; echo "published_$c=0"; echo "update_$c=0"; echo "$c 未出包"
     else echo "latest_$c=$lat"; echo "published_$c=1"
-      dlkb="$(dl_size_kb_cached "$c")"; [ -n "$dlkb" ] && echo "dl_size_kb_$c=$dlkb"
-      if [ -n "$cur" ] && ver_gt "$lat" "$cur"; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
+      [ -n "$dlkb" ] && echo "dl_size_kb_$c=$dlkb"
+      if [ -n "$pin" ] && [ "${pin#mismatch:}" = "$pin" ]; then
+        echo "update_$c=0"; echo "$c 已锁定 $pin，最新 $lat（不催更，换回最新版解除锁定）"
+      elif [ -n "$cur" ] && ver_gt "$lat" "$cur"; then echo "update_$c=1"; echo "$c 有更新 $cur -> $lat"
       else echo "update_$c=0"; echo "$c 最新 $lat${cur:+（已装 $cur）}"; fi
+      case "$pin" in mismatch:*) echo "$c 锁定 ${pin#mismatch:} 与已装 ${cur:-未装} 不一致，换版本或更新到最新修复" ;; esac
     fi
+  done
+}
+do_versions(){ comp="${1:-}"
+  known "$comp" || { echo "不认的组件：$comp（list 看清单）" >&2; return 2; }
+  lat="$(latest_cached "$comp")"; cur="$(cfg_get "installed_$comp" '')"
+  pin="$(pin_state "$comp" "$cur" "$lat")"
+  [ -n "$lat" ] || { echo "$comp 还没出包或没查过更新：先 extras.sh check-updates。"; return 0; }
+  for v in $(cache_versions "$comp"); do
+    row="$(cache_row "$comp" "$v")"
+    sz="$(printf '%s' "$row" | awk -F'\t' '$3 ~ /^[0-9]+$/{print int(($3+1023)/1024)"KB"}')"
+    pub="$(printf '%s' "$row" | awk -F'\t' '{print $4}')"
+    has="$(printf '%s' "$row" | awk -F'\t' '{print ($5==""?1:$5)}')"
+    marks=""
+    [ "$v" = "$lat" ] && marks="$marks 最新"
+    [ "$v" = "$cur" ] && marks="$marks 已装"
+    [ "$v" = "$pin" ] && marks="$marks 已锁定"
+    [ "$has" = "0" ] && marks="$marks 无本机包不可选"
+    echo "$comp $v${sz:+ $sz}${pub:+ $pub}$marks"
   done
 }
 do_install() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp（list 看清单）" >&2; return 2; }
-    confirm=0; to="flash"
-    for a in "$@"; do case "$a" in
-        --confirm) confirm=1 ;; --to|--mode) ;;
-        flash) to="flash" ;; ram|memory) to="ram" ;; extra|extra:*) to="$a" ;; external:*) to="$a" ;;
-        *) echo "install 不认参数：$a" >&2; return 2 ;;
-    esac; done
+    confirm=0; to="flash"; want_ver=""; keep_pin=0
+    while [ $# -gt 0 ]; do case "$1" in
+        --confirm) confirm=1 ;;
+        --keep-pin) keep_pin=1 ;;
+        --version) shift; want_ver="${1:-}" ;;
+        --version=*) want_ver="${1#--version=}" ;;
+        --mode|--to) shift; case "${1:-}" in
+            flash) to="flash" ;; ram|memory) to="ram" ;;
+            extra|extra:*|external:*) to="$1" ;;
+            *) echo "install 不认模式：${1:-}" >&2; return 2 ;; esac ;;
+        flash) to="flash" ;; ram|memory) to="ram" ;; extra|extra:*) to="$1" ;; external:*) to="$1" ;;
+        *) echo "install 不认参数：$1" >&2; return 2 ;;
+    esac; shift; done
     [ "$confirm" = 1 ] || { echo "install 要 --confirm（下载并安装 $comp）。" >&2; return 2; }
     a="$(arch)"; [ -n "$a" ] || { echo "认不出架构 $(uname -m)，精简组件只有 arm64/armv7/amd64/i386/mips。" >&2; return 1; }
-    ver="$(latest_version "$comp")" || { echo "$comp 还没出包或查不到 Extras Releases（上游跟随构建中/未做，看 Extras 仓状态表），没装。" >&2; return 1; }
+    # 版本选择：--version 指定优先，其次 EXTRAS_VERSION（boot 恢复已装版），
+    # 都没有装最新版。指定版先对缓存校验：缓存里没有明说不存在，
+    # 没本机架构包明说不可选，都不装；没缓存才联网查 Releases 校验。
+    lat="$(latest_cached "$comp")"
+    if [ -n "$want_ver" ]; then
+        case "$want_ver" in *[!A-Za-z0-9._+-]*|'') echo "版本号格式不对：$want_ver" >&2; return 2 ;; esac
+        ver="$want_ver"
+        if [ -n "$lat" ]; then
+            row="$(cache_row "$comp" "$ver")"
+            [ -n "$row" ] || { echo "$comp 没有 $ver 这个版本（缓存里可选：$(cache_versions "$comp")），没装。先 check-updates 刷新。" >&2; return 1; }
+            has="$(printf '%s' "$row" | awk -F'\t' '{print ($5==""?1:$5)}')"
+            [ "$has" = "0" ] && { echo "$comp $ver 没有本机架构（$a）的包，不可选，没装。" >&2; return 1; }
+        elif [ -z "${EXTRAS_BASE_URL:-}" ]; then
+            lat="$(latest_version "$comp")" || { echo "$comp 还没出包或查不到 Extras Releases，没装。" >&2; return 1; }
+        fi
+    elif [ -n "${EXTRAS_VERSION:-}" ]; then
+        ver="$EXTRAS_VERSION"
+    else
+        ver="$lat"
+        [ -n "$ver" ] || ver="$(latest_version "$comp")" \
+            || { echo "$comp 还没出包或查不到 Extras Releases（上游跟随构建中/未做，看 Extras 仓状态表），没装。" >&2; return 1; }
+        lat="$ver"
+    fi
     case "$to" in
         flash) base="$EXTRAS_DIR" ;;
         ram) base="/tmp/extras"; echo "RAM 模式装 /tmp/extras：每次开机重新下载校验，配置仍存闪存。" ;;
@@ -228,6 +370,15 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
         rm -rf "$tmpd"; echo "sha256 校验不过，没安装。" >&2; return 1; fi
     if [ "$to" != "ram" ] && ! flash_fits "$base" "$(asset_kb "$tmpd/$asset")"; then
         rm -rf "$tmpd"; return 1; fi
+    # 换版本/重装时服务在跑：通用启停的先停再换、装完拉起，不让旧进程
+    # 继续跑装作已切换；专属卡组件不动它的进程，明说去专属卡重启。
+    was_running=0; dedicated=0; prev_ver="$(cfg_get "installed_$comp" '')"
+    case "$comp" in clash-mihomo|sing-box|xray|hysteria|shadowsocks-rust|gost|mihoyo-helper|wos-redeem|subscribe-watch|stock-watch|opkg|udp-relay|net-diag) dedicated=1 ;; esac
+    pidfile="$STATE_DIR/extras/$comp.pid"
+    if [ "$dedicated" = 0 ] && [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile" 2>/dev/null)" 2>/dev/null; then
+        was_running=1; do_use use-stop "$comp" >/dev/null 2>&1 || true
+        echo "$comp 正在运行，先停下换版本，装完自动拉起。"
+    fi
     dest="$base/$comp"; mkdir -p "$dest"
     case "$asset" in
         *.tar) tar -xf "$tmpd/$asset" -C "$dest" 2>/dev/null || { rm -rf "$tmpd"; echo "解包失败，没安装。" >&2; return 1; } ;;
@@ -243,8 +394,24 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     cfg_set "installed_$comp" "$ver"
     cfg_set "mode_$comp" "$to"
     cfg_set "dir_$comp" "$dest"
+    # 锁定口径：手动选非最新版记锁定（更新不催更）；装最新版解除锁定；
+    # boot 恢复（--keep-pin）不动锁定状态。最新版未知时按锁定记，
+    # 下次 check-updates 若发现锁定版就是最新版会自动清。
+    if [ "$keep_pin" = 0 ]; then
+        if [ -n "$lat" ] && [ "$ver" = "$lat" ]; then cfg_set "pinned_$comp" ""
+        elif [ -n "$want_ver" ]; then cfg_set "pinned_$comp" "$ver"; fi
+    fi
     kb="$(du -sk "$dest" 2>/dev/null | awk '{print $1}')"
     echo "$comp 精简版已装：$ver $a ${kb}KB 模式=$to -> $dest（sha256 已校验，本卡不自动启动）。"
+    if [ "$keep_pin" = 0 ] && [ -n "$(cfg_get "pinned_$comp" '')" ]; then
+        echo "$comp 已锁定 $ver${lat:+，最新 $lat}：更新检查不再催更，换回最新版解除锁定。"
+    fi
+    if [ "$was_running" = 1 ]; then
+        if do_use use-start "$comp"; then echo "$comp 已用新版本 $ver 重启。"
+        else echo "$comp 新版本 $ver 已装但重启失败，看上面日志；旧进程已停，不装作在跑。" >&2; return 1; fi
+    elif [ "$dedicated" = 1 ] && [ -n "$prev_ver" ]; then
+        echo "$comp 是专属卡组件：若服务正在运行，去对应页重启后新版本 $ver 才生效。"
+    fi
 }
 do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     known "$comp" || { echo "不认的组件：$comp" >&2; return 2; }
@@ -262,7 +429,7 @@ do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
         [ -n "$d" ] || continue
         [ -d "$d" ] && { rm -rf "$d"; removed=1; echo "已删 $d"; }
     done
-    cfg_set "installed_$comp" ""; cfg_set "mode_$comp" ""; cfg_set "dir_$comp" ""
+    cfg_set "installed_$comp" ""; cfg_set "mode_$comp" ""; cfg_set "dir_$comp" ""; cfg_set "pinned_$comp" ""
     if [ "$purge" = 1 ]; then
         rm -rf "$CONFIG_DIR/extras/$comp" "$STATE_DIR/extras/$comp"
         echo "配置已删（$CONFIG_DIR/extras/$comp）。"
@@ -365,7 +532,7 @@ do_use() { action="$1"; comp="${2:-}"
 }
 
 case "${1:-status}" in
-    status) echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
+    status) echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"; echo "lang_tailscale=$(comp_lang tailscale)"; echo "bin_tailscale=tailscale"
         echo "extras_dir=$EXTRAS_DIR"; echo "arch=$(arch)"
         for c in $COMPONENTS; do
             v="$(cfg_get "installed_$c" '')"
@@ -389,6 +556,7 @@ case "${1:-status}" in
         print_updates
         echo "最新版读 check-updates 缓存；没出包不给安装。" ;;
     check-updates) do_check_updates ;;
+    versions) shift; do_versions "${1:-}" ;;
     install) shift; do_install "$@" ;;
     use-start|use-stop|use-status|use-run) do_use "$1" "${2:-}" ;;
     uninstall) shift; do_uninstall "$@" ;;
@@ -403,7 +571,7 @@ case "${1:-status}" in
                 echo "$c RAM 模式文件还在（$d）。"
             else
                 echo "$c RAM 模式开机重新下载校验…"
-                EXTRAS_VERSION="$(cfg_get "installed_$c" '')" do_install "$c" --confirm --mode ram \
+                EXTRAS_VERSION="$(cfg_get "installed_$c" '')" do_install "$c" --confirm --mode ram --keep-pin \
                     || { echo "$c 开机下载失败：组件未就绪，不假装运行，网络恢复后 extras.sh boot 重试。" >&2; rc=1; }
             fi
         done

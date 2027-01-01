@@ -2417,6 +2417,48 @@ grep -q 'update_gost=0' "$EX_T/upd1.txt" && ! grep -q 'gost 有更新' "$EX_T/up
   && grep -q 'latest_gost=v0.2.0' "$EX_T/upd2.txt" && grep -q 'update_gost=1' "$EX_T/upd2.txt" \
   && grep -q 'function verGt' "$ROOT/tools/web-ui/www/index.html" \
   && ok "更新徽标语义化比较（降级不提示/多tag取最高）" || bad "更新徽标语义化比较"
+# 自由选版本+锁定：多版本降序缓存、选旧版锁定不催更、无本机包/不存在
+# 明说不装、换回最新版解除锁定、旧缓存格式兼容、语言字段齐全
+printf '[\n {"tag_name": "gost-slim-v0.1.0", "published_at": "2026-12-01T00:00:00Z", "assets": [{"name": "gost-slim-%s", "size": 1048576}]},\n {"tag_name": "gost-slim-v0.3.0", "published_at": "2026-12-25T00:00:00Z", "assets": [{"name": "gost-slim-mips", "size": 999}]},\n {"tag_name": "gost-slim-v0.2.0", "published_at": "2026-12-20T00:00:00Z", "assets": [{"name": "gost-slim-%s", "size": 2097152}]}\n]\n' "$TARCH" "$TARCH" > "$EX_T/rel3.json"
+EXTRAS_RELEASES_FILE="$EX_T/rel3.json" extras_run check-updates > "$EX_T/ver1.txt"
+extras_run install gost --confirm --version v0.1.0 > "$EX_T/ver2.txt" 2>&1
+EXTRAS_RELEASES_FILE="$EX_T/rel3.json" extras_run check-updates > "$EX_T/ver3.txt"
+grep -q 'versions_gost=v0.3.0||2026-12-25|0;v0.2.0|2048|2026-12-20|1;v0.1.0|1024|2026-12-01|1' "$EX_T/ver1.txt" \
+  && grep -q 'gost 已锁定 v0.1.0，最新 v0.3.0' "$EX_T/ver2.txt" \
+  && grep -q 'pinned_gost=v0.1.0' "$EX_T/ver3.txt" && grep -q 'update_gost=0' "$EX_T/ver3.txt" \
+  && extras_run versions gost | grep -q 'gost v0.3.0 .*最新 无本机包不可选' \
+  && extras_run versions gost | grep -q 'gost v0.1.0 .*已装.*已锁定' \
+  && ok "选版本多版本排序+锁定不催更" || bad "选版本多版本排序+锁定不催更"
+! extras_run install gost --confirm --version v0.3.0 >/dev/null 2>&1 \
+  && ! extras_run install gost --confirm --version v9.9.9 >/dev/null 2>&1 \
+  && grep -q 'data-pkg-version' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'extras-version-modal' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkgDowngradeConfirm' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'pkgDowngradeConfirm' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q 'pkgDowngradeConfirm' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "无本机包/不存在版本不装+选版本对话框四语" || bad "无本机包/不存在版本不装+选版本对话框四语"
+printf '[\n {"tag_name": "gost-slim-v0.1.0", "assets": [{"name": "gost-slim-%s", "size": 1048576}]},\n {"tag_name": "gost-slim-v0.2.0", "assets": [{"name": "gost-slim-%s", "size": 2097152}]}\n]\n' "$TARCH" "$TARCH" > "$EX_T/rel4.json"
+EXTRAS_RELEASES_FILE="$EX_T/rel4.json" extras_run check-updates >/dev/null
+extras_run install gost --confirm --version v0.2.0 >/dev/null 2>&1
+extras_run status > "$EX_T/ver4.txt"
+grep -q 'installed_gost=v0.2.0' "$EX_T/ver4.txt" && grep -q '^pinned_gost=$' "$EX_T/ver4.txt" \
+  && ok "换回最新版解除锁定" || bad "换回最新版解除锁定"
+printf 'gost\tv0.2.0\t2097152\n' > "$EX_T/state/extras-releases.tsv"
+extras_run status > "$EX_T/ver5.txt"
+grep -q 'latest_gost=v0.2.0' "$EX_T/ver5.txt" && grep -q 'versions_gost=v0.2.0|2048||1' "$EX_T/ver5.txt" \
+  && ok "旧缓存格式兼容（单行最新版）" || bad "旧缓存格式兼容"
+extras_run status > "$EX_T/lang.txt"
+[ "$(grep -c '^lang_[a-z0-9-]*=.' "$EX_T/lang.txt")" = 38 ] \
+  && grep -q '^lang_syncthing=Go$' "$EX_T/lang.txt" \
+  && grep -q '^lang_filebrowser=Go$' "$EX_T/lang.txt" \
+  && grep -q '^lang_minidlna=C$' "$EX_T/lang.txt" \
+  && grep -q '^lang_qbittorrent-nox=C++$' "$EX_T/lang.txt" \
+  && grep -q '^lang_tailscale=Go$' "$EX_T/lang.txt" \
+  && grep -q '^bin_transmission=transmission-daemon$' "$EX_T/lang.txt" \
+  && grep -q 'pkg-name' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkg-bin' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '.extras-table .act,#objects-list .act' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "软件包语言字段齐全（37组件+tailscale无空值）" || bad "软件包语言字段齐全"
 extras_run uninstall gost --confirm >/dev/null && [ ! -d "$EX_T/extrasdir/gost" ] \
   && ok "extras 删除组件" || bad "extras 删除组件"
 ! grep -q '预留 10MB' "$ROOT/tools/extras/extras.sh" "$ROOT/tools/clash-card/clash-card.sh" \
@@ -2689,7 +2731,8 @@ printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tinuse\t/data\tubi' \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
-  && grep -q 'data-arg2="extra"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-pkg-version' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-mode="extra"' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'bindToolOps(document.getElementById("status-cards"))' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extraMountFormatConfirm' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extraUsageUnknown' "$ROOT/tools/web-ui/www/lang/en.json" \

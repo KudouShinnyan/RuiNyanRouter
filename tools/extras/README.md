@@ -16,3 +16,14 @@ RuiNyanRouter-Extras 可选附加组件的按需拉取/删除入口，手动可�
 - Samba/Docker 这类大包不适合小闪存，不硬塞；
   文件共享优先固件已装服务（usb-share 卡），Extras 只带极小
   WebDAV/FileBrowser 类。
+- 自由选版本：检查更新缓存全部版本，安装/换版本对话框可选任意
+  已发布版本（默认最新版，单版本包也照常显示）；手动选非最新版
+  记锁定，更新检查显示「已锁定 x，最新 y」不再催更，换回最新版
+  或更新到最新解除锁定，卸载清锁定。RAM 开机恢复、扩展分区/data
+  都按锁定/所选版本装。没本机架构包的版本明说不可选。降级保留
+  配置，旧版可能不认新配置。通用启停的服务换版本时先停后拉起；
+  专属卡组件明说去对应页重启。包名旁小徽标是组件编程语言
+  （Go/C/C++/Rust，单一来源在 extras.sh，与 Extras 仓
+  components.json 的 language 字段一致，不是构建工具链）。
+  命令行：`extras.sh versions <组件>`、
+  `extras.sh install <组件> --confirm --version <版本>`。

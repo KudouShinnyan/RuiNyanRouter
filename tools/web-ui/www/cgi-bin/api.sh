@@ -1346,7 +1346,10 @@ case "$action" in
                     single-proxy:remove-node) set -- remove-node --confirm ;;
                     single-proxy:start) set -- start --confirm ;;
                     extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
-                    extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; extra|extra:*) set -- install "$a1" --confirm --mode "$a2" ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
+                    extras:install) case "$a2" in ram) _mode=ram ;; extra|extra:*) _mode="$a2" ;; *) _mode=flash ;; esac
+                        # arg3=指定版本（选版本对话框/更新按钮带），空=最新版；版本格式 extras.sh 校验
+                        if [ -n "$a3" ]; then set -- install "$a1" --confirm --mode "$_mode" --version "$a3"
+                        else set -- install "$a1" --confirm --mode "$_mode"; fi ;;
                     extra-storage:probe|extra-storage:status) set -- probe ;;
                     extra-storage:mount) case "$a2" in confirm-format) set -- mount "$a1" --confirm --confirm-format ;; confirm-data) set -- mount "$a1" --confirm --confirm-data ;; *) set -- mount "$a1" --confirm ;; esac ;;
                     extra-storage:unmount) set -- unmount "$a1" --confirm ;;
