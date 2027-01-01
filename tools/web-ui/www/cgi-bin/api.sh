@@ -1446,7 +1446,10 @@ case "$action" in
                     opkg:enable|opkg:disable|opkg:list-installed|opkg:list-installed-detail) set -- "$top" ;;
                     opkg:update) set -- update "$a1" ;;
                     opkg:search) set -- search "$a1" ;;
-                    opkg:info|opkg:compat|opkg:install|opkg:upgrade) set -- "$top" "$a1" ;;
+                    opkg:info|opkg:compat|opkg:upgrade) set -- "$top" "$a1" ;;
+                    opkg:install) set -- install "$a1" "$a2" "$a3" ;;
+                    opkg:conflict) set -- conflict "$a1" "$a2" ;;
+                    opkg:roots) set -- roots ;;
                     opkg:remove) set -- remove "$a1" "$a2" "$a3" ;;
                     opkg:orphans) set -- orphans ;;
                     opkg:orphans-clean) set -- orphans-clean --confirm ;;

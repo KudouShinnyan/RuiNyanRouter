@@ -1170,5 +1170,7 @@
  "opkgHasUpdate": "更新 {ver}",
  "opkgDeps": "依存関係",
  "opkgFiles": "ファイル一覧",
- "opkgFilesMore": "全 {n} 件、先頭100件"
+ "opkgFilesMore": "全 {n} 件、先頭100件",
+ "fieldOpkgRoot": "インストール先ルート (data/extra-<分区>/ram)",
+ "opkgConflictConfirm": "{msg}。それでも入れますか？"
 }

@@ -21,3 +21,5 @@ enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
 卸载后自动列孤儿依赖（自动装的、没包依赖的；没标自动装的当手动包、libc 等系统包保护，不误删），网页「孤儿依赖」看名单、「清理孤儿依赖」确认后清；命令行 `opkg.sh orphans` / `opkg.sh orphans-clean --confirm`。
 卸载弹窗两个勾选：同时清理孤儿依赖（`--autoremove`）、清空配置（conffiles，默认保留配置勾了才清）；命令行 `opkg.sh remove <包> [--autoremove] [--purge-conffiles]`。
 已装对话框可按名字/大小/有更新优先排序，行内显大小与新版本；使用弹窗显大小、更新、依赖与文件清单（前 100），不挤主卡。
+
+多分区多根：每包选根（data / extra-<分区名> / ram），依赖跨根复用只认各根 status 账本；同包已在别的根装时网页弹冲突确认。opkg 本体 patch 在 Extras 仓 `components/opkg/patches/`，Actions 拉上游编译时打。

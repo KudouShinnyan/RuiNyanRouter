@@ -1176,5 +1176,7 @@
  "opkgHasUpdate": "Update {ver}",
  "opkgDeps": "Depends",
  "opkgFiles": "Files",
- "opkgFilesMore": "{n} files, first 100 shown"
+ "opkgFilesMore": "{n} files, first 100 shown",
+ "fieldOpkgRoot": "Install root (data/extra-<part>/ram)",
+ "opkgConflictConfirm": "{msg}. Install anyway?"
 }

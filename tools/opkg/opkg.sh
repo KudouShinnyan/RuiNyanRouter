@@ -9,6 +9,27 @@ CONFIG_DIR="${RUINYAN_ROUTER_CONFIG:-/data/ruinyan-router/config}"
 CONF="$CONFIG_DIR/$TOOL.conf"
 DATA_DIR="${OPKG_DIR:-$CONFIG_DIR/extras/opkg}"
 ROOT="$DATA_DIR/root"
+INSTALL_DIR="$(cd "$CONFIG_DIR/.." 2>/dev/null && pwd || echo /data/ruinyan-router)"
+# 多根：data(/data) + extra-<分区>(已挂扩展分区) + ram(/tmp)。每包选根，
+# 依赖跨根复用只认各根 usr/lib/opkg/status 账本，不看文件在不在。
+roots_list() { # name<TAB>path
+    printf 'data\t%s\n' "$ROOT"
+    for d in "$INSTALL_DIR"/extra/*/; do
+        [ -d "$d" ] || continue
+        mp="${d%/}"
+        grep -q " $mp " /proc/mounts 2>/dev/null || continue
+        printf 'extra-%s\t%s\n' "$(basename "$mp")" "$mp/ruinyan-router/opkg-root"
+    done
+    printf 'ram\t%s\n' "/tmp/ruinyan-opkg-root"
+}
+root_path() { roots_list | awk -F '\t' -v n="$1" '$1==n{print $2;exit}'; }
+pkg_root_name() { # 包在哪个根的账本里
+    roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+        [ -f "$rp/usr/lib/opkg/status" ] && grep -qx "Package: $1" "$rp/usr/lib/opkg/status" && { printf '%s\n' "$rn"; break; }
+    done
+}
+set_root_for_pkg() { rn="$(pkg_root_name "$1")"; [ -n "$rn" ] && ROOT="$(root_path "$rn")"; }
+all_status() { roots_list | while IFS="$(printf '\t')" read -r rn rp; do [ -f "$rp/usr/lib/opkg/status" ] && cat "$rp/usr/lib/opkg/status"; echo; done; }
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 cfg_get() { kv_get "$CONF" "$1" "$2"; }
@@ -56,10 +77,12 @@ mirror_base() {
 mirror_valid() { case "$1" in official|tuna|bfsu|ustc|aliyun|nju|sjtu) return 0 ;; *) return 1 ;; esac; }
 ensure_conf() {
     mkdir -p "$ROOT/etc" "$ROOT/usr/lib/opkg/lists" "$ROOT/tmp" "$DATA_DIR"
+    roots_list | while IFS="$(printf '\t')" read -r rn rp; do mkdir -p "$rp/etc" "$rp/usr/lib/opkg/info" 2>/dev/null; done
     rel="$(cfg_get release 24.10.2)"; arch="$(feed_arch)"; tgt="$(target_path)"
     base="$(mirror_base)/releases/$rel"
     {
-        echo "dest root $ROOT"; echo "dest ram $ROOT/tmp"
+        roots_list | while IFS="$(printf '\t')" read -r rn rp; do echo "dest $rn $rp"; done
+        echo "dest root $ROOT"
         echo "lists_dir ext $ROOT/usr/lib/opkg/lists"
         echo "option overlay_root $ROOT"; echo "option check_signature 0"
         echo "arch all 1"; echo "arch noarch 1"; echo "arch $arch 10"
@@ -120,7 +143,13 @@ compat() {
 SVC_REG="$DATA_DIR/services.enabled"
 SVC_RUN="$DATA_DIR/run"
 svc_valid() { case "$1" in ''|*[!A-Za-z0-9_.-]*|.*) return 1;; esac; [ "${#1}" -le 64 ]; }
-svc_file() { printf '%s/etc/init.d/%s\n' "$ROOT" "$1"; }
+svc_file() {
+    if [ -f "$ROOT/etc/init.d/$1" ]; then printf '%s/etc/init.d/%s\n' "$ROOT" "$1"; return; fi
+    roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+        [ -f "$rp/etc/init.d/$1" ] && { printf '%s/etc/init.d/%s\n' "$rp" "$1"; break; }
+    done
+    printf '%s/etc/init.d/%s\n' "$ROOT" "$1"
+}
 svc_start_order() { v="$(sed -n 's/^START=//p' "$(svc_file "$1")" 2>/dev/null | tail -1 | tr -dc '0-9')"; echo "${v:-99}"; }
 svc_stop_order() { v="$(sed -n 's/^STOP=//p' "$(svc_file "$1")" 2>/dev/null | tail -1 | tr -dc '0-9')"; echo "${v:-10}"; }
 svc_enabled() { [ -f "$SVC_REG" ] && grep -qx "$1" "$SVC_REG"; }
@@ -336,7 +365,7 @@ use_status_has() {
     awk -v p="$1" '/^Package:[ \t]*/ { v=$0; sub(/^Package:[ \t]*/,"",v); if (v==p) f=1 }
         END { exit(f?0:1) }' "$ROOT/usr/lib/opkg/status"
 }
-use_pkg_check() {
+use_pkg_check() { set_root_for_pkg "$1";
     svc_valid "$1" || { echo "包名不合法：$1" >&2; return 2; }
     if [ -f "$(use_list_file "$1")" ] || use_status_has "$1"; then return 0; fi
     echo "包 $1 没装（独立目录里查不到），先装了再用。" >&2; return 1
@@ -814,12 +843,11 @@ use_log() {
 # 孤儿依赖：Auto-Installed 且不被任何手动包(传递)依赖的包。
 # 没标 Auto-Installed 的一律当手动装的根，不误删；libc 等预置/系统包保护。
 pkg_field() { # pkg_field <pkg> <字段>：status 里取
-    awk -v pkg="$1" -v fld="$2:" '$0=="Package: "pkg{f=1;next} /^Package: /{f=0} f&&index($0,fld)==1{sub("^"fld" ","");print;exit}' "$ROOT/usr/lib/opkg/status" 2>/dev/null
+    all_status | awk -v pkg="$1" -v fld="$2:" '$0=="Package: "pkg{f=1;next} /^Package: /{f=0} f&&index($0,fld)==1{sub("^"fld" ","");print;exit}' 
 }
 pkg_newver() { run_opkg list-upgradable 2>/dev/null | awk -v p="$1" '$1==p{print $NF;exit}'; }
 orphan_list() {
-    st="$ROOT/usr/lib/opkg/status"; [ -f "$st" ] || return 0
-    awk '
+    all_status | awk '
       function flush(){ if(pkg!=""){n++; name[n]=pkg; dep[pkg]=deps; auto[pkg]=isauto; ess[pkg]=isess} pkg="";deps="";isauto=0;isess=0 }
       /^Package: /{flush(); pkg=$2}
       /^Depends: /{sub(/^Depends: /,""); deps=$0}
@@ -834,7 +862,7 @@ orphan_list() {
             if(d!="" && (d in dep) && !need[d]){need[d]=1; changed=1}}}}
         for(i=1;i<=n;i++){p=name[i];
           if(auto[p] && !ess[p] && p!="libc" && !need[p]) print p}}
-    ' "$st"
+    '
 }
 orphans_clean() {
     list="$(orphan_list)"
@@ -879,26 +907,47 @@ case "${1:-status}" in
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
-    list-installed-detail) # TSV: 包名 版本 有服务 运行中 开机自启（网页对话框列表用）
+    list-installed-detail) # TSV: 包名 版本 服务 运行 自启 大小 新版本 根
         upg="$(run_opkg list-upgradable 2>/dev/null)"
-        run_opkg list-installed 2>/dev/null | while IFS= read -r line; do
-            pkg="${line%% - *}"; ver="${line#* - }"; [ "$ver" = "$line" ] && ver=""
-            svc=0; run=0; boot=0
-            [ -f "$(svc_file "$pkg")" ] && svc=1
-            svc_running "$pkg" && run=1
-            svc_enabled "$pkg" && boot=1
-            size="$(pkg_field "$pkg" Installed-Size)"
-            newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver"
+        roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+            [ -f "$rp/usr/lib/opkg/status" ] || continue
+            awk '/^Package: /{pkg=$2} /^Version: /{ver=$2} /^Installed-Size: /{size=$2} /^$/{if(pkg!="")printf "%s\t%s\t%s\n",pkg,ver,size; pkg="";ver="";size=""} END{if(pkg!="")printf "%s\t%s\t%s\n",pkg,ver,size}' "$rp/usr/lib/opkg/status" | while IFS="$(printf '\t')" read -r pkg ver size; do
+                svc=0; run=0; boot=0
+                [ -f "$rp/etc/init.d/$pkg" ] && svc=1
+                svc_running "$pkg" && run=1
+                svc_enabled "$pkg" && boot=1
+                newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
+                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn"
+            done
         done ;;
+    roots) roots_list ;;
+    conflict) # conflict <包> <根>：同包已在别的根/依赖已在别的根
+        pkg="${2:?}"; want="${3:-data}"; cur="$(pkg_root_name "$pkg")"
+        if [ -n "$cur" ] && [ "$cur" != "$want" ]; then echo "conflict=same-pkg $pkg 已装在 $cur 根，装到 $want 会有两份"; exit 3; fi
+        deps="$(run_opkg info "$pkg" 2>/dev/null | sed -n 's/^Depends: //p' | head -1 | tr ',' ' ')"
+        for d in $deps; do d="${d%%(*}"; rn="$(pkg_root_name "$d")"
+            [ -n "$rn" ] && [ "$rn" != "$want" ] && echo "reuse=$d@$rn（依赖已在 $rn 根，跨根复用不重装）"
+        done
+        echo "conflict=none" ;;
     info) run_opkg info "${2:?用法: info <包名>}" ;;
     compat) compat "${2:?用法: compat <包名>}" ;;
     install)
         is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }
-        pkg="${2:?用法: install <包名>}"
+        pkg="${2:?用法: install <包名> [根] [--force-builtin] [--force-conflict]}"
+        dest="data"; force_builtin=0; force_conflict=0
+        for a in "${3:-}" "${4:-}" "${5:-}"; do case "$a" in
+            "") ;; --force-builtin) force_builtin=1 ;; --force-conflict) force_conflict=1 ;;
+            *) dest="$a" ;; esac; done
+        [ -n "$(root_path "$dest")" ] || { echo "根不认：$dest（opkg.sh roots 看可选根）" >&2; exit 2; }
+        if [ "$force_conflict" != 1 ]; then
+            cur="$(pkg_root_name "$pkg")"
+            if [ -n "$cur" ] && [ "$cur" != "$dest" ]; then
+                echo "conflict=same-pkg $pkg 已装在 $cur 根，装到 $dest 会有两份。确认要装加 --force-conflict。" >&2; exit 3
+            fi
+        fi
         # 撞自带命令拦下：系统已有同名命令（如 curl）不用再装一份占闪存；
         # 只查系统 PATH（不算 opkg 独立目录/shim），真要装全功能版加 --force-builtin
-        if [ "${3:-}" != "--force-builtin" ]; then
+        if [ "$force_builtin" != 1 ]; then
             sysbin=""
             for d in /usr/bin /usr/sbin /bin /sbin; do
                 [ -x "$d/$pkg" ] && { sysbin="$d/$pkg"; break; }
@@ -910,7 +959,7 @@ case "${1:-status}" in
         fi
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac
-        run_opkg install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
+        run_opkg -d "$dest" install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
     remove) # remove <包> [--autoremove] [--purge-conffiles] 默认保留配置
         is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }
         pkg="${2:?用法: remove <包名> [--autoremove] [--purge-conffiles]}"; shift 2
@@ -921,6 +970,7 @@ case "${1:-status}" in
             --purge-conffiles) purge=1 ;;
             *) echo "未知参数：$a（--autoremove|--purge-conffiles）" >&2; exit 2 ;;
         esac; done
+        set_root_for_pkg "$pkg"
         conffiles=""
         [ "$purge" = 1 ] && [ -f "$ROOT/usr/lib/opkg/info/$pkg.conffiles" ] && conffiles="$(cat "$ROOT/usr/lib/opkg/info/$pkg.conffiles")"
         [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg"

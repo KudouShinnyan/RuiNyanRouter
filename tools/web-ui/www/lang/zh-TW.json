@@ -1170,5 +1170,7 @@
  "opkgHasUpdate": "有更新 {ver}",
  "opkgDeps": "依賴",
  "opkgFiles": "檔案清單",
- "opkgFilesMore": "共 {n} 個檔案，只列前 100"
+ "opkgFilesMore": "共 {n} 個檔案，只列前 100",
+ "fieldOpkgRoot": "裝到哪個根（data/extra-分區名/ram）",
+ "opkgConflictConfirm": "{msg}。還要裝嗎？"
 }
