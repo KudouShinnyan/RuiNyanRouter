@@ -308,7 +308,7 @@ home_host_json_cached() { # 地址展示缓存300秒先回旧值后台刷新（c
 # （device-watch/device-control/wol 在设备列表卡工具栏、log-center/cert-manager/
 # traffic-insight/update-sentinel/config-backup 并入主卡、notify-center 在提醒通道卡）；
 # opkg/fail2ban 此前漏登记（opkg 操作被判未知工具、fail2ban 工具页不露卡），一并补齐。
-TOOL_IDS="device-watch device-control wol topology parental-control presence mac-filter lan-sentinel wifi-qr connections traffic-stats traffic-insight net-monitor net-diag channel-scan ddns dns-record port-forward guest-ssid wifi-schedule dns-filter boost qos store-accel udp-relay exposure-audit vpn-client guest-portal wan-import clash-card single-proxy extras file-manager file-share backup-manager config-backup storage-clean usb-share git-sync cloud-sync config-rollback migrate pxe genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest opkg cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt firmware-api router-ssh firmware-update update-sentinel firmware-ssh-check notify-center"
+TOOL_IDS="device-watch device-control wol topology parental-control presence mac-filter lan-sentinel wifi-qr connections traffic-stats traffic-insight net-monitor net-diag channel-scan ddns dns-record port-forward guest-ssid wifi-schedule dns-filter boost qos store-accel udp-relay exposure-audit vpn-client guest-portal wan-import clash-card single-proxy extras file-manager file-share backup-manager config-backup storage-clean usb-share git-sync cloud-sync config-rollback migrate pxe genshin-helper starrail-helper zzz-helper bh3-helper wos-redeem wjdr-redeem subscribe-watch stock-watch log-viewer log-center task-manager speedtest opkg cron-manager autostart ssh-client shell-shortcuts family-home service-watchdog temp-alert power-notify scheduled-reboot led-control custom-scripts acme cert-manager fail2ban firmware-plus mqtt firmware-api router-ssh firmware-update update-sentinel firmware-ssh-check notify-center extra-storage"
 page_tool_ids() { # 分标签懒加载：只跑本页工具 status，不全量70个
     case "$1" in
         devices) echo "extras device-watch device-control wol topology parental-control presence mac-filter lan-sentinel" ;;
@@ -336,7 +336,7 @@ tool_kind() { # 三类审计（2026-12-31）：manual=纯手动点按钮执行�
     # switch=真常驻服务（代理内核/中继/broker/快传），启用才拉起守护，保留开关；
     # special=单独状态。新增工具按此归类，别默认塞进 switch。
     case "$1" in
-        wol|wifi-qr|net-diag|topology|log-viewer|connections|cron-manager|file-manager|migrate|storage-clean|task-manager|family-home) echo manual ;;
+        wol|wifi-qr|net-diag|topology|log-viewer|connections|cron-manager|file-manager|migrate|storage-clean|task-manager|family-home|extra-storage) echo manual ;;
         clash-card|single-proxy|udp-relay|mqtt|file-share) echo switch ;;
         router-ssh|web-ui) echo special ;;
         *) echo hybrid ;;
@@ -771,6 +771,16 @@ wifi_overview_json() {
               (val[s SUBSEP "hidden"]=="1"?"true":"false"),
               (val[s SUBSEP "disabled"]=="1"?"true":"false") } }'
 }
+extra_storage_json() { # 扩展空间候选/已挂分区（probe quick，不全扫内容，首页闪存区用）
+    _es="$(tool_script extra-storage)"
+    [ -n "$_es" ] || { printf '[]'; return; }
+    run_with_timeout 5 sh "$_es" probe quick 2>/dev/null | awk -F'\t' '
+      $4=="candidate" || $4=="mounted" {
+        gsub(/"/,"",$1); gsub(/"/,"",$5); gsub(/"/,"",$6)
+        printf "%s{\"name\":\"%s\",\"size_kb\":%d,\"state\":\"%s\",\"mountpoint\":\"%s\",\"content\":\"%s\",\"autostart\":%s,\"avail_kb\":%s}",
+          (n++?",":""), $1, $3, $4, $5, $6, ($7=="1"?"true":"false"), ($8~/^[0-9]+$/?$8:"null") }
+      BEGIN{printf "["} END{printf "]"}'
+}
 usb_storage_json() {
     [ -f "$MOUNTS_FILE" ] || { printf ''; return; }
     awk '$2 ~ /^\/(mnt|media|usb)(\/|$)/ || $1 ~ /^\/dev\/sd/ {print $1, $2}' \
@@ -989,10 +999,10 @@ case "$action" in
                 _off="$(cat "$_sd/offline" 2>/dev/null)"
                 rm -rf "$_sd"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s]}\n' \
+                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s],"extra_storage":%s}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
                     "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" \
-                    "$_net" "$devices" "$_off"
+                    "$_net" "$devices" "$_off" "$(extra_storage_json)"
                 ;;
             tools)
                 _page="$(param page)"
@@ -1059,7 +1069,7 @@ case "$action" in
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear|\
-                    opkg:use-conf-set|opkg:use-run)
+                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
@@ -1258,7 +1268,13 @@ case "$action" in
                     single-proxy:remove-node) set -- remove-node --confirm ;;
                     single-proxy:start) set -- start --confirm ;;
                     extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
-                    extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
+                    extras:install) case "$a2" in ram) set -- install "$a1" --confirm --mode ram ;; extra|extra:*) set -- install "$a1" --confirm --mode "$a2" ;; *) set -- install "$a1" --confirm --mode flash ;; esac ;;
+                    extra-storage:probe|extra-storage:status) set -- probe ;;
+                    extra-storage:mount) case "$a2" in confirm-format) set -- mount "$a1" --confirm --confirm-format ;; confirm-data) set -- mount "$a1" --confirm --confirm-data ;; *) set -- mount "$a1" --confirm ;; esac ;;
+                    extra-storage:unmount) set -- unmount "$a1" --confirm ;;
+                    extra-storage:autostart-on) set -- autostart "$a1" on ;;
+                    extra-storage:autostart-off) set -- autostart "$a1" off ;;
+                    extra-storage:set-target) set -- set-target "$a1" "$a2" ;;
                     extras:uninstall) case "$a2" in purge) set -- uninstall "$a1" --confirm --purge-config --confirm-purge-config ;; *) set -- uninstall "$a1" --confirm ;; esac ;;
                     extras:use-start|extras:use-stop|extras:use-status|extras:use-run) set -- "$top" "$a1" ;;
                     git-sync:enable|git-sync:disable|git-sync:preview|git-sync:push|git-sync:pull-preview|\

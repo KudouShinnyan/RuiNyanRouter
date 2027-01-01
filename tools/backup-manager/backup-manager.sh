@@ -19,17 +19,23 @@ is_enabled() { [ "$(kv_get "$CONF" enabled 0)" = "1" ]; }
 keep_n() { k="$(kv_get "$CONF" keep 5)"; case "$k" in ''|*[!0-9]*|0) k=5;; esac; echo "$k"; }
 
 # 全部备份条目（新到旧）：backup-pre-* 目录 + backup/*.tar.gz
+extra_backup_dir() { # 扩展分区备份目录（设了且已挂才有，没挂回退 /data）
+  es="$SELF_DIR/../extra-storage/extra-storage.sh"
+  [ -f "$es" ] && RUINYAN_INSTALL_DIR="$ROOT" sh "$es" target-dir backup 2>/dev/null
+}
 entries() {
-  ls -dt "$DATA_ROOT"/backup-pre-* "$DATA_ROOT"/backup/*.tar.gz 2>/dev/null
+  eb="$(extra_backup_dir)"
+  ls -dt "$DATA_ROOT"/backup-pre-* "$DATA_ROOT"/backup/*.tar.gz ${eb:+"$eb"/*.tar.gz} 2>/dev/null
 }
 entry_name() { # 对外名字：目录用 basename，tar 包用 backup/<名> 区分
-  case "$1" in "$DATA_ROOT"/backup/*) echo "backup/${1##*/}";; *) echo "${1##*/}";; esac
+  case "$1" in "$DATA_ROOT"/backup/*) echo "backup/${1##*/}";; */extra/*/backup/*) echo "extra-backup/${1##*/}";; *) echo "${1##*/}";; esac
 }
 resolve() { # resolve <名字> -> 路径；只认白名单形态，防穿越
   case "$1" in
     backup-pre-*[!A-Za-z0-9._-]*|backup-pre-..*|backup/*[!A-Za-z0-9._/-]*|*..*) return 1;;
     backup-pre-*) p="$DATA_ROOT/$1";;
     backup/*.tar.gz) p="$DATA_ROOT/$1";;
+    extra-backup/*.tar.gz) eb="$(extra_backup_dir)"; [ -n "$eb" ] || return 1; p="$eb/${1#extra-backup/}";;
     *) return 1;;
   esac
   [ -e "$p" ] || return 1
@@ -131,7 +137,8 @@ cmd_restore() { # restore <名字> [--dry-run|--confirm]
 cmd_create() { # create [名字]：手动备份，复用 config-backup 打包（不重复实现）
   cb="$SELF_DIR/../config-backup/config-backup.sh"
   [ -f "$cb" ] || { echo "找不到 config-backup，手动备份不可用" >&2; exit 1; }
-  RUINYAN_BACKUP_DIR="$DATA_ROOT/backup" sh "$cb" backup "${1:-}"
+  eb="$(extra_backup_dir)"
+  RUINYAN_BACKUP_DIR="${eb:-$DATA_ROOT/backup}" sh "$cb" backup "${1:-}"
 }
 
 cmd="${1:-status}"; shift 2>/dev/null || true

@@ -2658,6 +2658,42 @@ printf '%s' "$out" | grep -q 'enabled=0' && printf '%s' "$out" | grep -q 'bin=mi
   && grep -q '"tool-opkg"' "$ROOT/tools/web-ui/www/lang/en.json" \
   && ok "opkg 卡默认关/没装明说/登记" || bad "opkg 卡"
 rm -rf "$OPKG_T"
+# 扩展空间：假 mtd 探测（系统分区/tmpfs 排除、overlay 有 UBI 数据、data 空）、
+# 有数据不确认不挂、opkg 撞自带拦下、软件包三档接线
+ES_T="$(mktemp -d)"; mkdir -p "$ES_T/dev" "$ES_T/root/config"
+cat > "$ES_T/mtd" <<'EOF'
+dev:    size   erasesize  name
+mtd0: 08000000 00020000 "spi0.0"
+mtd1: 00100000 00020000 "BL2"
+mtd8: 02200000 00020000 "ubi"
+mtd9: 02200000 00020000 "ubi1"
+mtd10: 02000000 00020000 "overlay"
+mtd11: 00c00000 00020000 "data"
+mtd12: 00040000 00020000 "KF"
+EOF
+printf 'ubi1:cfg /data ubifs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\nnone /etc ramfs rw 0 0\n' > "$ES_T/mounts"
+printf 'UBI#junk' > "$ES_T/dev/mtdblock10"
+python3 -c "import sys; open(sys.argv[1],'wb').write(b'\\xff'*131072)" "$ES_T/dev/mtdblock11"
+es_run(){ MTD_FILE="$ES_T/mtd" MOUNTS_FILE="$ES_T/mounts" EXTRA_STORAGE_DEV_DIR="$ES_T/dev" RUINYAN_INSTALL_DIR="$ES_T/root" sh "$ROOT/tools/extra-storage/extra-storage.sh" "$@"; }
+out="$(es_run probe)"
+printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tcandidate\t\tubi' \
+  && printf '%s' "$out" | grep -qP '^data\tmtd11\t12288\tcandidate\t\tempty' \
+  && printf '%s' "$out" | grep -qP '^ubi1\t.*\tsystem' \
+  && ! es_run mount overlay --confirm >/dev/null 2>&1 \
+  && ! es_run mount data --confirm >/dev/null 2>&1 \
+  && grep -q 'extra-storage:mount' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'flashCard' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'data-arg2="extra"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'extra|extra:\*)' "$ROOT/tools/extras/extras.sh" \
+  && ok "扩展空间探测/确认门卫/三档接线" || bad "扩展空间"
+rm -rf "$ES_T"
+# opkg 撞自带：系统有 curl 就拦（本机没 curl 时跳过判定只查接线）
+grep -q 'force-builtin' "$ROOT/tools/opkg/opkg.sh" \
+  && grep -q '系统自带已有' "$ROOT/tools/opkg/opkg.sh" \
+  && ok "opkg 撞自带命令拦下接线" || bad "opkg 撞自带"
 python3 - "$ROOT/tools/web-ui/www/index.html" <<'PYEOF' && ok "提醒默认折叠/关于到底/各页重排" || bad "折叠排序"
 import sys
 s=open(sys.argv[1]).read()
@@ -2687,7 +2723,8 @@ expected={
  "config":["firmware-api","router-ssh","firmware-update","firmware-ssh-check"]}
 assert pages==expected, pages
 hidden={"device-watch","device-control","wol","log-center","cert-manager",
- "traffic-insight","update-sentinel","notify-center","config-backup"}
+ "traffic-insight","update-sentinel","notify-center","config-backup",
+ "extra-storage"}  # 扩展空间在首页闪存区，不单独出卡
 fn=re.search(r'page_tool_ids\(\) \{.*?^\}',api,re.S|re.M).group(0)
 api_pages={pm.group(1):pm.group(2).split() for pm in re.finditer(r'(\w+)\) echo "([^"]*)"',fn)}
 for page,ids in expected.items():

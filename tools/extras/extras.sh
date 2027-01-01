@@ -38,10 +38,11 @@ usage() { cat <<EOF
   enable|disable         开关本卡（默认关）
   list                   组件清单（已装/未装/最新版/有无更新，读缓存）
   check-updates          查 Extras Releases 最新版并缓存（列表显示更新）
-  install <组件> --confirm [--mode flash|ram] [--to external:<目录>]
+  install <组件> --confirm [--mode flash|extra[:<分区>]|ram] [--to external:<目录>]
                          按需拉取（镜像优先+sha256）；flash 装 /data 重启还在，
-                         ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件），
-                         闪存不够时用 ram；切换模式自动清理旧位置
+                         extra 装已挂载的扩展分区（首页闪存区挂载，没挂明说），
+                         ram 装 /tmp 每次开机重新下载校验（配置仍存闪存小文件）；
+                         三档都保留，切换模式自动清理旧位置
   boot                   开机恢复：ram 模式组件重新下载校验，失败明说不假装运行
   uninstall <组件> --confirm [--purge-config --confirm-purge-config]
                          删除组件（闪存/RAM 都一样）；默认保留配置，
@@ -188,7 +189,7 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     confirm=0; to="flash"
     for a in "$@"; do case "$a" in
         --confirm) confirm=1 ;; --to|--mode) ;;
-        flash) to="flash" ;; ram|memory) to="ram" ;; external:*) to="$a" ;;
+        flash) to="flash" ;; ram|memory) to="ram" ;; extra|extra:*) to="$a" ;; external:*) to="$a" ;;
         *) echo "install 不认参数：$a" >&2; return 2 ;;
     esac; done
     [ "$confirm" = 1 ] || { echo "install 要 --confirm（下载并安装 $comp）。" >&2; return 2; }
@@ -197,6 +198,16 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     case "$to" in
         flash) base="$EXTRAS_DIR" ;;
         ram) base="/tmp/extras"; echo "RAM 模式装 /tmp/extras：每次开机重新下载校验，配置仍存闪存。" ;;
+        extra|extra:*)
+            # 扩展分区：找 extra-storage 已挂的分区（指定名或第一个），没挂明说去首页挂
+            es="$(dirname "$0")/../extra-storage/extra-storage.sh"
+            want="${to#extra}"; want="${want#:}"
+            base=""
+            if [ -f "$es" ]; then
+                base="$(sh "$es" probe quick 2>/dev/null | awk -F'\t' -v w="$want" '$4=="mounted" && (w=="" || $1==w) {print $5"/extras"; exit}')"
+            fi
+            [ -n "$base" ] || { echo "扩展分区还没挂${want:+（$want）}：去首页闪存区点「扩展空间」挂载后再装，或改装 /data / RAM。" >&2; return 1; }
+            echo "扩展分区模式装 $base：重启靠开机自动挂登记（首页可开），配置仍存 /data。" ;;
         external:*) base="${to#external:}"; [ -d "$base" ] || { echo "外存目录不存在：$base" >&2; return 1; } ;;
     esac
     mkdir -p "$base" 2>/dev/null || { echo "建不了目录 $base" >&2; return 1; }
@@ -215,7 +226,7 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     got="$(sha256_of "$tmpd/$asset")"
     if [ -z "$want" ] || [ "$want" != "$got" ]; then
         rm -rf "$tmpd"; echo "sha256 校验不过，没安装。" >&2; return 1; fi
-    if [ "$to" = "flash" ] && ! flash_fits "$base" "$(asset_kb "$tmpd/$asset")"; then
+    if [ "$to" != "ram" ] && ! flash_fits "$base" "$(asset_kb "$tmpd/$asset")"; then
         rm -rf "$tmpd"; return 1; fi
     dest="$base/$comp"; mkdir -p "$dest"
     case "$asset" in
@@ -224,11 +235,11 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
              || { rm -rf "$tmpd"; echo "安装失败。" >&2; return 1; } ;;
     esac
     rm -rf "$tmpd"
-    # 切换模式清理旧位置
-    case "$to" in
-        flash) rm -rf "/tmp/extras/$comp" ;;
-        ram) rm -rf "$EXTRAS_DIR/$comp" ;;
-    esac
+    # 切换模式清理旧位置（旧目录在已知根下才删，不乱删）
+    old_dir="$(cfg_get "dir_$comp" '')"
+    if [ -n "$old_dir" ] && [ "$old_dir" != "$dest" ]; then
+        case "$old_dir" in "$EXTRAS_DIR"/*|/tmp/extras/*|*/extra/*/extras/*) rm -rf "$old_dir" ;; esac
+    fi
     cfg_set "installed_$comp" "$ver"
     cfg_set "mode_$comp" "$to"
     cfg_set "dir_$comp" "$dest"
@@ -247,7 +258,8 @@ do_uninstall() { comp="${1:-}"; shift 2>/dev/null || true
     if [ "$purge" = 1 ] && [ "$purge_confirm" != 1 ]; then
         echo "连配置一起删要再单独确认：加 --confirm-purge-config。" >&2; return 2; fi
     removed=0
-    for d in "$EXTRAS_DIR/$comp" "/tmp/extras/$comp"; do
+    for d in "$EXTRAS_DIR/$comp" "/tmp/extras/$comp" "$(cfg_get "dir_$comp" '')"; do
+        [ -n "$d" ] || continue
         [ -d "$d" ] && { rm -rf "$d"; removed=1; echo "已删 $d"; }
     done
     cfg_set "installed_$comp" ""; cfg_set "mode_$comp" ""; cfg_set "dir_$comp" ""

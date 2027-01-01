@@ -842,6 +842,18 @@ case "${1:-status}" in
     install)
         is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }
         pkg="${2:?用法: install <包名>}"
+        # 撞自带命令拦下：系统已有同名命令（如 curl）不用再装一份占闪存；
+        # 只查系统 PATH（不算 opkg 独立目录/shim），真要装全功能版加 --force-builtin
+        if [ "${3:-}" != "--force-builtin" ]; then
+            sysbin=""
+            for d in /usr/bin /usr/sbin /bin /sbin; do
+                [ -x "$d/$pkg" ] && { sysbin="$d/$pkg"; break; }
+            done
+            if [ -n "$sysbin" ]; then
+                echo "已拦下：系统自带已有 $pkg（$sysbin），不用装。真要装 OpenWrt 版（功能可能更全）走命令行 opkg.sh install $pkg --force-builtin。" >&2
+                exit 1
+            fi
+        fi
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac
         run_opkg install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;

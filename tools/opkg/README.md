@@ -8,6 +8,7 @@ telephony），架构按本机自动映射，可改 release/arch/target。
 镜像源可选官方/清华 TUNA/北外 BFSU/中科大 USTC/阿里云/南大 NJU/
 上交大 SJTU（卡片下拉切换并更新源，或 `opkg.sh set-mirror <名>`），
 路径与官方一致，默认官方。
+装前撞自带命令拦下明说（系统已有 curl 就不用再装一份，真要全功能版命令行加 `--force-builtin`）。
 兼容性自动判：kmod/kernel 依赖拦下、luci-* 明说界面用不了、
 其余可装；运行走系统 musl + 独立目录库（LD_LIBRARY_PATH）。
 已装包有 init 脚本的能通用启停，命令行程序直接跑独立目录里的。
