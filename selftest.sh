@@ -3382,5 +3382,27 @@ if(!tsReal({form:'none'})||!tsReal({form:'native'}))process.exit(1);
 NODEEOF
 else grep -q 'function tsPlaceholderHtml' tools/web-ui/www/index.html && ok "Tailscale 占位卡逻辑(无node只查函数在)" || bad "Tailscale 占位卡逻辑"; fi
 
+# 软件包显示名:全部包(含 tailscale)四语非空且不与二进制名完全相同
+if command -v node >/dev/null 2>&1; then node - <<'NODEEOF' && ok "软件包显示名四语齐全不重二进制名" || bad "软件包显示名"
+const fs=require('fs');
+const s=fs.readFileSync('tools/web-ui/www/index.html','utf8');
+const groups=eval(s.match(/const PKG_GROUPS=([\s\S]*?);\nconst PKG_PIN/)[1]);
+const comps=groups.flatMap(g=>g[1]);
+if(comps.length!==38)process.exit(1);
+const binMap={transmission:'transmission-daemon',frp:'frpc','shadowsocks-rust':'sslocal',smartmontools:'smartctl','wireguard-tools':'wg'};
+const zh={};for(const m of s.matchAll(/"pkgName-([\w-]+)":"([^"]*)"/g))zh[m[1]]=m[2];
+const langs={zh};
+for(const code of ['en','ja','zh-TW'])langs[code]=JSON.parse(fs.readFileSync('tools/web-ui/www/lang/'+code+'.json','utf8'));
+for(const c of comps){
+  const bin=binMap[c]||c;
+  for(const code of ['zh','en','ja','zh-TW']){
+    const name=code==='zh'?zh[c]:langs[code]['pkgName-'+c];
+    if(!name||name===bin||name===c){console.error(code,c,name);process.exit(1);}
+  }
+}
+if(!s.includes('function pkgDisplayName'))process.exit(1);
+NODEEOF
+else grep -q 'function pkgDisplayName' tools/web-ui/www/index.html && ok "软件包显示名(无node只查函数在)" || bad "软件包显示名"; fi
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
