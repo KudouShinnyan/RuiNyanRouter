@@ -1291,5 +1291,7 @@
  "mqttDispatchPreset": "調度預設",
  "mqttDispatchNote": "調度預設是給 RuiNyanBot 多帳號調度的現成配置（帳號＋主題前綴 ruinyan/dispatch），預設關；mosquitto 本身通用，不用調度不用開。",
  "mqttDispatchUser": "調度帳號",
- "mqttDispatchPrefix": "主題前綴"
+ "mqttDispatchPrefix": "主題前綴",
+ "mqttDispatchPass": "調度密碼",
+ "mqttPublicWarn": "警告：1883 已被轉發到公網，預設密碼是公開的，務必改調度密碼。"
 }

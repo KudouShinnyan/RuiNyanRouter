@@ -1297,5 +1297,7 @@
  "mqttDispatchPreset": "Dispatch preset",
  "mqttDispatchNote": "The dispatch preset is ready-made config for RuiNyanBot multi-account dispatch (account + topic prefix ruinyan/dispatch), off by default; mosquitto itself is generic.",
  "mqttDispatchUser": "Dispatch account",
- "mqttDispatchPrefix": "Topic prefix"
+ "mqttDispatchPrefix": "Topic prefix",
+ "mqttDispatchPass": "Dispatch password",
+ "mqttPublicWarn": "Warning: 1883 is forwarded to the public internet and the preset password is public; change the dispatch password."
 }

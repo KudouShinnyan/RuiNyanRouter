@@ -341,30 +341,26 @@ dispatch_preset_on(){
   # 抄作业照抄能用；改过就用改后的。密码每台自己随机生成。
   du="$(cfg_get dispatch_user ruinyan-dispatch)"
   dp="$(cfg_get dispatch_prefix ruinyan/dispatch)"
+  dpass="$(cfg_get dispatch_pass ruinyan)"
   cfg_set dispatch_prefix "$dp"
   cfg_set dispatch_user "$du"
   accounts_migrate
-  PRESET_CHANGED=0
-  if account_names | grep -qx "$du"; then
-    account_toggle "$du" 1
-  else
-    PRESET_CHANGED=1
-    pw="$(head -c 18 /dev/urandom | hexdump -v -e '1/1 "%02x"' 2>/dev/null)"
-    [ -n "$pw" ] || pw="$(date +%s)$$"
-    account_write "$du" "$pw" 1 || return 1
-  fi
+  # 定版预设密码 ruinyan（可编辑）：照抄能用；1883 只绑局域网+回环，
+  # 转发到公网时卡上警告改密码。已有账号同步成预设密码。
+  PRESET_CHANGED=1
+  account_write "$du" "$dpass" 1 || return 1
   accounts_sync_pass
   mkdir -p "$CONFIG_DIR"
   { echo "{"
     echo "  \"relay\": \"mqtt\","
     echo "  \"mqtt\": {\"enabled\": true, \"host\": \"<broker地址>\", \"port\": $(cfg_get port 1883),"
-    echo "    \"username\": \"$du\", \"password\": \"<账号列表里看>\","
+    echo "    \"username\": \"$du\", \"password\": \"$dpass\","
     echo "    \"prefix\": \"ruinyan/dispatch\"}"
     echo "}"
   } > "$CONFIG_DIR/mqtt-dispatch-preset.json"
   chmod 600 "$CONFIG_DIR/mqtt-dispatch-preset.json"
   cfg_set dispatch_preset 1
-  echo "调度预设已开：账号 $du、主题前缀 $dp，配置片段 $CONFIG_DIR/mqtt-dispatch-preset.json（密码在账号列表看）。"
+  echo "调度预设已开：账号 $du、主题前缀 $dp，配置片段 $CONFIG_DIR/mqtt-dispatch-preset.json（主题 $dp/#）。"
 }
 dispatch_preset_off(){
   cfg_set dispatch_preset 0
@@ -372,13 +368,14 @@ dispatch_preset_off(){
 }
 
 case "${1:-status}" in
-  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; bs="$(bin_source)"; echo "bin_source=$bs"; [ "$bs" = "system" ] && echo "system_usable=$(system_usable)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')"; echo "dispatch_preset=$(cfg_get dispatch_preset 0)"; echo "dispatch_prefix=$(cfg_get dispatch_prefix ruinyan/dispatch)"; echo "dispatch_user=$(cfg_get dispatch_user ruinyan-dispatch)";;
+  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; bs="$(bin_source)"; echo "bin_source=$bs"; [ "$bs" = "system" ] && echo "system_usable=$(system_usable)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')"; echo "dispatch_preset=$(cfg_get dispatch_preset 0)"; echo "dispatch_prefix=$(cfg_get dispatch_prefix ruinyan/dispatch)"; echo "dispatch_user=$(cfg_get dispatch_user ruinyan-dispatch)"; echo "dispatch_pass=$(cfg_get dispatch_pass ruinyan)"; echo "dispatch_public_warn=$(iptables -t nat -S 2>/dev/null | grep -q -- "--dport $(cfg_get port 1883)" && echo 1 || echo 0)";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;
   set) case "${2:-}" in
     port) cfg_set port "${3:-1883}"; echo ok;;
     dispatch-user) account_valid "${3:-}" || { echo "账号名不对" >&2; exit 2; }; cfg_set dispatch_user "$3"; echo ok;;
     dispatch-prefix) case "${3:-}" in ''|*[!A-Za-z0-9/_-]*) echo "主题前缀不对" >&2; exit 2;; esac; cfg_set dispatch_prefix "$3"; echo ok;;
+    dispatch-pass) [ -n "${3:-}" ] || { echo "密码不能为空" >&2; exit 2; }; cfg_set dispatch_pass "$3"; echo ok;;
     user) cfg_set user "${3:-}"; echo "用户名已设，再 set pass。";;
     pass) user="$(cfg_get user '')"; [ -n "$user" ] || { echo "先 set user" >&2; exit 1; }
       if [ -z "${3:-}" ]; then account_delete "$user" --confirm-empty && echo "该账号已删（其他账号保留）。"; account_restart; exit 0; fi

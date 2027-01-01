@@ -1244,6 +1244,7 @@ case "$action" in
                     mqtt:install-broker) set -- install-broker "${a1:-data}" ;;
                     mqtt:set-dispatch-user) set -- set dispatch-user "$a1" ;;
                     mqtt:set-dispatch-prefix) set -- set dispatch-prefix "$a1" ;;
+                    mqtt:set-dispatch-pass) set -- set dispatch-pass "$a1" ;;
                     mqtt:account-add) set -- "$top" "$a1" "$a2" ;;
                     mqtt:account-set) set -- "$top" "$a1" "$a2" "$(param arg3)" ;;
                     mqtt:account-enable|mqtt:account-disable) set -- "$top" "$a1" ;;
