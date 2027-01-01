@@ -546,7 +546,7 @@ use_parse_subs() { # use_parse_subs <命令名> <help文件> -> sub TSV（每命
                 printf "sub\t%s\t%s\t%s\n", cmd, order[i], d } }' "$2"
 }
 use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才算）
-    local pkg="$1" rel kind f
+    local pkg="$1" rel kind f svcname; svcname="$(use_svc_name "$pkg")"
     use_list_entries "$pkg" | while IFS= read -r rel; do
         kind=""
         case "$rel" in
@@ -555,6 +555,8 @@ use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才
                 case "${rel#etc/config/}" in */*) continue ;; *) kind=uci ;; esac ;;
             etc/"$pkg"/*|etc/"$pkg".d/*|etc/default/"$pkg"|etc/default/"$pkg".*)
                 kind=conf ;;
+            etc/"$svcname"/*|etc/"$svcname".d/*)
+                [ -n "$svcname" ] && kind=conf ;;
             etc/*.conf|etc/*.cfg|etc/*.ini|etc/*.yaml|etc/*.yml|etc/*.toml)
                 case "${rel#etc/}" in */*) continue ;; *) kind=conf ;; esac ;;
         esac
@@ -655,27 +657,101 @@ use_init_ports() { # init 脚本里明确形态的端口 -> 端口<TAB>init（�
                   low ~ /listen|bind|http|addr|-p[ \t]/) emit(num)
               s=substr(s,RSTART+RLENGTH) } }' "$f"
 }
+use_svc_name() { # 包文件清单里 etc/init.d/<名> 的服务名（可与包名不同，如 mosquitto-nossl->mosquitto）
+    use_list_entries "$1" | awk -F/ '$1=="etc" && $2=="init.d" && NF==3 && $3!="" {print $3; exit}'
+}
+use_managed_by() { # 工具托管的服务不双头启停：mosquitto 由 MQTT 工具管（启用着或实例在跑才算）
+    case "$1" in mosquitto|mosquitto-*) ;; *) return 0 ;; esac
+    if [ "$(sed -n 's/^enabled=//p' "$CONFIG_DIR/mqtt.conf" 2>/dev/null | tail -1)" = "1" ] \
+       || [ -f /tmp/ruinyan-router/mqtt.pid ]; then echo mqtt; fi
+}
+use_zh_desc() { # 已知包一句中文用途，未知不编（英文原文照旧展示）
+    case "$1" in
+        mosquitto|mosquitto-*) echo "MQTT 消息服务器：设备/程序之间发订阅消息" ;;
+        librt|libpthread|libstdcpp*|libgcc*) echo "基础运行库：别的程序依赖它，本身没界面" ;;
+        libc) echo "系统 C 库（musl）：几乎所有程序的基础依赖" ;;
+        jq) echo "JSON 处理工具：查改 JSON 数据" ;;
+        curl) echo "命令行下载/请求网址工具" ;;
+        wget*|uclient-fetch) echo "命令行下载工具" ;;
+        htop) echo "终端里看进程和资源占用" ;;
+        nano|vim*) echo "终端文本编辑器" ;;
+        iperf3) echo "测两台设备之间的网络速度" ;;
+        tcpdump) echo "抓包看网络流量" ;;
+        socat) echo "端口/串口转发工具" ;;
+        ttyd) echo "把终端开成网页" ;;
+        aria2*) echo "多协议下载器" ;;
+        nginx*) echo "网页服务器/反向代理" ;;
+        dnsmasq*) echo "DNS/DHCP 小服务器" ;;
+        openvpn*) echo "OpenVPN 隧道客户端/服务端" ;;
+        wireguard-tools|wg) echo "WireGuard 组网工具" ;;
+        git*) echo "版本管理工具" ;;
+        ffmpeg*) echo "音视频转码处理工具" ;;
+        smartmontools|smartctl) echo "看硬盘健康状态" ;;
+        hdparm) echo "看/调硬盘参数" ;;
+        python3*) echo "Python 解释器" ;;
+        node*) echo "Node.js 运行时" ;;
+        luci-*) echo "LuCI 网页界面包（本机没 LuCI，界面用不了）" ;;
+        kmod-*) echo "内核模块（绑本机内核）" ;;
+        *) echo "" ;;
+    esac
+}
+use_compat_judge() { # use_compat_judge <pkg> <deps> -> "<yes|partial|no>\t<原因>"：架构+依赖真判
+    local pkg="$1" deps="$2" arch want d missing=""
+    arch="$(pkg_field "$pkg" Architecture)"; want="$(feed_arch)"
+    case "$pkg" in kmod-*) printf 'no\t内核模块绑本机内核，装了也用不了\n'; return ;; esac
+    case " $deps " in *" kmod-"*|*" kernel "*|*" kernel,"*)
+        printf 'no\t依赖内核模块，本机内核对不上\n'; return ;; esac
+    if [ -n "$arch" ] && [ "$arch" != "all" ] && [ "$arch" != "noarch" ] && [ "$arch" != "$want" ]; then
+        printf 'no\t架构 %s 与本机 %s 对不上\n' "$arch" "$want"; return
+    fi
+    for d in $(printf '%s' "$deps" | tr ',' ' '); do
+        d="${d%%(*}"; [ -n "$d" ] || continue
+        if all_status | grep -qx "Package: $d"; then continue; fi
+        case "$d" in libc|librt|libpthread) continue ;; esac # 系统 musl 自带
+        missing="$missing $d"
+    done
+    if [ -n "$missing" ]; then
+        printf 'partial\t缺依赖：%s（装上依赖再用）\n' "${missing# }"; return
+    fi
+    case "$pkg" in luci-*)
+        printf 'partial\t带 LuCI 界面，本机没 LuCI 界面用不了，底层程序看依赖包\n'; return ;; esac
+    printf 'yes\t架构 %s 对得上，依赖齐全\n' "${arch:-$want}"
+}
 use_probe() {
     local pkg="$1" tmp entries bins confs subs help rel cmd got count kind sys_cron names line
-    local svc run boot compat ver desc
+    local svc run boot compat ver desc svcname managed compat_detail zh
     use_pkg_check "$pkg" || return $?
     tmp="/tmp/ruinyan-opkg-probe.$$"
     entries="$tmp.entries"; bins="$tmp.bins"; confs="$tmp.confs"
     subs="$tmp.subs"; help="$tmp.help"
     use_list_entries "$pkg" > "$entries"
-    svc=0; run=0; boot=0; compat=none
-    if [ -f "$(svc_file "$pkg")" ]; then
-        svc=1; compat="$(svc_compat "$pkg")"; compat="${compat%% *}"
+    svc=0; run=0; boot=0; svcname="$(use_svc_name "$pkg")"; managed=""
+    deps="$(pkg_field "$pkg" Depends)"
+    compat="$(use_compat_judge "$pkg" "$deps")"
+    compat_detail="${compat#*	}"; compat="${compat%%	*}"
+    if [ -n "$svcname" ]; then
+        svc=1
+        sc="$(svc_compat "$svcname")"
+        case "${sc%% *}" in no) compat=no; compat_detail="${sc#no }" ;;
+            partial) [ "$compat" = "yes" ] && { compat=partial; compat_detail="${sc#partial }"; } ;; esac
+        svc_running "$svcname" && run=1
+        svc_enabled "$svcname" && boot=1
+        managed="$(use_managed_by "$pkg")"
+        if [ -n "$managed" ]; then
+            # 托管工具的实例状态：mqtt pid 文件在且进程活=运行中，工具启用=开机自启
+            mp="$(cat /tmp/ruinyan-router/mqtt.pid 2>/dev/null)"
+            [ -n "$mp" ] && kill -0 "$mp" 2>/dev/null && run=1
+            [ "$(sed -n 's/^enabled=//p' "$CONFIG_DIR/mqtt.conf" 2>/dev/null | tail -1)" = "1" ] && boot=1
+        fi
     fi
-    svc_running "$pkg" && run=1
-    svc_enabled "$pkg" && boot=1
     ver="$(use_clean "$(use_meta_field "$pkg" Version)")"
     desc="$(use_clean "$(use_meta_field "$pkg" Description)")"
+    zh="$(use_zh_desc "$pkg")"
     size="$(pkg_field "$pkg" Installed-Size)"; newver="$(pkg_newver "$pkg")"
-    printf 'meta\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf 'meta\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$(use_clean "$pkg")" "$ver" "$svc" "$run" "$boot" "$compat" "$desc" \
-        "$(use_clean "$size")" "$(use_clean "$newver")"
-    deps="$(pkg_field "$pkg" Depends)"
+        "$(use_clean "$size")" "$(use_clean "$newver")" "$(use_clean "$svcname")" \
+        "$(use_clean "$managed")" "$(use_clean "$compat_detail")" "$(use_clean "$zh")"
     [ -n "$deps" ] && printf 'deps\t%s\n' "$(use_clean "$deps")"
     printf 'files\t%s\n' "$(wc -l < "$entries" | tr -d ' ')"
     head -n 100 "$entries" | while IFS= read -r rel; do printf 'file\t%s\n' "$(use_clean "$rel")"; done
@@ -1185,9 +1261,10 @@ case "${1:-status}" in
                 # libc 预置种子（空 list、无实际文件）不进已装列表，依赖判定照旧
                 if [ "$pkg" = "libc" ] && [ ! -s "$rp/usr/lib/opkg/info/libc.list" ]; then continue; fi
                 svc=0; run=0; boot=0
-                [ -f "$rp/etc/init.d/$pkg" ] && svc=1
-                svc_running "$pkg" && run=1
-                svc_enabled "$pkg" && boot=1
+                svcname="$(awk '{ if (match($0, /(^|\/)etc\/init\.d\/[^\/]+$/)) { n=split($0,a,"/"); print a[n]; exit } }' "$rp/usr/lib/opkg/info/$pkg.list" 2>/dev/null)"
+                [ -n "$svcname" ] && svc=1
+                [ -n "$svcname" ] && svc_running "$svcname" && run=1
+                [ -n "$svcname" ] && svc_enabled "$svcname" && boot=1
                 newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
                 rr=0; if [ "$rn" = "ram" ] && ram_restore_on && [ -f "$RAM_RESTORE_LIST" ] && awk -F '\t' -v p="$pkg" '$1==p{f=1} END{exit !f}' "$RAM_RESTORE_LIST"; then rr=1; fi
                 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn" "$rr"
@@ -1289,8 +1366,12 @@ case "${1:-status}" in
     use-status) # 已装包通用使用状态：有 init 脚本看进程
         p="${2:?用法: use-status <包名>}"; run_opkg status "$p" | head -8
         ls "$ROOT/etc/init.d/" 2>/dev/null | head -20 ;;
-    use-start) svc_start "${2:?用法: use-start <包名> [根]}" "${3:-}" ;;
-    use-stop) svc_stop "${2:?用法: use-stop <包名> [根]}" "${3:-}" ;;
+    use-start|use-stop)
+        p="${2:?用法: use-start <包名> [根]}"; USE_ROOT="${3:-}" use_pkg_check "$p" || exit $?
+        sn="$(use_svc_name "$p")"; [ -n "$sn" ] || { echo "$p 没有常驻服务（文件清单里没 init 脚本）。" >&2; exit 1; }
+        mg="$(use_managed_by "$p")"
+        [ -n "$mg" ] && { echo "$p 的服务由 $mg 工具管理，去对应工具卡启停，这里不双头控制。" >&2; exit 1; }
+        if [ "$1" = "use-start" ]; then svc_start "$sn" "${3:-}"; else svc_stop "$sn" "${3:-}"; fi ;;
     use-probe) USE_ROOT="${3:-}" use_probe "${2:?用法: use-probe <包名> [根]}" ;;
     use-conf-get) [ $# -ge 3 ] || { echo "用法: use-conf-get <包名> <相对路径> [根]" >&2; exit 2; }; USE_ROOT="${4:-}" use_conf_get "$2" "$3" ;;
     use-conf-set) [ $# -ge 4 ] || { echo "用法: use-conf-set <包名> <相对路径> <base64> [根]" >&2; exit 2; }; USE_ROOT="${5:-}" use_conf_set "$2" "$3" "$4" ;;

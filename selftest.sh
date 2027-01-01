@@ -3536,6 +3536,29 @@ printf '%s' "$out" | grep -q '^meta	fakepkg	1.2.3	1.' \
   && ok "opkg 通用使用界面 probe/配置/命令/日志/四语" || bad "opkg 通用使用界面"
 rm -rf "$PU_T"
 
+# opkg 使用界面 mosquitto 样本:服务名≠包名/工具托管/兼容真判/中文用途/无服务包不误报
+MQ_T="$(mktemp -d)"; MQ_R="$MQ_T/cfg/extras/opkg/root"
+mkdir -p "$MQ_R/usr/sbin" "$MQ_R/etc/config" "$MQ_R/etc/init.d" "$MQ_R/usr/lib/opkg/info" "$MQ_T/cfg"
+printf '#!/bin/sh\ncase "$1" in -h|--help) echo "mosquitto version 2.0.23";; *) echo mq;; esac\n' > "$MQ_R/usr/sbin/mosquitto"; chmod +x "$MQ_R/usr/sbin/mosquitto"
+printf "config owrt 'owrt'\n\toption use_uci '0'\n\nconfig mosquitto 'mosquitto'\n\toption password 'secretpw'\n" > "$MQ_R/etc/config/mosquitto"
+printf '#!/bin/sh /etc/rc.common\nSTART=60\nUSE_PROCD=1\nstart_service(){ procd_open_instance; procd_set_param command /usr/sbin/mosquitto; procd_close_instance; }\n' > "$MQ_R/etc/init.d/mosquitto"
+printf '%s/usr/sbin/mosquitto\n%s/etc/config/mosquitto\n%s/etc/init.d/mosquitto\n' "$MQ_R" "$MQ_R" "$MQ_R" > "$MQ_R/usr/lib/opkg/info/mosquitto-nossl.list"
+printf 'Package: mosquitto-nossl\nVersion: 2.0.23-r2\nStatus: install ok installed\nArchitecture: aarch64_cortex-a53\nDepends: libc, librt\nDescription: Mosquitto MQTT broker\n\nPackage: librt\nVersion: 1.2.5-r4\nStatus: install ok installed\nArchitecture: aarch64_cortex-a53\nDescription: POSIX real-time extension library\n\n' > "$MQ_R/usr/lib/opkg/status"
+printf '%s/usr/lib/librt.so\n' "$MQ_R" > "$MQ_R/usr/lib/opkg/info/librt.list"
+printf 'enabled=1\n' > "$MQ_T/cfg/mqtt.conf"; printf 'arch=aarch64_cortex-a53\n' > "$MQ_T/cfg/opkg.conf"
+MQ_ENV="RUINYAN_ROUTER_CONFIG=$MQ_T/cfg OPKG_DIR=$MQ_T/cfg/extras/opkg OPKG_SYSTEM_CRONTAB=$MQ_T/none"
+out="$(env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-probe mosquitto-nossl)"
+printf '%s' "$out" | grep -qP '^meta\tmosquitto-nossl\t2.0.23-r2\t1\t' \
+  && printf '%s' "$out" | grep -qP '\tyes\t.*\tmosquitto\tmqtt\t.*依赖齐全.*MQTT 消息服务器' \
+  && printf '%s' "$out" | grep -qP '^conf\tetc/config/mosquitto\t.*uci' \
+  && ! env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-start mosquitto-nossl >/dev/null 2>&1 \
+  && env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-probe librt | grep -qP '^meta\tlibrt\t[^\t]*\t0\t.*基础运行库' \
+  && grep -q 'opkgUseManaged' tools/web-ui/www/index.html \
+  && grep -q 'pkgUseUciParse' tools/web-ui/www/index.html \
+  && grep -q 'opkgUseCmdSvcOnly' tools/web-ui/www/index.html \
+  && ok "opkg 使用界面 mosquitto样本 服务名/托管/兼容/中文/UCI表单" || bad "opkg 使用界面 mosquitto样本"
+rm -rf "$MQ_T"
+
 # --- net-diag 网络诊断（manual 纯手动，无启用开关）---
 ND_T="$(mktemp -d)"; mkdir -p "$ND_T/cfg" "$ND_T/bin"
 printf 'nameserver 192.168.31.1\n' > "$ND_T/resolv.conf"
