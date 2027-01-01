@@ -793,6 +793,14 @@ use_conf_set() { # use_conf_set <pkg> <相对路径> <base64>
     # 先 cp -p 原文件再截断写入：权限原样保留，不靠 stat；新文件默认600
     if [ -f "$f" ]; then cp -p "$f" "$dest" || { rm -f "$tmp" "$dest"; return 1; }
     else : > "$dest" && chmod 600 "$dest" || { rm -f "$tmp" "$dest"; return 1; }; fi
+    if is_mountpoint "$f"; then
+        # bind mount 挂载点不能 rename 顶掉，原地截断写入落持久目录
+        cat "$tmp" > "$f" && rm -f "$tmp" "$dest" && {
+            printf '保存成功：%s（bind mount 持久配置，原地写入）\n' "$rel"
+            [ -f "$(svc_file "$pkg")" ] && echo "重启服务后生效（使用界面里停/启，或 opkg.sh use-stop/use-start $pkg）。"
+            return 0; }
+        rm -f "$tmp" "$dest"; echo "保存失败：$rel 写不进去。" >&2; return 1
+    fi
     if cat "$tmp" > "$dest" && mv "$dest" "$f"; then
         rm -f "$tmp"
         printf '保存成功：%s（原文件备份为 %s.bak-rr）\n' "$rel" "$rel"
@@ -876,33 +884,82 @@ pkg_newver() { run_opkg list-upgradable 2>/dev/null | awk -v p="$1" '$1==p{print
 RAM_RESTORE_LIST="$CONFIG_DIR/opkg-ram-restore.list"
 RAM_RESTORE_LOG="$CONFIG_DIR/opkg-ram-restore.log"
 ram_restore_on() { [ "$(cfg_get ram_restore 0)" = "1" ]; }
-RAM_CONF_DIR="$CONFIG_DIR/opkg-ram-conffiles"
-ram_conffiles_backup() { # 把 RAM 包 conffiles 备份到持久目录（重启不丢）
+RAM_CONF_DIR="$CONFIG_DIR/opkg-ram-config"
+is_mountpoint() { grep -q " $1 " "${OPKG_MOUNTS_FILE:-/proc/mounts}" 2>/dev/null; }
+ram_pkg_conffiles() { # ram_pkg_conffiles <包>：输出 conffiles 绝对路径清单
     rp="$(root_path ram)"
-    rm -rf "$RAM_CONF_DIR.tmp.$$"; mkdir -p "$RAM_CONF_DIR.tmp.$$"
-    for cf_list in "$rp/usr/lib/opkg/info"/*.conffiles; do
-        [ -f "$cf_list" ] || continue
-        pkg="$(basename "$cf_list" .conffiles)"
-        while IFS= read -r cf; do
-            case "$cf" in /etc/*|/usr/etc/*) ;; *) continue;; esac
-            src="$rp$cf"; [ -f "$src" ] && [ ! -L "$src" ] || continue
-            sz="$(wc -c < "$src")"; [ "$sz" -le 1048576 ] || continue
-            mkdir -p "$RAM_CONF_DIR.tmp.$$/$pkg$(dirname "$cf")"
-            cp "$src" "$RAM_CONF_DIR.tmp.$$/$pkg$cf" && chmod 600 "$RAM_CONF_DIR.tmp.$$/$pkg$cf"
-        done < "$cf_list"
-    done
-    rm -rf "$RAM_CONF_DIR"; mv "$RAM_CONF_DIR.tmp.$$" "$RAM_CONF_DIR"
+    [ -f "$rp/usr/lib/opkg/info/$1.conffiles" ] && grep -E '^/(etc|usr/etc)/' "$rp/usr/lib/opkg/info/$1.conffiles"
+    return 0
 }
-ram_conffiles_restore() { # ram_conffiles_restore <包>：重装后恢复备份配置，返回 0=有恢复
-    pkg="$1"; rp="$(root_path ram)"; did=1
-    [ -d "$RAM_CONF_DIR/$pkg" ] || return 1
-    ( cd "$RAM_CONF_DIR/$pkg" && find . -type f ) | while IFS= read -r rel; do
-        rel="${rel#./}"; mkdir -p "$rp/$(dirname "$rel")"
-        cp "$RAM_CONF_DIR/$pkg/$rel" "$rp/$rel" && echo "已恢复配置 $pkg /$rel"
+ram_config_seed() { # 当前 RAM 配置迁入持久目录（已有持久份以持久为准，不覆盖）
+    pkg="$1"; rp="$(root_path ram)"
+    ram_pkg_conffiles "$pkg" | while IFS= read -r cf; do
+        dest="$RAM_CONF_DIR/$pkg$cf"
+        [ -e "$dest" ] && continue
+        src="$rp$cf"; [ -f "$src" ] && [ ! -L "$src" ] || continue
+        mkdir -p "$(dirname "$dest")"; cp "$src" "$dest" && chmod 600 "$dest"
+    done
+}
+ram_config_mount_one() { # ram_config_mount_one <持久文件> <RAM目标> <包> <cf>
+    src="$1"; target="$2"; pkg="$3"; cf="$4"
+    is_mountpoint "$target" && return 0
+    mkdir -p "$(dirname "$target")"; [ -e "$target" ] || : > "$target"
+    if "${MOUNT_BIN:-mount}" --bind "$src" "$target" 2>/dev/null; then
+        echo "配置 bind mount：$pkg $cf -> 持久目录（真文件真路径）"; return 0
+    fi
+    echo "bind mount 失败：$pkg $cf，回退软链（明说：软链可能被程序原子替换顶掉）" >&2
+    rm -f "$target"
+    if ln -s "$src" "$target" 2>/dev/null; then echo "配置软链回退：$pkg $cf"; return 0; fi
+    echo "软链也失败：$pkg $cf 配置不保留，重启丢。" >&2; return 1
+}
+ram_config_mount() { # 把持久配置 bind 到 RAM 根对应位置：父目录不与别包共享就目录级，共享散文件逐个
+    pkg="$1"; rp="$(root_path ram)"
+    ram_config_seed "$pkg"
+    parents="$(ram_pkg_conffiles "$pkg" | while IFS= read -r cf; do dirname "$cf"; done | sort -u)"
+    printf '%s\n' "$parents" | while IFS= read -r parent; do
+        [ -n "$parent" ] || continue
+        shared=0
+        for other in "$rp/usr/lib/opkg/info"/*.conffiles; do
+            [ -f "$other" ] || continue
+            [ "$(basename "$other" .conffiles)" = "$pkg" ] && continue
+            grep -q "^$parent/" "$other" && shared=1
+        done
+        if [ "$shared" = 0 ] && [ -d "$RAM_CONF_DIR/$pkg$parent" ]; then
+            ram_config_mount_one "$RAM_CONF_DIR/$pkg$parent" "$rp$parent" "$pkg" "$parent/"
+        else
+            ram_pkg_conffiles "$pkg" | while IFS= read -r cf; do
+                [ "$(dirname "$cf")" = "$parent" ] || continue
+                [ -e "$RAM_CONF_DIR/$pkg$cf" ] || { echo "$pkg $cf 没迁入持久目录，配置不保留。"; continue; }
+                ram_config_mount_one "$RAM_CONF_DIR/$pkg$cf" "$rp$cf" "$pkg" "$cf"
+            done
+        fi
+    done
+}
+ram_config_umount() { # 先卸载挂载防删到持久配置；软链回退的摘链
+    pkg="$1"; rp="$(root_path ram)"
+    ram_pkg_conffiles "$pkg" | while IFS= read -r cf; do
+        for target in "$rp$cf" "$rp$(dirname "$cf")"; do
+            if is_mountpoint "$target"; then
+                "${UMOUNT_BIN:-umount}" "$target" 2>/dev/null || "${UMOUNT_BIN:-umount}" -l "$target" 2>/dev/null \
+                    || echo "umount 失败：$target（先别删这个包的配置）" >&2
+            fi
+        done
+        [ -L "$rp$cf" ] && case "$(readlink "$rp$cf")" in "$RAM_CONF_DIR"/*) rm -f "$rp$cf" ;; esac
     done
     return 0
 }
-ram_restore_sync() { # 开着才记：清单 包名<TAB>版本<TAB>自启(0/1) + conffiles 备份
+ram_config_migrate_off() { # 关开关：卸载挂载、配置迁回 RAM、删持久份不分叉
+    pkg="$1"; rp="$(root_path ram)"
+    ram_config_umount "$pkg"
+    if [ -d "$RAM_CONF_DIR/$pkg" ]; then
+        ( cd "$RAM_CONF_DIR/$pkg" && find . -type f ) | while IFS= read -r rel; do
+            rel="${rel#./}"; mkdir -p "$rp/$(dirname "$rel")"
+            cp "$RAM_CONF_DIR/$pkg/$rel" "$rp/$rel" && echo "配置迁回 RAM：$pkg /$rel（重启丢）"
+        done
+        rm -rf "$RAM_CONF_DIR/$pkg"
+    fi
+}
+ram_restore_sync() { # 开着才记：清单 包名<TAB>版本<TAB>自启(0/1) + 配置 bind mount 持久目录
     ram_restore_on || return 0
     mkdir -p "$CONFIG_DIR"
     rp="$(root_path ram)"; tmp="$RAM_RESTORE_LIST.tmp.$$"; : > "$tmp"
@@ -914,10 +971,13 @@ ram_restore_sync() { # 开着才记：清单 包名<TAB>版本<TAB>自启(0/1) +
         done > "$tmp"
     fi
     chmod 600 "$tmp"; mv "$tmp" "$RAM_RESTORE_LIST"
-    ram_conffiles_backup
+    cut -f1 "$RAM_RESTORE_LIST" | while IFS= read -r pkg; do
+        [ -n "$pkg" ] && ram_config_mount "$pkg"
+    done
 }
-ram_restore_forget() { # 卸载 RAM 包同步移出恢复清单
-    [ -f "$RAM_RESTORE_LIST" ] || return 0
+ram_restore_forget() { # 卸载 RAM 包同步移出恢复清单（先 umount 防删持久配置）
+    ram_config_umount "$1"
+    [ -f "$RAM_RESTORE_LIST" ] || { rm -rf "$RAM_CONF_DIR/$1"; return 0; }
     tmp="$RAM_RESTORE_LIST.tmp.$$"
     awk -F '\t' -v p="$1" '$1!=p' "$RAM_RESTORE_LIST" > "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$RAM_RESTORE_LIST"
     rm -rf "$RAM_CONF_DIR/$1"
@@ -936,6 +996,9 @@ ram_restore_boot() { # 开机：更新源→重装 RAM 包→恢复配置→按�
         done
         if [ "$ok" != 1 ]; then echo "更新源一直失败，RAM 恢复放弃（不阻塞开机），日志在此。"; return 0; fi
         done_list="$CONFIG_DIR/.ram-restore-done.$$"; : > "$done_list"
+        cut -f1 "$RAM_RESTORE_LIST" | while IFS= read -r pkg; do
+            [ -n "$pkg" ] && ram_config_umount "$pkg"
+        done
         while IFS="$(printf '\t')" read -r pkg ver boot; do
             [ -n "$pkg" ] || continue
             if [ -n "$ver" ] && run_opkg -d ram install "$pkg=$ver"; then echo "已恢复 $pkg $ver"; echo "$pkg" >> "$done_list"
@@ -946,9 +1009,7 @@ ram_restore_boot() { # 开机：更新源→重装 RAM 包→恢复配置→按�
         while IFS="$(printf '\t')" read -r pkg ver boot; do
             [ -n "$pkg" ] || continue
             grep -qx "$pkg" "$done_list" || continue
-            if ram_conffiles_restore "$pkg"; then :
-            elif [ -f "$(root_path ram)/usr/lib/opkg/info/$pkg.conffiles" ]; then
-                echo "$pkg 有 conffiles 但没备份到，配置不保留（用包默认配置）"
+            if [ -n "$(ram_pkg_conffiles "$pkg")" ]; then ram_config_mount "$pkg"
             else echo "$pkg 无 conffiles，配置不保留/无配置"; fi
         done < "$RAM_RESTORE_LIST"
         while IFS="$(printf '\t')" read -r pkg ver boot; do
@@ -1150,6 +1211,7 @@ case "${1:-status}" in
         if [ -n "$rmroot" ]; then set_root_named "$rmroot"; else set_root_for_pkg "$pkg"; rmroot="$(pkg_root_name "$pkg")"; fi
         conffiles=""
         [ "$purge" = 1 ] && [ -f "$ROOT/usr/lib/opkg/info/$pkg.conffiles" ] && conffiles="$(cat "$ROOT/usr/lib/opkg/info/$pkg.conffiles")"
+        [ "$rmroot" = "ram" ] && ram_config_umount "$pkg"
         [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg" "$rmroot"
         if [ -n "$rmroot" ]; then
             if [ "$autoremove" = 1 ]; then run_opkg -d "$rmroot" remove --autoremove "$pkg"; else run_opkg -d "$rmroot" remove "$pkg"; fi
@@ -1205,9 +1267,13 @@ case "${1:-status}" in
         esac ;;
     ram-restore-on) kv_set "$CONF" ram_restore 1; ram_restore_sync; svc_register_boot
         echo "ram_restore=1（重启后按清单重新下载到 RAM，已登记 $(ram_restore_count) 个包；清单 $RAM_RESTORE_LIST）" ;;
-    ram-restore-off) kv_set "$CONF" ram_restore 0
+    ram-restore-off)
+        [ -f "$RAM_RESTORE_LIST" ] && cut -f1 "$RAM_RESTORE_LIST" | while IFS= read -r pkg; do
+            [ -n "$pkg" ] && ram_config_migrate_off "$pkg"
+        done
+        kv_set "$CONF" ram_restore 0
         [ -s "$SVC_REG" ] || svc_unregister_boot
-        echo "ram_restore=0（只停开机恢复，当前 RAM 包不卸载，清单保留）" ;;
+        echo "ram_restore=0（停开机恢复、配置迁回 RAM 重启丢，当前 RAM 包不卸载）" ;;
     ram-restore-status) echo "ram_restore=$(cfg_get ram_restore 0)"; echo "ram_restore_count=$(ram_restore_count)"
         [ -f "$RAM_RESTORE_LIST" ] && cat "$RAM_RESTORE_LIST" ;;
     ram-restore-boot) ram_restore_boot; echo "ram-restore-boot done（日志 $RAM_RESTORE_LOG）" ;;

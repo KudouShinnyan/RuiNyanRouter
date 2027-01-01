@@ -3253,6 +3253,9 @@ rm -rf "$RR_T"
 # opkg RAM恢复自启+配置:清单含自启状态/勾选同步登记/conffiles备份恢复/开机顺序
 RB_T="$(mktemp -d)"; mkdir -p "$RB_T/cfg/extras/opkg/root/usr/lib/opkg" "$RB_T/ram/usr/lib/opkg/info" "$RB_T/ram/etc/init.d" "$RB_T/ram/etc/config" "$RB_T/bin"
 printf '#!/bin/sh\necho "fake-opkg $*"\n' > "$RB_T/bin/opkg"; chmod +x "$RB_T/bin/opkg"
+printf '#!/bin/sh\necho "fake-mount $*" >> "%s/mount.log"\nfor a in "$@"; do last="$a"; done\necho "bindsrc $last bind 0 0" >> "%s/mounts"\n' "$RB_T" "$RB_T" > "$RB_T/bin/mount"; chmod +x "$RB_T/bin/mount"
+printf '#!/bin/sh\necho "fake-umount $*" >> "%s/mount.log"\nfor a in "$@"; do last="$a"; done\ngrep -v " $last " "%s/mounts" > "%s/mounts.tmp" || true\nmv "%s/mounts.tmp" "%s/mounts"\n' "$RB_T" "$RB_T" "$RB_T" "$RB_T" "$RB_T" > "$RB_T/bin/umount"; chmod +x "$RB_T/bin/umount"
+: > "$RB_T/mounts"; : > "$RB_T/mount.log"
 cat > "$RB_T/ram/usr/lib/opkg/status" <<'RBEOF'
 Package: mysvc
 Version: 1.2
@@ -3266,22 +3269,28 @@ RBEOF
 printf '#!/bin/sh /etc/rc.common\nSTART=60\nstart(){ echo started; }\n' > "$RB_T/ram/etc/init.d/mysvc"; chmod +x "$RB_T/ram/etc/init.d/mysvc"
 printf '/etc/config/mysvc\n' > "$RB_T/ram/usr/lib/opkg/info/mysvc.conffiles"
 printf "config mysvc 'main'\n\toption port '12345'\n" > "$RB_T/ram/etc/config/mysvc"
-RB_ENV="RUINYAN_ROUTER_CONFIG=$RB_T/cfg OPKG_DIR=$RB_T/cfg/extras/opkg OPKG_RAM_ROOT=$RB_T/ram OPKG_BIN=$RB_T/bin/opkg UCI_BIN=/nonexistent-uci"
+RB_ENV="RUINYAN_ROUTER_CONFIG=$RB_T/cfg OPKG_DIR=$RB_T/cfg/extras/opkg OPKG_RAM_ROOT=$RB_T/ram OPKG_BIN=$RB_T/bin/opkg UCI_BIN=/nonexistent-uci MOUNT_BIN=$RB_T/bin/mount UMOUNT_BIN=$RB_T/bin/umount OPKG_MOUNTS_FILE=$RB_T/mounts"
 env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
 env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-on >/dev/null 2>&1
 env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-on mysvc ram >/dev/null 2>&1
 grep -qP '^mysvc\t1.2\t1$' "$RB_T/cfg/opkg-ram-restore.list" \
   && grep -qP '^plain\t2.0\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
-  && grep -q 12345 "$RB_T/cfg/opkg-ram-conffiles/mysvc/etc/config/mysvc" \
-  && printf "config mysvc 'main'\n\toption port '9999'\n" > "$RB_T/ram/etc/config/mysvc" \
+  && grep -q 12345 "$RB_T/cfg/opkg-ram-config/mysvc/etc/config/mysvc" \
+  && grep -q 'fake-mount --bind' "$RB_T/mount.log" \
+  && grep -q "$RB_T/ram/etc/config" "$RB_T/mounts" \
   && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-boot >/dev/null \
-  && grep -q 12345 "$RB_T/ram/etc/config/mysvc" \
+  && grep -q 'fake-umount' "$RB_T/mount.log" \
+  && grep -q 12345 "$RB_T/cfg/opkg-ram-config/mysvc/etc/config/mysvc" \
   && grep -q '恢复自启并拉起 mysvc' "$RB_T/cfg/opkg-ram-restore.log" \
   && grep -q 'plain 无 conffiles' "$RB_T/cfg/opkg-ram-restore.log" \
-  && awk '/fake-opkg.*update/{u=NR} /install mysvc=1.2/{i=NR} /已恢复配置 mysvc/{c=NR} /恢复自启并拉起 mysvc/{b=NR} END{exit !(u&&i&&c&&b&&u<i&&i<c&&c<b)}' "$RB_T/cfg/opkg-ram-restore.log" \
+  && awk '/fake-opkg.*update/{u=NR} /install mysvc=1.2/{i=NR} /配置 bind mount：mysvc/{c=NR} /恢复自启并拉起 mysvc/{b=NR} END{exit !(u&&i&&c&&b&&u<i&&i<c&&c<b)}' "$RB_T/cfg/opkg-ram-restore.log" \
   && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-off mysvc ram >/dev/null 2>&1 \
   && grep -qP '^mysvc\t1.2\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
-  && ok "opkg RAM恢复清单自启状态/conffiles备份恢复/开机顺序" || bad "opkg RAM恢复自启"
+  && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-off >/dev/null \
+  && grep -q 12345 "$RB_T/ram/etc/config/mysvc" \
+  && [ ! -e "$RB_T/cfg/opkg-ram-config/mysvc" ] \
+  && ! grep -q "$RB_T/ram/etc/config" "$RB_T/mounts" \
+  && ok "opkg RAM恢复清单自启/bind挂载卸载/关开关迁回/开机顺序" || bad "opkg RAM恢复自启"
 rm -rf "$RB_T"
 
 # opkg 通用使用界面:probe 探测/配置编辑/命令运行/日志/网页登记/四语

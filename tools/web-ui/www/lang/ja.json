@@ -684,7 +684,7 @@
  "opkgRamClear": "再起動で消去",
  "opkgRamRegistered": "復元登録済み",
  "opkgRamRestore": "再起動後に再ダウンロード",
- "opkgRamRestoreHint": "RAM パッケージは再起動で消えます。オンで起動時に再ダウンロードし自動起動とバックアップ設定も復元（Extras とは別リスト）",
+ "opkgRamRestoreHint": "RAM パッケージは再起動で消えます。オンで起動時に再ダウンロードし自動起動復元、設定は永続ディレクトリから bind mount（Extras とは別リスト）",
  "opkgRemove": "削除",
  "opkgRemoveAutoremove": "孤立依存も掃除",
  "opkgRemoveCancel": "キャンセル",

@@ -690,7 +690,7 @@
  "opkgRamClear": "clears on reboot",
  "opkgRamRegistered": "registered for restore",
  "opkgRamRestore": "Re-download after reboot",
- "opkgRamRestoreHint": "RAM packages clear on reboot; when on, they re-download to RAM at boot with autostart and backed-up config restored (separate list from Extras RAM restore)",
+ "opkgRamRestoreHint": "RAM packages clear on reboot; when on, they re-download to RAM at boot with autostart restored and config bind-mounted from persistent storage (separate list from Extras RAM restore)",
  "opkgRemove": "Remove",
  "opkgRemoveAutoremove": "Also remove orphan dependencies",
  "opkgRemoveCancel": "Cancel",

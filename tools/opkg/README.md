@@ -30,12 +30,16 @@ enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
 
 RAM 重启重新下载：装到选 RAM 时显示开关（默认关，全局一份）。开启后
 RAM 已装包清单记到持久配置 `config/opkg-ram-restore.list`
-（包名+版本+服务自启状态，已装列表勾选自启时同步登记），conffiles
-备份到持久目录 `config/opkg-ram-conffiles/`。开机流程：更新源索引→
-按清单重新下载安装到 RAM→恢复备份配置→按登记顺序 enable 并拉起
-自启服务；装失败的包明说且不拉起，无 conffiles/没备份到的明说配置
-不保留。失败记 `config/opkg-ram-restore.log` 不阻塞开机；关掉只停
-开机恢复、不卸载当前 RAM 包。卸载 RAM 包同步移出清单与配置备份；
+（包名+版本+服务自启状态，已装列表勾选自启时同步登记）。配置跟随
+开关：开着时 conffiles 持久份在 `config/opkg-ram-config/`，bind mount
+到 RAM 根对应位置（父目录不与别包共享就目录级、共享散文件逐个 bind；
+程序看到真文件真路径，编辑直接落持久目录），挂载失败明说并回退软链；
+关开关先 umount、配置迁回 RAM（重启丢）、删持久份不分叉。开机流程：
+更新源索引→重新下载安装到 RAM→重新 bind 配置→按登记顺序 enable 并
+拉起自启服务；装失败的包明说且不拉起，无 conffiles 明说配置不保留。
+卸载包/重装前先 umount 防删到持久配置。失败记
+`config/opkg-ram-restore.log` 不阻塞开机；关掉不卸载当前 RAM 包。
+卸载 RAM 包同步移出清单与持久配置；
 已装列表 RAM 包标「重启清/已登记恢复」，自启勾选照常可勾。与软件包
 页 Extras 的 RAM 开机恢复是两份清单，不互串。
 命令行 `opkg.sh ram-restore-on|ram-restore-off|ram-restore-status`。
