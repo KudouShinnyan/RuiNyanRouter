@@ -1473,6 +1473,7 @@ case "$action" in
                     opkg:ram-restore-on) set -- ram-restore-on ;;
                     opkg:ram-restore-off) set -- ram-restore-off ;;
                     opkg:ram-restore-status) set -- ram-restore-status ;;
+                    opkg:ram-etc-prune) set -- ram-etc-prune --confirm ;;
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list|shell-shortcuts:alias-list|shell-shortcuts:regen) set -- "$top" ;;
                     shell-shortcuts:alias-add) set -- alias-add "$a1" "$a2" ;;
                     shell-shortcuts:alias-remove) set -- alias-remove "$a1" ;;

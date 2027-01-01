@@ -3275,22 +3275,26 @@ env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-on >/dev/null 2>&1
 env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-on mysvc ram >/dev/null 2>&1
 grep -qP '^mysvc\t1.2\t1$' "$RB_T/cfg/opkg-ram-restore.list" \
   && grep -qP '^plain\t2.0\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
-  && grep -q 12345 "$RB_T/cfg/opkg-ram-config/mysvc/etc/config/mysvc" \
-  && grep -q 'fake-mount --bind' "$RB_T/mount.log" \
-  && grep -q "$RB_T/ram/etc/config" "$RB_T/mounts" \
+  && grep -q 12345 "$RB_T/cfg/opkg-ram-etc/config/mysvc" \
+  && [ "$(grep -c 'fake-mount --bind' "$RB_T/mount.log")" = 1 ] \
+  && grep -q "$RB_T/ram/etc " "$RB_T/mounts" \
+  && printf 'junk\n' > "$RB_T/ram/etc/leftover.conf" \
+  && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-etc-prune | grep -q '残留 etc/leftover.conf' \
+  && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-etc-prune --confirm >/dev/null \
+  && [ ! -e "$RB_T/ram/etc/leftover.conf" ] \
   && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-boot >/dev/null \
-  && grep -q 'fake-umount' "$RB_T/mount.log" \
-  && grep -q 12345 "$RB_T/cfg/opkg-ram-config/mysvc/etc/config/mysvc" \
+  && grep -q 12345 "$RB_T/cfg/opkg-ram-etc/config/mysvc" \
   && grep -q '恢复自启并拉起 mysvc' "$RB_T/cfg/opkg-ram-restore.log" \
-  && grep -q 'plain 无 conffiles' "$RB_T/cfg/opkg-ram-restore.log" \
-  && awk '/fake-opkg.*update/{u=NR} /install mysvc=1.2/{i=NR} /配置 bind mount：mysvc/{c=NR} /恢复自启并拉起 mysvc/{b=NR} END{exit !(u&&i&&c&&b&&u<i&&i<c&&c<b)}' "$RB_T/cfg/opkg-ram-restore.log" \
+  && grep -q 'RAM etc 已 bind mount\|已恢复 plain' "$RB_T/cfg/opkg-ram-restore.log" \
+  && awk '/fake-opkg.*update/{u=NR} /install mysvc=1.2/{i=NR} /已恢复 mysvc 1.2/{c=NR} /恢复自启并拉起 mysvc/{b=NR} END{exit !(u&&i&&c&&b&&u<i&&i<c&&c<b)}' "$RB_T/cfg/opkg-ram-restore.log" \
   && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-off mysvc ram >/dev/null 2>&1 \
   && grep -qP '^mysvc\t1.2\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
   && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-off >/dev/null \
   && grep -q 12345 "$RB_T/ram/etc/config/mysvc" \
-  && [ ! -e "$RB_T/cfg/opkg-ram-config/mysvc" ] \
-  && ! grep -q "$RB_T/ram/etc/config" "$RB_T/mounts" \
-  && ok "opkg RAM恢复清单自启/bind挂载卸载/关开关迁回/开机顺序" || bad "opkg RAM恢复自启"
+  && [ ! -e "$RB_T/cfg/opkg-ram-etc" ] \
+  && ! grep -q "$RB_T/ram/etc " "$RB_T/mounts" \
+  && grep -q 'fake-umount' "$RB_T/mount.log" \
+  && ok "opkg RAM恢复清单自启/etc单挂载/残留清理/关开关迁回/开机顺序" || bad "opkg RAM恢复自启"
 rm -rf "$RB_T"
 
 # opkg 通用使用界面:probe 探测/配置编辑/命令运行/日志/网页登记/四语
