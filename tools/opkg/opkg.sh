@@ -17,10 +17,10 @@ roots_list() { # name<TAB>path
     for d in "$INSTALL_DIR"/extra/*/; do
         [ -d "$d" ] || continue
         mp="${d%/}"
-        grep -q " $mp " /proc/mounts 2>/dev/null || continue
+        grep -q " $mp " "${OPKG_MOUNTS_FILE:-/proc/mounts}" 2>/dev/null || continue
         printf 'extra-%s\t%s\n' "$(basename "$mp")" "$mp/ruinyan-router/opkg-root"
     done
-    printf 'ram\t%s\n' "/tmp/ruinyan-opkg-root"
+    printf 'ram\t%s\n' "${OPKG_RAM_ROOT:-/tmp/ruinyan-opkg-root}"
 }
 root_path() { roots_list | awk -F '\t' -v n="$1" '$1==n{print $2;exit}'; }
 pkg_root_name() { # 包在哪个根的账本里
@@ -29,7 +29,22 @@ pkg_root_name() { # 包在哪个根的账本里
     done
 }
 set_root_for_pkg() { rn="$(pkg_root_name "$1")"; [ -n "$rn" ] && ROOT="$(root_path "$rn")"; }
+set_root_named() { # set_root_named <根名>：根存在才切 ROOT
+    [ -n "${1:-}" ] || return 0
+    rp="$(root_path "$1")"; [ -n "$rp" ] && ROOT="$rp"
+}
 all_status() { roots_list | while IFS="$(printf '\t')" read -r rn rp; do [ -f "$rp/usr/lib/opkg/status" ] && cat "$rp/usr/lib/opkg/status"; echo; done; }
+all_status_marked() { roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+    [ -f "$rp/usr/lib/opkg/status" ] || continue
+    printf 'Root: %s\n' "$rn"; cat "$rp/usr/lib/opkg/status"; echo
+done; }
+roots_detail() { # TSV: 根名 路径 可用KB 总KB（路径不存在取最近已存在父目录量空间）
+    roots_list | while IFS="$(printf '\t')" read -r rn rp; do
+        q="$rp"; while [ ! -d "$q" ] && [ "$q" != "/" ]; do q="$(dirname "$q")"; done
+        set -- $(df -k "$q" 2>/dev/null | awk 'NR==2{print $4, $2}')
+        printf '%s\t%s\t%s\t%s\n' "$rn" "$rp" "${1:-0}" "${2:-0}"
+    done
+}
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 cfg_get() { kv_get "$CONF" "$1" "$2"; }
@@ -264,14 +279,16 @@ DISP
     echo "$out"
 }
 svc_start() {
-    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    name="$1"; set_root_named "${2:-}"; [ -n "${2:-}" ] || set_root_for_pkg "$name"
+    svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
     c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
     svc_running "$name" && { echo "$name 已在运行 pid=$(svc_pid "$name")"; return 0; }
     runner="$(svc_gen_runner "$name")"
     PATH="$(svc_env_path)" LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib" sh "$runner" start
 }
 svc_stop() {
-    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    name="$1"; set_root_named "${2:-}"; [ -n "${2:-}" ] || set_root_for_pkg "$name"
+    svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
     if [ -f "$SVC_RUN/$name.runner.sh" ]; then
         PATH="$(svc_env_path)" sh "$SVC_RUN/$name.runner.sh" stop 2>/dev/null || true
     fi
@@ -294,36 +311,40 @@ svc_register_boot() {
     else echo "本机没有 uci，开机拉起没登记，重启后手动 opkg.sh boot。" >&2; fi
 }
 svc_unregister_boot() {
+    [ "$(cfg_get ram_restore 0)" = "1" ] && return 0 # RAM 恢复还要开机入口
     command -v "${UCI_BIN:-uci}" >/dev/null 2>&1 && {
         "${UCI_BIN:-uci}" -q delete firewall.ruinyan_opkg_services >/dev/null 2>&1
         "${UCI_BIN:-uci}" commit firewall >/dev/null 2>&1; }
     rm -f "$CONFIG_DIR/boot-opkg-services.sh"
 }
 svc_enable() {
-    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    name="$1"; set_root_named "${2:-}"; [ -n "${2:-}" ] || set_root_for_pkg "$name"
+    svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
     is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; return 1; }
     c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
     mkdir -p "$DATA_DIR"; touch "$SVC_REG"
     svc_enabled "$name" || echo "$name" >> "$SVC_REG"
     svc_register_boot
     echo "$name 已登记开机自启（START=$(svc_start_order "$name")，${c#* }）"
-    svc_start "$name"
+    svc_start "$name" "${2:-}"
 }
 svc_boot_on() { # 只登记开机自启不拉起，网页勾选实时生效
-    name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
+    name="$1"; set_root_named "${2:-}"; [ -n "${2:-}" ] || set_root_for_pkg "$name"
+    svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
     is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; return 1; }
     c="$(svc_compat "$name")"; case "$c" in no*) echo "$name 兼容不了：${c#no }" >&2; return 1;; esac
     mkdir -p "$DATA_DIR"; touch "$SVC_REG"; svc_enabled "$name" || echo "$name" >> "$SVC_REG"
-    svc_register_boot; echo "$name 开机自启已开（当前运行状态不变）"
+    svc_register_boot; ram_restore_sync; echo "$name 开机自启已开（当前运行状态不变）"
 }
 svc_boot_off() { # 只摘开机登记不停当前服务
     name="$1"; svc_valid "$name" || { echo "服务名不合法" >&2; return 2; }
     [ -f "$SVC_REG" ] && { grep -vx "$name" "$SVC_REG" > "$SVC_REG.tmp" || true; mv "$SVC_REG.tmp" "$SVC_REG"; }
+    ram_restore_sync
     [ -s "$SVC_REG" ] || svc_unregister_boot
     echo "$name 开机自启已关（当前运行状态不变）"
 }
 svc_disable() {
-    name="$1"; svc_stop "$name"
+    name="$1"; svc_stop "$name" "${2:-}"
     [ -f "$SVC_REG" ] && { grep -vx "$name" "$SVC_REG" > "$SVC_REG.tmp" || true; mv "$SVC_REG.tmp" "$SVC_REG"; }
     [ -s "$SVC_REG" ] || svc_unregister_boot
     echo "$name 开机自启已取消"
@@ -344,6 +365,9 @@ svc_boot() {
     # 按 START 升序拉起
     while read -r name; do
         [ -n "$name" ] || continue
+        if ram_restore_on && [ -f "$RAM_RESTORE_LIST" ] && awk -F '\t' -v p="$name" '$1==p{f=1} END{exit !f}' "$RAM_RESTORE_LIST"; then
+            continue # RAM 包等重装完由 ram_restore_boot 按登记顺序拉起
+        fi
         echo "$(svc_start_order "$name") $name"
     done < "$SVC_REG" | sort -n | while read -r _ord name; do
         svc_start "$name" || echo "$name 开机拉起失败，看 $SVC_RUN/$name.log" >&2
@@ -365,7 +389,7 @@ use_status_has() {
     awk -v p="$1" '/^Package:[ \t]*/ { v=$0; sub(/^Package:[ \t]*/,"",v); if (v==p) f=1 }
         END { exit(f?0:1) }' "$ROOT/usr/lib/opkg/status"
 }
-use_pkg_check() { set_root_for_pkg "$1";
+use_pkg_check() { if [ -n "${USE_ROOT:-}" ]; then set_root_named "$USE_ROOT"; else set_root_for_pkg "$1"; fi
     svc_valid "$1" || { echo "包名不合法：$1" >&2; return 2; }
     if [ -f "$(use_list_file "$1")" ] || use_status_has "$1"; then return 0; fi
     echo "包 $1 没装（独立目录里查不到），先装了再用。" >&2; return 1
@@ -846,42 +870,189 @@ pkg_field() { # pkg_field <pkg> <字段>：status 里取
     all_status | awk -v pkg="$1" -v fld="$2:" '$0=="Package: "pkg{f=1;next} /^Package: /{f=0} f&&index($0,fld)==1{sub("^"fld" ","");print;exit}' 
 }
 pkg_newver() { run_opkg list-upgradable 2>/dev/null | awk -v p="$1" '$1==p{print $NF;exit}'; }
-orphan_list() {
-    all_status | awk '
-      function flush(){ if(pkg!=""){n++; name[n]=pkg; dep[pkg]=deps; auto[pkg]=isauto; ess[pkg]=isess} pkg="";deps="";isauto=0;isess=0 }
+
+# RAM 重启重新下载：与软件包页 extras 的 RAM 开机恢复是两份清单，不互串。
+# 清单 $CONFIG_DIR/opkg-ram-restore.list（包名<TAB>版本），开关存 opkg.conf ram_restore。
+RAM_RESTORE_LIST="$CONFIG_DIR/opkg-ram-restore.list"
+RAM_RESTORE_LOG="$CONFIG_DIR/opkg-ram-restore.log"
+ram_restore_on() { [ "$(cfg_get ram_restore 0)" = "1" ]; }
+RAM_CONF_DIR="$CONFIG_DIR/opkg-ram-conffiles"
+ram_conffiles_backup() { # 把 RAM 包 conffiles 备份到持久目录（重启不丢）
+    rp="$(root_path ram)"
+    rm -rf "$RAM_CONF_DIR.tmp.$$"; mkdir -p "$RAM_CONF_DIR.tmp.$$"
+    for cf_list in "$rp/usr/lib/opkg/info"/*.conffiles; do
+        [ -f "$cf_list" ] || continue
+        pkg="$(basename "$cf_list" .conffiles)"
+        while IFS= read -r cf; do
+            case "$cf" in /etc/*|/usr/etc/*) ;; *) continue;; esac
+            src="$rp$cf"; [ -f "$src" ] && [ ! -L "$src" ] || continue
+            sz="$(wc -c < "$src")"; [ "$sz" -le 1048576 ] || continue
+            mkdir -p "$RAM_CONF_DIR.tmp.$$/$pkg$(dirname "$cf")"
+            cp "$src" "$RAM_CONF_DIR.tmp.$$/$pkg$cf" && chmod 600 "$RAM_CONF_DIR.tmp.$$/$pkg$cf"
+        done < "$cf_list"
+    done
+    rm -rf "$RAM_CONF_DIR"; mv "$RAM_CONF_DIR.tmp.$$" "$RAM_CONF_DIR"
+}
+ram_conffiles_restore() { # ram_conffiles_restore <包>：重装后恢复备份配置，返回 0=有恢复
+    pkg="$1"; rp="$(root_path ram)"; did=1
+    [ -d "$RAM_CONF_DIR/$pkg" ] || return 1
+    ( cd "$RAM_CONF_DIR/$pkg" && find . -type f ) | while IFS= read -r rel; do
+        rel="${rel#./}"; mkdir -p "$rp/$(dirname "$rel")"
+        cp "$RAM_CONF_DIR/$pkg/$rel" "$rp/$rel" && echo "已恢复配置 $pkg /$rel"
+    done
+    return 0
+}
+ram_restore_sync() { # 开着才记：清单 包名<TAB>版本<TAB>自启(0/1) + conffiles 备份
+    ram_restore_on || return 0
+    mkdir -p "$CONFIG_DIR"
+    rp="$(root_path ram)"; tmp="$RAM_RESTORE_LIST.tmp.$$"; : > "$tmp"
+    if [ -f "$rp/usr/lib/opkg/status" ]; then
+        awk '/^Package: /{pkg=$2} /^Version: /{ver=$2} /^$/{if(pkg!="")printf "%s\t%s\n",pkg,ver; pkg="";ver=""} END{if(pkg!="")printf "%s\t%s\n",pkg,ver}' \
+            "$rp/usr/lib/opkg/status" | while IFS="$(printf '\t')" read -r pkg ver; do
+            b=0; svc_enabled "$pkg" && b=1
+            printf '%s\t%s\t%s\n' "$pkg" "$ver" "$b"
+        done > "$tmp"
+    fi
+    chmod 600 "$tmp"; mv "$tmp" "$RAM_RESTORE_LIST"
+    ram_conffiles_backup
+}
+ram_restore_forget() { # 卸载 RAM 包同步移出恢复清单
+    [ -f "$RAM_RESTORE_LIST" ] || return 0
+    tmp="$RAM_RESTORE_LIST.tmp.$$"
+    awk -F '\t' -v p="$1" '$1!=p' "$RAM_RESTORE_LIST" > "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$RAM_RESTORE_LIST"
+    rm -rf "$RAM_CONF_DIR/$1"
+}
+ram_restore_count() { [ -f "$RAM_RESTORE_LIST" ] && grep -c . "$RAM_RESTORE_LIST" || echo 0; }
+ram_restore_boot() { # 开机：更新源→重装 RAM 包→恢复配置→按登记顺序 enable 并拉起自启服务
+    ram_restore_on || return 0
+    [ -s "$RAM_RESTORE_LIST" ] || return 0
+    mkdir -p "$CONFIG_DIR"
+    {
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] RAM 恢复开始（$(ram_restore_count) 个包）"
+        ok=0; tries=0
+        while [ $tries -lt 5 ]; do
+            if run_opkg update; then ok=1; break; fi
+            tries=$((tries+1)); echo "更新源失败，第 $tries 次重试…"; sleep 20
+        done
+        if [ "$ok" != 1 ]; then echo "更新源一直失败，RAM 恢复放弃（不阻塞开机），日志在此。"; return 0; fi
+        done_list="$CONFIG_DIR/.ram-restore-done.$$"; : > "$done_list"
+        while IFS="$(printf '\t')" read -r pkg ver boot; do
+            [ -n "$pkg" ] || continue
+            if [ -n "$ver" ] && run_opkg -d ram install "$pkg=$ver"; then echo "已恢复 $pkg $ver"; echo "$pkg" >> "$done_list"
+            elif run_opkg -d ram install "$pkg"; then echo "已恢复 $pkg（清单版本 $ver 装不上，装了源里现行版）"; echo "$pkg" >> "$done_list"
+            else echo "恢复失败 $pkg $ver（源里可能没了），不拉起它的服务"; fi
+        done < "$RAM_RESTORE_LIST"
+        regen_shortcuts
+        while IFS="$(printf '\t')" read -r pkg ver boot; do
+            [ -n "$pkg" ] || continue
+            grep -qx "$pkg" "$done_list" || continue
+            if ram_conffiles_restore "$pkg"; then :
+            elif [ -f "$(root_path ram)/usr/lib/opkg/info/$pkg.conffiles" ]; then
+                echo "$pkg 有 conffiles 但没备份到，配置不保留（用包默认配置）"
+            else echo "$pkg 无 conffiles，配置不保留/无配置"; fi
+        done < "$RAM_RESTORE_LIST"
+        while IFS="$(printf '\t')" read -r pkg ver boot; do
+            [ "$boot" = "1" ] || continue
+            if grep -qx "$pkg" "$done_list"; then
+                echo "恢复自启并拉起 $pkg…"
+                svc_enable "$pkg" ram || echo "$pkg 自启恢复失败，看服务日志"
+            else echo "$pkg 没装回来，自启不拉起"; fi
+        done < "$RAM_RESTORE_LIST"
+        rm -f "$done_list"
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] RAM 恢复结束"
+    } >> "$RAM_RESTORE_LOG" 2>&1
+    tail -n 200 "$RAM_RESTORE_LOG" > "$RAM_RESTORE_LOG.tmp.$$" && mv "$RAM_RESTORE_LOG.tmp.$$" "$RAM_RESTORE_LOG"
+}
+orphan_detail_list() { # TSV: 包名 大小 根；跨根建图，依赖认任意根同名包（保守不误删）
+    all_status_marked | awk '
+      function flush(){ if(pkg!=""){n++; name[n]=pkg; root[n]=curroot; dep[n]=deps;
+          auto[n]=isauto; ess[n]=isess; size[n]=sz} pkg="";deps="";isauto=0;isess=0;sz=0 }
+      /^Root: /{flush(); curroot=$2; next}
       /^Package: /{flush(); pkg=$2}
       /^Depends: /{sub(/^Depends: /,""); deps=$0}
       /^Auto-Installed: yes/{isauto=1}
       /^Essential: yes/{isess=1}
+      /^Installed-Size: /{sz=$2}
       /^$/{flush()}
       END{flush();
-        for(i=1;i<=n;i++){p=name[i]; if(!auto[p]||ess[p]||p=="libc") need[p]=1}
+        for(i=1;i<=n;i++) if(!auto[i]||ess[i]||name[i]=="libc") need[i]=1
         changed=1; while(changed){changed=0;
-          for(p in need){m=split(dep[p],ds,","); for(j=1;j<=m;j++){d=ds[j];
-            gsub(/^[ \t]+|[ \t]+$/,"",d); sub(/[ \t]*\(.*/,"",d); sub(/\|.*/,"",d);
-            if(d!="" && (d in dep) && !need[d]){need[d]=1; changed=1}}}}
-        for(i=1;i<=n;i++){p=name[i];
-          if(auto[p] && !ess[p] && p!="libc" && !need[p]) print p}}
+          for(i=1;i<=n;i++) if(need[i]){m=split(dep[i],ds,",");
+            for(j=1;j<=m;j++){d=ds[j];
+              gsub(/^[ \t]+|[ \t]+$/,"",d); sub(/[ \t]*\(.*/,"",d); sub(/\|.*/,"",d);
+              if(d=="") continue
+              for(k=1;k<=n;k++) if(name[k]==d && !need[k]){need[k]=1; changed=1}}}}
+        for(i=1;i<=n;i++)
+          if(auto[i] && !ess[i] && name[i]!="libc" && !need[i])
+            printf "%s\t%s\t%s\n", name[i], size[i], root[i]}
     '
 }
+orphan_list() { orphan_detail_list | cut -f1 | sort -u; }
+orphan_remove_one() { # orphan_remove_one <包> <根> --confirm：删前复核仍是该根孤儿
+    pkg="$1"; rn="${2:-}"; confirm="${3:-}"
+    case "$pkg" in libc|kernel|busybox|base-files) echo "系统包 $pkg 不删。" >&2; return 1;; esac
+    if [ "$confirm" != "--confirm" ]; then echo "确认删除走：opkg.sh orphan-remove $pkg $rn --confirm（网页孤儿弹窗行内删）。"; return 0; fi
+    is_enabled || { echo "opkg 卡没启用。" >&2; return 1; }
+    hit="$(orphan_detail_list | awk -F '\t' -v p="$pkg" -v r="$rn" '$1==p && (r=="" || $3==r){print; exit}')"
+    [ -n "$hit" ] || { echo "$pkg 现在不是${rn:+ $rn 根的}孤儿依赖（可能已被依赖或已删），不删。" >&2; return 1; }
+    rn="$(printf '%s' "$hit" | cut -f3)"
+    set_root_named "$rn"
+    [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg" "$rn"
+    echo "清理 $pkg（$rn 根）…"
+    run_opkg -d "$rn" remove "$pkg" || return 1
+    regen_shortcuts
+    echo "已删孤儿依赖 $pkg（$rn 根）。"
+}
 orphans_clean() {
-    list="$(orphan_list)"
+    list="$(orphan_detail_list)"
     if [ -z "$list" ]; then echo "没有孤儿依赖，不用清理。"; return 0; fi
     echo "孤儿依赖（自动装的、现在没包依赖它们）："
-    printf '%s\n' "$list"
+    printf '%s\n' "$list" | awk -F '\t' '{printf "%s（%s 根）\n", $1, $3}'
     if [ "${1:-}" != "--confirm" ]; then
-        echo "确认清理走：opkg.sh orphans-clean --confirm（网页点「清理孤儿依赖」确认）。系统包/手动装的包不在名单里，不会误删。"
+        echo "确认清理走：opkg.sh orphans-clean --confirm（网页「孤儿依赖」弹窗删全部）。系统包/手动装的包不在名单里，不会误删。"
         return 0
     fi
     fail=0
-    for pkg in $list; do
-        case "$pkg" in libc|kernel|busybox|base-files) echo "跳过系统包 $pkg"; continue;; esac
-        [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg"
-        echo "清理 $pkg …"
-        run_opkg remove "$pkg" || fail=1
-    done
-    regen_shortcuts
+    printf '%s\n' "$list" | while IFS="$(printf '\t')" read -r pkg _sz rn; do
+        orphan_remove_one "$pkg" "$rn" --confirm || echo "FAIL $pkg" 
+    done > /tmp/ruinyan-orphans-clean.$$
+    cat /tmp/ruinyan-orphans-clean.$$
+    grep -q '^FAIL ' /tmp/ruinyan-orphans-clean.$$ && fail=1
+    rm -f /tmp/ruinyan-orphans-clean.$$
     [ "$fail" = 0 ] && echo "孤儿依赖清理完成。" || { echo "有包没清掉，看上面输出。" >&2; return 1; }
+}
+lists_mtime() { # 索引最新文件 epoch，没更新过输出 0
+    newest=0
+    for f in "$ROOT/usr/lib/opkg/lists"/*; do
+        [ -f "$f" ] || continue
+        m="$(stat -c %Y "$f" 2>/dev/null || echo 0)"
+        [ "$m" -gt "$newest" ] 2>/dev/null && newest="$m"
+    done
+    echo "$newest"
+}
+search_detail() { # TSV: 包名 版本 大小 描述；优先解析本地 lists 索引，不逐包 info
+    kw="$1"; ensure_conf
+    lists="$ROOT/usr/lib/opkg/lists"
+    if ls "$lists"/* >/dev/null 2>&1; then
+        awk -v kw="$kw" '
+          function flush(){ if(pkg!=""){ low=tolower(pkg " " desc)
+              if(index(low,tolower(kw)) && !seen[pkg]++){
+                gsub(/\t/," ",desc); printf "%s\t%s\t%s\t%s\n",pkg,ver,size,desc } }
+            pkg="";ver="";size=0;desc="";cur="" }
+          /^Package: /{flush(); pkg=$2; cur="Package"; next}
+          /^Version: /{ver=$2; cur="Version"; next}
+          /^Size: /{size=$2; cur="Size"; next}
+          /^Installed-Size: /{if(!size)size=$2; cur="Installed-Size"; next}
+          /^Description: /{sub(/^Description: /,""); desc=$0; cur="Description"; next}
+          /^ /{if(cur=="Description"){t=$0; sub(/^ +/,"",t); desc=desc " " t} next}
+          /^$/{flush(); next}
+          {cur=""}
+          END{flush()}' "$lists"/* 2>/dev/null | head -n 50
+        return 0
+    fi
+    run_opkg find "$kw" 2>/dev/null | head -n 50 | awk -F ' - ' \
+        'NF>=2{desc=""; for(i=3;i<=NF;i++)desc=desc (i>3?" - ":"") $i;
+          printf "%s\t%s\t0\t%s\n",$1,$2,desc}'
 }
 
 case "${1:-status}" in
@@ -889,6 +1060,8 @@ case "${1:-status}" in
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
         echo "arch=$(feed_arch)"; echo "release=$(cfg_get release 24.10.2)"; echo "root=$ROOT"
         echo "mirror=$(cfg_get mirror official)"; echo "mirror_base=$(mirror_base)"
+        echo "lists_mtime=$(lists_mtime)"
+        echo "ram_restore=$(cfg_get ram_restore 0)"; echo "ram_restore_count=$(ram_restore_count)"
         if bin="$(find_bin)"; then echo "bin=installed $bin"; ensure_conf
             echo "installed_count=$(run_opkg list-installed 2>/dev/null | wc -l)"
             run_opkg list-installed 2>/dev/null | head -30
@@ -905,6 +1078,7 @@ case "${1:-status}" in
         fi
         is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }; run_opkg update ;;
     search|find) run_opkg find "${2:?用法: search <关键词>}" | head -50 ;;
+    search-detail) search_detail "${2:?用法: search-detail <关键词>}" ;;
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
     list-installed-detail) # TSV: 包名 版本 服务 运行 自启 大小 新版本 根
@@ -917,10 +1091,12 @@ case "${1:-status}" in
                 svc_running "$pkg" && run=1
                 svc_enabled "$pkg" && boot=1
                 newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
-                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn"
+                rr=0; if [ "$rn" = "ram" ] && ram_restore_on && [ -f "$RAM_RESTORE_LIST" ] && awk -F '\t' -v p="$pkg" '$1==p{f=1} END{exit !f}' "$RAM_RESTORE_LIST"; then rr=1; fi
+                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn" "$rr"
             done
         done ;;
     roots) roots_list ;;
+    roots-detail) roots_detail ;;
     conflict) # conflict <包> <根>：同包已在别的根/依赖已在别的根
         pkg="${2:?}"; want="${3:-data}"; cur="$(pkg_root_name "$pkg")"
         if [ -n "$cur" ] && [ "$cur" != "$want" ]; then echo "conflict=same-pkg $pkg 已装在 $cur 根，装到 $want 会有两份"; exit 3; fi
@@ -959,32 +1135,39 @@ case "${1:-status}" in
         fi
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac
-        run_opkg -d "$dest" install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
+        run_opkg -d "$dest" install "$pkg" && { regen_shortcuts; ram_restore_sync; [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
     remove) # remove <包> [--autoremove] [--purge-conffiles] 默认保留配置
         is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }
         pkg="${2:?用法: remove <包名> [--autoremove] [--purge-conffiles]}"; shift 2
-        autoremove=0; purge=0
+        autoremove=0; purge=0; rmroot=""
         for a in "$@"; do case "$a" in
             "") ;;
             --autoremove) autoremove=1 ;;
             --purge-conffiles) purge=1 ;;
-            *) echo "未知参数：$a（--autoremove|--purge-conffiles）" >&2; exit 2 ;;
+            --root=*) rmroot="${a#--root=}" ;;
+            *) echo "未知参数：$a（--autoremove|--purge-conffiles|--root=<根>）" >&2; exit 2 ;;
         esac; done
-        set_root_for_pkg "$pkg"
+        if [ -n "$rmroot" ]; then set_root_named "$rmroot"; else set_root_for_pkg "$pkg"; rmroot="$(pkg_root_name "$pkg")"; fi
         conffiles=""
         [ "$purge" = 1 ] && [ -f "$ROOT/usr/lib/opkg/info/$pkg.conffiles" ] && conffiles="$(cat "$ROOT/usr/lib/opkg/info/$pkg.conffiles")"
-        [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg"
-        if [ "$autoremove" = 1 ]; then run_opkg remove --autoremove "$pkg"; else run_opkg remove "$pkg"; fi || exit 1
+        [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg" "$rmroot"
+        if [ -n "$rmroot" ]; then
+            if [ "$autoremove" = 1 ]; then run_opkg -d "$rmroot" remove --autoremove "$pkg"; else run_opkg -d "$rmroot" remove "$pkg"; fi
+        elif [ "$autoremove" = 1 ]; then run_opkg remove --autoremove "$pkg"; else run_opkg remove "$pkg"; fi || exit 1
         if [ "$purge" = 1 ]; then
             printf '%s\n' "$conffiles" | while IFS= read -r cf; do
                 case "$cf" in /etc/*|/usr/etc/*) rm -f "$ROOT$cf" && echo "已清配置 $cf" ;; esac
             done
         else echo "配置保留（conffiles 没动）。"; fi
-        regen_shortcuts
-        if [ "$autoremove" != 1 ]; then o="$(orphan_list)"; [ -n "$o" ] && { echo "卸载后有孤儿依赖（自动装的、没包依赖了）："; printf '%s\n' "$o"; echo "确认清理：网页点「清理孤儿依赖」，或 opkg.sh orphans-clean --confirm。"; }; fi ;;
+        regen_shortcuts; ram_restore_sync; ram_restore_forget "$pkg"
+        if [ "$autoremove" != 1 ]; then o="$(orphan_list)"; [ -n "$o" ] && { echo "卸载后有孤儿依赖（自动装的、没包依赖了）："; printf '%s\n' "$o"; echo "确认清理：网页「孤儿依赖」弹窗，或 opkg.sh orphans-clean --confirm。"; }; fi; true ;;
     orphans) orphan_list ;;
+    orphans-detail) orphan_detail_list ;;
+    orphan-remove) orphan_remove_one "${2:?用法: orphan-remove <包> [根] --confirm}" "${3:-}" "${4:-}" ;;
     orphans-clean) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; orphans_clean "${2:-}" ;;
-    upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg upgrade "${2:-}" && regen_shortcuts ;;
+    upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }
+        if [ -n "${3:-}" ]; then run_opkg -d "$3" upgrade "${2:-}" && regen_shortcuts && ram_restore_sync
+        else run_opkg upgrade "${2:-}" && regen_shortcuts && ram_restore_sync; fi ;;
     set-release) kv_set "$CONF" release "${2:?用法: set-release <版本如24.10.2>}"; echo "release=$2" ;;
     set-mirror)
         mirror_valid "${2:-}" || { echo "镜像源不认：$2（official|tuna|bfsu|ustc|aliyun|nju|sjtu）" >&2; exit 2; }
@@ -999,27 +1182,35 @@ case "${1:-status}" in
     use-status) # 已装包通用使用状态：有 init 脚本看进程
         p="${2:?用法: use-status <包名>}"; run_opkg status "$p" | head -8
         ls "$ROOT/etc/init.d/" 2>/dev/null | head -20 ;;
-    use-start) svc_start "${2:?用法: use-start <包名>}" ;;
-    use-stop) svc_stop "${2:?用法: use-stop <包名>}" ;;
-    use-probe) use_probe "${2:?用法: use-probe <包名>}" ;;
-    use-conf-get) [ $# -ge 3 ] || { echo "用法: use-conf-get <包名> <相对路径>" >&2; exit 2; }; use_conf_get "$2" "$3" ;;
-    use-conf-set) [ $# -ge 4 ] || { echo "用法: use-conf-set <包名> <相对路径> <base64>" >&2; exit 2; }; use_conf_set "$2" "$3" "$4" ;;
-    use-run) [ $# -ge 3 ] || { echo "用法: use-run <包名> <命令名> [子命令或-] [参数串]" >&2; exit 2; }; use_run "$2" "$3" "${4:--}" "${5:-}" ;;
-    use-log) use_log "${2:?用法: use-log <包名>}" ;;
+    use-start) svc_start "${2:?用法: use-start <包名> [根]}" "${3:-}" ;;
+    use-stop) svc_stop "${2:?用法: use-stop <包名> [根]}" "${3:-}" ;;
+    use-probe) USE_ROOT="${3:-}" use_probe "${2:?用法: use-probe <包名> [根]}" ;;
+    use-conf-get) [ $# -ge 3 ] || { echo "用法: use-conf-get <包名> <相对路径> [根]" >&2; exit 2; }; USE_ROOT="${4:-}" use_conf_get "$2" "$3" ;;
+    use-conf-set) [ $# -ge 4 ] || { echo "用法: use-conf-set <包名> <相对路径> <base64> [根]" >&2; exit 2; }; USE_ROOT="${5:-}" use_conf_set "$2" "$3" "$4" ;;
+    use-run) [ $# -ge 3 ] || { echo "用法: use-run <包名> <命令名> [子命令或-] [参数串] [根]" >&2; exit 2; }; USE_ROOT="${6:-}" use_run "$2" "$3" "${4:--}" "${5:-}" ;;
+    use-log) USE_ROOT="${3:-}" use_log "${2:?用法: use-log <包名> [根]}" ;;
     service)
         sub="${2:-list}"; name="${3:-}"
         case "$sub" in
             list) svc_list ;;
             status) [ -n "$name" ] && svc_list | grep "^$name " || svc_list ;;
-            enable) svc_enable "$name" ;;
-            boot-on) svc_boot_on "$name" ;;
-            boot-off) svc_boot_off "$name" ;;
-            disable) svc_disable "$name" ;;
-            start) svc_start "$name" ;;
-            stop) svc_stop "$name" ;;
-            restart) svc_stop "$name"; svc_start "$name" ;;
+            enable) svc_enable "$name" "${4:-}" ;;
+            boot-on) svc_boot_on "$name" "${4:-}" ;;
+            boot-off) svc_boot_off "$name" "${4:-}" ;;
+            disable) svc_disable "$name" "${4:-}" ;;
+            start) svc_start "$name" "${4:-}" ;;
+            stop) svc_stop "$name" "${4:-}" ;;
+            restart) svc_stop "$name" "${4:-}"; svc_start "$name" "${4:-}" ;;
             *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
         esac ;;
-    boot) svc_boot ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|orphans|orphans-clean [--confirm]|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|use-probe <包>|use-conf-get <包> <路径>|use-conf-set <包> <路径> <base64>|use-run <包> <命令> [子命令] [参数]|use-log <包>|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
+    ram-restore-on) kv_set "$CONF" ram_restore 1; ram_restore_sync; svc_register_boot
+        echo "ram_restore=1（重启后按清单重新下载到 RAM，已登记 $(ram_restore_count) 个包；清单 $RAM_RESTORE_LIST）" ;;
+    ram-restore-off) kv_set "$CONF" ram_restore 0
+        [ -s "$SVC_REG" ] || svc_unregister_boot
+        echo "ram_restore=0（只停开机恢复，当前 RAM 包不卸载，清单保留）" ;;
+    ram-restore-status) echo "ram_restore=$(cfg_get ram_restore 0)"; echo "ram_restore_count=$(ram_restore_count)"
+        [ -f "$RAM_RESTORE_LIST" ] && cat "$RAM_RESTORE_LIST" ;;
+    ram-restore-boot) ram_restore_boot; echo "ram-restore-boot done（日志 $RAM_RESTORE_LOG）" ;;
+    boot) ( ram_restore_boot ) & svc_boot ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|orphans|orphans-detail|orphan-remove <包> [根] --confirm|orphans-clean [--confirm]|search-detail <词>|roots-detail|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|use-probe <包>|use-conf-get <包> <路径>|use-conf-set <包> <路径> <base64>|use-run <包> <命令> [子命令] [参数]|use-log <包>|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
 esac

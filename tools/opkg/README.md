@@ -6,8 +6,12 @@ OpenWrt 官方包管理器精简版（Extras 组件 opkg），包全装独立目
 源默认 OpenWrt 24.10.2 官方源（core/base/packages/luci/routing/
 telephony），架构按本机自动映射，可改 release/arch/target。
 镜像源可选官方/清华 TUNA/北外 BFSU/中科大 USTC/阿里云/南大 NJU/
-上交大 SJTU（卡片下拉切换并更新源，或 `opkg.sh set-mirror <名>`），
-路径与官方一致，默认官方。
+上交大 SJTU，路径与官方一致，默认官方。卡片源一行常驻：镜像源下拉 +
+OpenWrt 版本 + 更新源 + 上次更新时间；镜像源/版本改动自动保存（无保存
+按钮），安装前若索引超过 24 小时、从没更新过或刚换镜像/版本，自动先
+更新源再装并明说，手动更新源按钮保留。搜索复用包名框，结果弹窗行内
+安装/看包信息；装到下拉只选新装的根（探测到的根带可用空间，记住上次
+选择）。
 装前撞自带命令拦下明说（系统已有 curl 就不用再装一份，真要全功能版命令行加 `--force-builtin`）。
 兼容性自动判：kmod/kernel 依赖拦下、luci-* 明说界面用不了、
 其余可装；运行走系统 musl + 独立目录库（LD_LIBRARY_PATH）。
@@ -18,8 +22,20 @@ telephony），架构按本机自动映射，可改 release/arch/target。
 enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
 依赖 ubus/netifd/内核模块/systemd 的明说兼容不了。默认不自启。
 
-卸载后自动列孤儿依赖（自动装的、没包依赖的；没标自动装的当手动包、libc 等系统包保护，不误删），网页「孤儿依赖」看名单、「清理孤儿依赖」确认后清；命令行 `opkg.sh orphans` / `opkg.sh orphans-clean --confirm`。
+孤儿依赖（自动装的、没包依赖的；没标自动装的当手动包、libc 等系统包保护，不误删）只留一个入口：网页「孤儿依赖」弹窗列全部根的孤儿（包名/大小/所在根），行内删单个、底部删全部，删前复核仍是孤儿；命令行 `opkg.sh orphans-detail` / `opkg.sh orphan-remove <包> <根> --confirm` / `opkg.sh orphans-clean --confirm`。已装列表同样管全部根、每行标根可按根筛选，卸载/升级/启停/自启/使用按该包所在根执行。
 卸载弹窗两个勾选：同时清理孤儿依赖（`--autoremove`）、清空配置（conffiles，默认保留配置勾了才清）；命令行 `opkg.sh remove <包> [--autoremove] [--purge-conffiles]`。
 已装对话框可按名字/大小/有更新优先排序，行内显大小与新版本；使用弹窗显大小、更新、依赖与文件清单（前 100），不挤主卡。
 
 多分区多根：每包选根（data / extra-<分区名> / ram），依赖跨根复用只认各根 status 账本；同包已在别的根装时网页弹冲突确认。opkg 本体 patch 在 Extras 仓 `components/opkg/patches/`，Actions 拉上游编译时打。
+
+RAM 重启重新下载：装到选 RAM 时显示开关（默认关，全局一份）。开启后
+RAM 已装包清单记到持久配置 `config/opkg-ram-restore.list`
+（包名+版本+服务自启状态，已装列表勾选自启时同步登记），conffiles
+备份到持久目录 `config/opkg-ram-conffiles/`。开机流程：更新源索引→
+按清单重新下载安装到 RAM→恢复备份配置→按登记顺序 enable 并拉起
+自启服务；装失败的包明说且不拉起，无 conffiles/没备份到的明说配置
+不保留。失败记 `config/opkg-ram-restore.log` 不阻塞开机；关掉只停
+开机恢复、不卸载当前 RAM 包。卸载 RAM 包同步移出清单与配置备份；
+已装列表 RAM 包标「重启清/已登记恢复」，自启勾选照常可勾。与软件包
+页 Extras 的 RAM 开机恢复是两份清单，不互串。
+命令行 `opkg.sh ram-restore-on|ram-restore-off|ram-restore-status`。

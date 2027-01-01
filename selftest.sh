@@ -2745,8 +2745,9 @@ grep -q 'force-builtin' "$ROOT/tools/opkg/opkg.sh" \
   && grep -q '系统自带已有' "$ROOT/tools/opkg/opkg.sh" \
   && ok "opkg 撞自带命令拦下接线" || bad "opkg 撞自带"
 grep -q 'orphans-clean' "$ROOT/tools/opkg/opkg.sh" \
-  && grep -q 'opkgOrphansClean' "$ROOT/tools/web-ui/www/index.html" \
-  && ok "opkg 孤儿依赖清理入口" || bad "opkg 孤儿依赖"
+  && grep -q 'orphans-detail' "$ROOT/tools/opkg/opkg.sh" \
+  && ! grep -q 'opkgOrphansClean' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "opkg 孤儿依赖弹窗入口(无外部清理按钮)" || bad "opkg 孤儿依赖"
 python3 - "$ROOT/tools/web-ui/www/index.html" <<'PYEOF' && ok "提醒默认折叠/关于到底/各页重排" || bad "折叠排序"
 import sys
 s=open(sys.argv[1]).read()
@@ -3132,6 +3133,156 @@ printf '%s' "$out" | grep -q 'mirror=official' \
   && grep -q '"fieldOpkgMirror"' tools/web-ui/www/lang/zh-TW.json \
   && ok "opkg 镜像源列表默认官方切换生成配置" || bad "opkg 镜像源"
 rm -rf "$MIR_T"
+
+# opkg 卡重排:搜索复用包名/根下拉/源常驻自动保存/安装前自动更新/孤儿跨根弹窗/已装跨根筛选
+OC_T="$(mktemp -d)"; mkdir -p "$OC_T/cfg/extras/opkg/root/usr/lib/opkg/lists" "$OC_T/extra/data/ruinyan-router/opkg-root/usr/lib/opkg" "$OC_T/ram/usr/lib/opkg" "$OC_T/bin"
+printf 'x %s/extra/data ext4 rw 0 0\n' "$OC_T" > "$OC_T/mounts"
+printf '#!/bin/sh\necho "fake-opkg $*"\n' > "$OC_T/bin/opkg"; chmod +x "$OC_T/bin/opkg"
+cat > "$OC_T/cfg/extras/opkg/root/usr/lib/opkg/status" <<'OCEOF'
+Package: app
+Version: 1.0
+Depends: libshared
+Installed-Size: 100
+
+Package: orphan1
+Version: 1.0
+Auto-Installed: yes
+Installed-Size: 2048
+
+Package: libc
+Version: 1.0
+Auto-Installed: yes
+Installed-Size: 10
+
+OCEOF
+cat > "$OC_T/extra/data/ruinyan-router/opkg-root/usr/lib/opkg/status" <<'OCEOF'
+Package: libshared
+Version: 2.0
+Auto-Installed: yes
+Installed-Size: 4096
+
+Package: orphan2
+Version: 1.0
+Auto-Installed: yes
+Installed-Size: 1024
+
+OCEOF
+cat > "$OC_T/cfg/extras/opkg/root/usr/lib/opkg/lists/openwrt_base" <<'OCEOF'
+Package: htop
+Version: 3.3.0-r1
+Size: 123456
+Description: Interactive process viewer
+
+OCEOF
+OC_ENV="RUINYAN_ROUTER_CONFIG=$OC_T/cfg OPKG_DIR=$OC_T/cfg/extras/opkg OPKG_MOUNTS_FILE=$OC_T/mounts OPKG_RAM_ROOT=$OC_T/ram OPKG_BIN=$OC_T/bin/opkg"
+env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
+out="$(env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" orphans-detail)"
+printf '%s' "$out" | grep -qP '^orphan1\t2048\tdata$' \
+  && printf '%s' "$out" | grep -qP '^orphan2\t1024\textra-data$' \
+  && ! printf '%s' "$out" | grep -q libshared \
+  && env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" roots-detail | grep -qP '^extra-data\t' \
+  && env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" search-detail htop | grep -qP '^htop\t3.3.0-r1\t123456\t' \
+  && env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" status | grep -q 'lists_mtime=[1-9]' \
+  && ! env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" orphan-remove libshared extra-data --confirm >/dev/null 2>&1 \
+  && env $OC_ENV sh "$ROOT/tools/opkg/opkg.sh" orphan-remove orphan2 extra-data --confirm | grep -q -- '-d extra-data remove orphan2' \
+  && grep -q 'opkg:search-detail' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'opkg:orphans-detail' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'opkg:roots-detail' tools/web-ui/www/cgi-bin/api.sh \
+  && ok "opkg 跨根孤儿/搜索明细/roots明细/单删复核" || bad "opkg 跨根明细"
+rm -rf "$OC_T"
+python3 - "$ROOT/tools/web-ui/www/index.html" "$ROOT/tools/web-ui/www/lang" <<'PYEOF' && ok "opkg 卡形态:安装最前/根下拉/源常驻自动保存/孤儿弹窗/已装按根" || bad "opkg 卡形态"
+import sys,json,os
+s=open(sys.argv[1]).read()
+assert 'fieldOpkgKw' not in s and 'opkgOrphansClean' not in s
+assert 'opkg-adv' not in s and 'data-save-all="opkg"' not in s
+card=s[s.index('function opkgCardHtml'):s.index('async function opkgInstallFlow')]
+assert card.index('data-opkg-act="install"') < card.index('data-opkg-act="search"') < card.index('data-opkg-act="info"')
+assert 'id="f-opkg-root"' in card and '<select id="f-opkg-root"' in card
+assert 'id="f-opkg-mirror"' in card and 'id="f-opkg-release"' in card
+assert card.index('f-opkg-mirror') < card.index('data-op="update"')
+assert 'data-opkg-lists-mtime' in card and 'opkgLastUpdate' in card
+assert 'rr-opkg-root' in s and 'roots-detail' in s and 'opkgAvail' in s
+assert 'opkgAutoSave("set-mirror"' in s and 'opkgAutoSave("set-release"' in s
+assert 'rr-opkg-source-dirty' in s and '86400' in s and 'opkgAutoUpdateFirst' in s
+assert 'data-opkg-orph-del' in s and 'opkg-orph-all' in s and 'orphans-detail' in s
+assert 'data-opkg-s-install' in s and 'search-detail' in s and 'opkgNeedPkg' in s
+assert 'opkg-root-filter' in s and 'data-obj-root' in s and '--root=' in s
+for lang in ('en','ja','zh-TW'):
+    d=json.load(open(os.path.join(sys.argv[2],lang+'.json')))
+    assert 'fieldOpkgKw' not in d and 'opkgOrphansClean' not in d
+    for k in ('opkgNeedPkg','opkgSearchTitle','opkgOrphansTitle','opkgDeleteAll','opkgRootAll','opkgAvail','opkgLastUpdate','opkgSourceSaved','opkgAutoUpdateFirst'):
+        assert k in d, (lang,k)
+PYEOF
+
+# opkg RAM 重启重新下载:开关/清单格式/卸载同步移出/开机恢复日志/与 extras 清单不串
+RR_T="$(mktemp -d)"; mkdir -p "$RR_T/cfg/extras/opkg/root/usr/lib/opkg" "$RR_T/ram/usr/lib/opkg" "$RR_T/bin"
+printf '#!/bin/sh\necho "fake-opkg $*"\n' > "$RR_T/bin/opkg"; chmod +x "$RR_T/bin/opkg"
+cat > "$RR_T/ram/usr/lib/opkg/status" <<'RREOF'
+Package: htop
+Version: 3.3.0-r1
+Installed-Size: 100
+
+Package: nano
+Version: 8.0
+Installed-Size: 50
+
+RREOF
+RR_ENV="RUINYAN_ROUTER_CONFIG=$RR_T/cfg OPKG_DIR=$RR_T/cfg/extras/opkg OPKG_RAM_ROOT=$RR_T/ram OPKG_BIN=$RR_T/bin/opkg UCI_BIN=/nonexistent-uci"
+env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
+env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-on >/dev/null 2>&1
+grep -qP '^htop\t3.3.0-r1\t0$' "$RR_T/cfg/opkg-ram-restore.list" \
+  && grep -qP '^nano\t8.0\t0$' "$RR_T/cfg/opkg-ram-restore.list" \
+  && env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-status | grep -q 'ram_restore=1' \
+  && env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" status | grep -q 'ram_restore_count=2' \
+  && env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" remove nano --root=ram >/dev/null \
+  && ! grep -q '^nano' "$RR_T/cfg/opkg-ram-restore.list" \
+  && env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-boot >/dev/null \
+  && grep -q 'fake-opkg.*update' "$RR_T/cfg/opkg-ram-restore.log" \
+  && grep -q -- '-d ram install htop=3.3.0-r1' "$RR_T/cfg/opkg-ram-restore.log" \
+  && env $RR_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-off | grep -q 'ram_restore=0' \
+  && [ -f "$RR_T/cfg/opkg-ram-restore.list" ] \
+  && grep -q 'opkg:ram-restore-on' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'opkg-ram-toggle' tools/web-ui/www/index.html \
+  && grep -q 'opkgRamRegistered' tools/web-ui/www/index.html \
+  && grep -q '"opkgRamRestore"' tools/web-ui/www/lang/en.json \
+  && grep -q '"opkgRamRestore"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"opkgRamRestore"' tools/web-ui/www/lang/zh-TW.json \
+  && ok "opkg RAM重启重新下载开关/清单/卸载同步/开机日志" || bad "opkg RAM恢复"
+rm -rf "$RR_T"
+
+# opkg RAM恢复自启+配置:清单含自启状态/勾选同步登记/conffiles备份恢复/开机顺序
+RB_T="$(mktemp -d)"; mkdir -p "$RB_T/cfg/extras/opkg/root/usr/lib/opkg" "$RB_T/ram/usr/lib/opkg/info" "$RB_T/ram/etc/init.d" "$RB_T/ram/etc/config" "$RB_T/bin"
+printf '#!/bin/sh\necho "fake-opkg $*"\n' > "$RB_T/bin/opkg"; chmod +x "$RB_T/bin/opkg"
+cat > "$RB_T/ram/usr/lib/opkg/status" <<'RBEOF'
+Package: mysvc
+Version: 1.2
+Installed-Size: 100
+
+Package: plain
+Version: 2.0
+Installed-Size: 50
+
+RBEOF
+printf '#!/bin/sh /etc/rc.common\nSTART=60\nstart(){ echo started; }\n' > "$RB_T/ram/etc/init.d/mysvc"; chmod +x "$RB_T/ram/etc/init.d/mysvc"
+printf '/etc/config/mysvc\n' > "$RB_T/ram/usr/lib/opkg/info/mysvc.conffiles"
+printf "config mysvc 'main'\n\toption port '12345'\n" > "$RB_T/ram/etc/config/mysvc"
+RB_ENV="RUINYAN_ROUTER_CONFIG=$RB_T/cfg OPKG_DIR=$RB_T/cfg/extras/opkg OPKG_RAM_ROOT=$RB_T/ram OPKG_BIN=$RB_T/bin/opkg UCI_BIN=/nonexistent-uci"
+env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" enable >/dev/null
+env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-on >/dev/null 2>&1
+env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-on mysvc ram >/dev/null 2>&1
+grep -qP '^mysvc\t1.2\t1$' "$RB_T/cfg/opkg-ram-restore.list" \
+  && grep -qP '^plain\t2.0\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
+  && grep -q 12345 "$RB_T/cfg/opkg-ram-conffiles/mysvc/etc/config/mysvc" \
+  && printf "config mysvc 'main'\n\toption port '9999'\n" > "$RB_T/ram/etc/config/mysvc" \
+  && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" ram-restore-boot >/dev/null \
+  && grep -q 12345 "$RB_T/ram/etc/config/mysvc" \
+  && grep -q '恢复自启并拉起 mysvc' "$RB_T/cfg/opkg-ram-restore.log" \
+  && grep -q 'plain 无 conffiles' "$RB_T/cfg/opkg-ram-restore.log" \
+  && awk '/fake-opkg.*update/{u=NR} /install mysvc=1.2/{i=NR} /已恢复配置 mysvc/{c=NR} /恢复自启并拉起 mysvc/{b=NR} END{exit !(u&&i&&c&&b&&u<i&&i<c&&c<b)}' "$RB_T/cfg/opkg-ram-restore.log" \
+  && env $RB_ENV sh "$ROOT/tools/opkg/opkg.sh" service boot-off mysvc ram >/dev/null 2>&1 \
+  && grep -qP '^mysvc\t1.2\t0$' "$RB_T/cfg/opkg-ram-restore.list" \
+  && ok "opkg RAM恢复清单自启状态/conffiles备份恢复/开机顺序" || bad "opkg RAM恢复自启"
+rm -rf "$RB_T"
 
 # opkg 通用使用界面:probe 探测/配置编辑/命令运行/日志/网页登记/四语
 PU_T="$(mktemp -d)"; PU_R="$PU_T/cfg/extras/opkg/root"
