@@ -1289,5 +1289,7 @@
  "mqttBinSystemOk": "システム同梱（実測で使用可）",
  "mqttInstallConfirm": "mosquitto-nossl を {where} に入れますか？",
  "mqttDispatchPreset": "ディスパッチプリセット",
- "mqttDispatchNote": "ディスパッチプリセットは RuiNyanBot 複数アカウント调度用の既成設定（アカウント＋トピック接頭辞 ruinyan/dispatch）、既定オフ。mosquitto 自体は汎用です。"
+ "mqttDispatchNote": "ディスパッチプリセットは RuiNyanBot 複数アカウント调度用の既成設定（アカウント＋トピック接頭辞 ruinyan/dispatch）、既定オフ。mosquitto 自体は汎用です。",
+ "mqttDispatchUser": "调度アカウント",
+ "mqttDispatchPrefix": "トピック接頭辞"
 }

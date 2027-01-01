@@ -1240,7 +1240,10 @@ case "$action" in
                     guest-portal:revoke) set -- revoke "$a1" ;;
                     guest-portal:apply-dry) set -- apply --dry-run ;;
                     guest-portal:apply) set -- apply ;;
-                    mqtt:enable|mqtt:disable|mqtt:start|mqtt:stop|mqtt:install-broker|mqtt:accounts) set -- "$top" ;;
+                    mqtt:enable|mqtt:disable|mqtt:start|mqtt:stop|mqtt:accounts|mqtt:preset-on|mqtt:preset-off) set -- "$top" ;;
+                    mqtt:install-broker) set -- install-broker "${a1:-data}" ;;
+                    mqtt:set-dispatch-user) set -- set dispatch-user "$a1" ;;
+                    mqtt:set-dispatch-prefix) set -- set dispatch-prefix "$a1" ;;
                     mqtt:account-add) set -- "$top" "$a1" "$a2" ;;
                     mqtt:account-set) set -- "$top" "$a1" "$a2" "$(param arg3)" ;;
                     mqtt:account-enable|mqtt:account-disable) set -- "$top" "$a1" ;;

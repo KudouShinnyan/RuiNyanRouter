@@ -1289,5 +1289,7 @@
  "mqttBinSystemOk": "系統自帶（實測可用）",
  "mqttInstallConfirm": "把 mosquitto-nossl 裝到 {where}，確定裝嗎？",
  "mqttDispatchPreset": "調度預設",
- "mqttDispatchNote": "調度預設是給 RuiNyanBot 多帳號調度的現成配置（帳號＋主題前綴 ruinyan/dispatch），預設關；mosquitto 本身通用，不用調度不用開。"
+ "mqttDispatchNote": "調度預設是給 RuiNyanBot 多帳號調度的現成配置（帳號＋主題前綴 ruinyan/dispatch），預設關；mosquitto 本身通用，不用調度不用開。",
+ "mqttDispatchUser": "調度帳號",
+ "mqttDispatchPrefix": "主題前綴"
 }

@@ -25,8 +25,8 @@ sh tools/mqtt/mqtt.sh start
 
 mosquitto 本身通用；给 RuiNyanBot 多账号调度备了一键预设，默认关：
 
-1. 本卡开「调度预设」：建调度账号 `ruinyan-bridge`（已有则保留原密码）、
-   主题前缀 `ruinyan/dispatch`，生成配置片段
+1. 本卡开「调度预设」：建调度账号 `ruinyan-dispatch`（通用命名可编辑，已有则保留原密码；密码每台自己随机生成）、
+   主题前缀 `ruinyan/dispatch`（可编辑），生成配置片段。例子是通用命名，抄作业照抄能用，不用改名
    `config/mqtt-dispatch-preset.json`（密码在账号列表看，不写明文）。
    关掉预设不删账号和配置。
 2. 主号 RuiNyanBot `data/dispatch_bridge.json` 按片段填 `relay:"mqtt"`
