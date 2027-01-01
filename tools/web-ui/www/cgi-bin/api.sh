@@ -2065,6 +2065,23 @@ $cron_note"
                             res="$(sh "$CARD" update --json 2>/dev/null)"; rc=$?
                             extra=",\"code\":\"update_result\",\"result\":${res:-null}"; out="update_result"
                         fi
+                    elif [ "$(param confirm)" = "1" ] && [ -n "$(param checked_bin_status)" ]; then
+                        # 确认阶段已查到的结果由前端带回，执行时不再
+                        # 重复查版本，少一次被网络抖动误判的机会。
+                        # 值只作判断与展示，格式严格校验后才透传卡片。
+                        st="$(param checked_bin_status)"; cur="$(param checked_cur)"
+                        lat="$(param checked_lat)"; scur="$(param checked_scur)"
+                        slat="$(param checked_slat)"; savail="$(param checked_script_avail)"
+                        case "$st" in update_available|up_to_date|ahead|unknown) ;; *) st="unknown" ;; esac
+                        case "$savail" in true|false|null) ;; *) savail="null" ;; esac
+                        for v in "$cur" "$lat" "$scur" "$slat"; do
+                            case "$v" in *[!0-9A-Za-z._-]*) cur=""; lat=""; scur=""; slat="" ;; esac
+                        done
+                        res="$(sh "$CARD" update --yes --json \
+                            "--checked-bin-status=$st" "--checked-cur=$cur" \
+                            "--checked-lat=$lat" "--checked-scur=$scur" \
+                            "--checked-slat=$slat" "--checked-script-avail=$savail" 2>/dev/null)"; rc=$?
+                        extra=",\"code\":\"update_result\",\"result\":${res:-null}"; out="update_result"
                     else
                         chk="$(sh "$CARD" check-update --json 2>/dev/null || true)"
                         st="$(printf '%s' "$chk" | sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"

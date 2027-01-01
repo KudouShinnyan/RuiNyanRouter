@@ -311,11 +311,26 @@ cmd_update() {
     # 更新（先脚本后本体，新脚本逻辑管本体更新），结果分别明说。
     # 带版本=显式选版/降级，只动本体；--yes=上层已确认，仍检查
     # 判断各自动不动。检查/更新逻辑仍只有 tailscale-start.sh 一份。
-    explicit_ver=""; json_out=0
+    explicit_ver=""; json_out=0; checked=0
+    chk_st=""; chk_cur=""; chk_lat=""; chk_scur=""; chk_slat=""; chk_savail=""
     for a in "$@"; do case "$a" in
         v[0-9]*|[0-9]*.[0-9]*) explicit_ver="$a" ;;
         --json) json_out=1 ;;
+        # 确认阶段已查到的结果透传进来，执行时不再重复查版本，
+        # 少一次被网络抖动误判的机会。值只作判断与展示，更新本身
+        # 仍走脚本下载校验；格式不对的直接忽略当没传。
+        --checked-bin-status=*) checked=1; chk_st="${a#*=}" ;;
+        --checked-cur=*) chk_cur="${a#*=}" ;;
+        --checked-lat=*) chk_lat="${a#*=}" ;;
+        --checked-scur=*) chk_scur="${a#*=}" ;;
+        --checked-slat=*) chk_slat="${a#*=}" ;;
+        --checked-script-avail=*) chk_savail="${a#*=}" ;;
     esac; done
+    case "$chk_st" in update_available|up_to_date|ahead|unknown) ;; *) chk_st="unknown" ;; esac
+    case "$chk_savail" in true|false|null) ;; *) chk_savail="null" ;; esac
+    for v in "$chk_cur" "$chk_lat" "$chk_scur" "$chk_slat"; do
+        case "$v" in *[!0-9A-Za-z._-]*) checked=0 ;; esac
+    done
     say() { [ "$json_out" = "1" ] || echo "$*"; }
     say_err() { [ "$json_out" = "1" ] || echo "$*" >&2; }
     if [ -n "$explicit_ver" ]; then
@@ -329,16 +344,21 @@ cmd_update() {
         sh "$SCRIPT" update "$@"
         return $?
     fi
-    chk="$(sh "$SCRIPT" check-update --json 2>/dev/null || true)"
-    jget() { printf '%s' "$chk" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p"; }
-    st="$(jget status)"; cur="$(jget current)"; lat="$(jget latest)"
-    scur="$(jget script_current)"; slat="$(jget script_latest)"
-    savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
-    bin_todo=0; script_todo=0; rc=0; bin_result="unknown"; script_result="unknown"
+    if [ "$checked" = "1" ]; then
+        st="$chk_st"; cur="$chk_cur"; lat="$chk_lat"
+        scur="$chk_scur"; slat="$chk_slat"; savail="$chk_savail"
+    else
+        chk="$(sh "$SCRIPT" check-update --json 2>/dev/null || true)"
+        jget() { printf '%s' "$chk" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p"; }
+        st="$(jget status)"; cur="$(jget current)"; lat="$(jget latest)"
+        scur="$(jget script_current)"; slat="$(jget script_latest)"
+        savail="$(printf '%s' "$chk" | sed -n 's/.*"script_update_available"[[:space:]]*:[[:space:]]*\(true\|false\|null\).*/\1/p')"
+    fi
+    bin_todo=0; script_todo=0; bin_result="unknown"; script_result="unknown"
     case "$st" in
         update_available) bin_todo=1 ;;
         up_to_date|ahead) ;;
-        *) say_err "本体：更新前检查失败（直连和镜像站都试过了，连不上或超时），当前版本没变。" >&2; rc=1 ;;
+        *) say_err "本体：版本没查到（直连和镜像站都试过了，连不上或超时），当前版本没变。" >&2 ;;
     esac
     [ "$savail" = "true" ] && script_todo=1
     if [ "$script_todo" = "1" ]; then
@@ -346,21 +366,20 @@ cmd_update() {
         if sh "$SCRIPT" self-update >/dev/null 2>&1; then
             script_result="updated"; say "脚本：已更新到 v${slat:-?}。"
         else
-            script_result="failed"; say_err "脚本：更新失败，旧脚本保留。"; rc=1
+            script_result="failed"; say_err "脚本：更新失败，旧脚本保留。"
         fi
     elif [ "$savail" = "false" ]; then
         script_result="latest"
         say "脚本：已是最新版（v${scur:-?}），不重复更新。"
     else
-        say_err "脚本：没查到最新版（直连和镜像站都试过了），不更新。" >&2
-        [ "$bin_todo" = "1" ] || rc=1
+        say_err "脚本：没查到最新版（直连和镜像站都试过了），不更新，稍后再查。" >&2
     fi
     if [ "$bin_todo" = "1" ]; then
         say "本体：发现新版 ${cur:-?} -> ${lat:-?}，更新中…"
         if sh "$SCRIPT" update >/dev/null 2>&1; then
             bin_result="updated"; say "本体：已更新到 ${lat:-?}。"
         else
-            bin_result="failed"; say_err "本体：更新失败，当前版本没变或已回滚。"; rc=1
+            bin_result="failed"; say_err "本体：更新失败，当前版本没变或已回滚。"
         fi
     elif [ "$st" = "up_to_date" ]; then
         bin_result="latest"
@@ -369,6 +388,11 @@ cmd_update() {
         bin_result="ahead"
         say "本体：当前 ${cur:-?} 比最新版 ${lat:-?} 还新，不自动降级、不更新。"
     fi
+    # 部分成功不报失败：任一侧更新成功或已是最新，整体就算成功，
+    # 没查到/失败的那侧在结果里分别明说；什么都没成功才报失败。
+    rc=1
+    case "$script_result" in updated|latest) rc=0 ;; esac
+    case "$bin_result" in updated|latest|ahead) rc=0 ;; esac
     if [ "$json_out" = "1" ]; then
         printf '{"ok":%s,"bin":"%s","script":"%s","cur":%s,"lat":%s,"scur":%s,"slat":%s}\n' \
             "$([ $rc = 0 ] && echo true || echo false)" "$bin_result" "$script_result" \

@@ -86,6 +86,53 @@ out="$(sh "$ROOT/tools/tailscale-card/tailscale-card.sh" uninstall)"
 case "$out" in *"forwarded: uninstall --keep-config --yes"*) ok "原生卸载默认保留配置转发" ;; *) bad "原生卸载默认保留配置转发" ;; esac
 out="$(sh "$ROOT/tools/tailscale-card/tailscale-card.sh" uninstall --with-state --confirm-delete-state)"
 case "$out" in *"forwarded: uninstall --with-state --confirm-delete-state --yes"*) ok "原生卸干净转发" ;; *) bad "原生卸干净转发" ;; esac
+
+# --- 更新部分成功不误报失败 + 确认结果透传不再重查 ---
+cat > "$TAILSCALE_START_SCRIPT" <<'EOS'
+#!/bin/sh
+echo "$1" >> "$TS_CALLS"
+case "$1" in
+  check-update) cat "$TS_CHK" ;;
+  self-update) [ "$(cat "$TS_MODE")" = "script-fail" ] && exit 1; exit 0 ;;
+  update) [ "$(cat "$TS_MODE")" = "bin-fail" ] && exit 1; exit 0 ;;
+esac
+exit 0
+EOS
+chmod +x "$TAILSCALE_START_SCRIPT"
+export TS_CALLS="$TMP/ts-calls" TS_CHK="$TMP/ts-chk" TS_MODE="$TMP/ts-mode"
+CARD="$ROOT/tools/tailscale-card/tailscale-card.sh"
+# 部分成功：脚本有新版更新成功、本体没查到 -> ok true
+echo ok > "$TS_MODE"; : > "$TS_CALLS"
+printf '%s\n' '{"status":"unknown","current":"1.0","latest":"","script_current":"1.3.3","script_latest":"1.6.2","script_update_available":true}' > "$TS_CHK"
+out="$(sh "$CARD" update --yes --json)"; rc=$?
+case "$out" in *'"ok":true'*'"bin":"unknown"'*'"script":"updated"'*) [ $rc = 0 ] && ok "部分成功不报失败" || bad "部分成功不报失败" ;; *) bad "部分成功不报失败: $out" ;; esac
+# 全失败：脚本更新失败、本体没查到 -> ok false
+echo script-fail > "$TS_MODE"
+out="$(sh "$CARD" update --yes --json)"; rc=$?
+case "$out" in *'"ok":false'*'"script":"failed"'*) [ $rc != 0 ] && ok "全失败报失败" || bad "全失败报失败" ;; *) bad "全失败报失败: $out" ;; esac
+# 全成功：两者都最新 -> ok true
+echo ok > "$TS_MODE"
+printf '%s\n' '{"status":"up_to_date","current":"1.0","latest":"1.0","script_current":"1.6.2","script_latest":"1.6.2","script_update_available":false}' > "$TS_CHK"
+out="$(sh "$CARD" update --yes --json)"; rc=$?
+case "$out" in *'"ok":true'*'"bin":"latest"'*'"script":"latest"'*) [ $rc = 0 ] && ok "全最新报成功" || bad "全最新报成功" ;; *) bad "全最新报成功: $out" ;; esac
+# 确认透传：带 checked 参数执行不再查版本，本体已知最新显示 latest
+: > "$TS_CALLS"
+out="$(sh "$CARD" update --yes --json --checked-bin-status=up_to_date --checked-cur=1.0 --checked-lat=1.0 --checked-scur=1.3.3 --checked-slat=1.6.2 --checked-script-avail=true)"; rc=$?
+case "$out" in *'"ok":true'*'"bin":"latest"'*'"script":"updated"'*) ok "确认透传本体最新" ;; *) bad "确认透传本体最新: $out" ;; esac
+if grep -q check-update "$TS_CALLS"; then bad "确认透传不再重查"; else ok "确认透传不再重查"; fi
+# 前端/api 透传与文案口径：带回 checked、本体没查到不派稍后再查的活
+grep -q 'checked_bin_status' "$ROOT/tools/web-ui/www/index.html" && grep -q 'checked_bin_status' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "前端与接口透传确认结果" || bad "前端与接口透传确认结果"
+grep -q 'binUnknown:"本体：版本没查到。"' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "本体没查到文案不派活" || bad "本体没查到文案不派活"
+# 还原假脚本供后面用例
+cat > "$TAILSCALE_START_SCRIPT" <<'EOS'
+#!/bin/sh
+echo "forwarded: $*"
+[ "$1" = "status" ] && [ "${2:-}" = "--json" ] && echo '{"running":true}'
+exit 0
+EOS
+chmod +x "$TAILSCALE_START_SCRIPT"
 export DOCKER_BIN="$TMP/bin/docker"
 
 # --- 非自有容器只报告 ---

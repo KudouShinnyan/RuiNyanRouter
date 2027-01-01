@@ -979,6 +979,7 @@
  "scriptLatest": "腳本：已是最新版（v{scur}）。",
  "scriptUnchanged": "腳本已是最新版，不動。",
  "scriptUnknown": "腳本：沒查到最新版（直連和鏡像站都試過了），稍後再試。",
+ "binUnknown": "本體：版本沒查到。",
  "scriptUpdateFailed": "腳本：更新失敗，舊腳本保留。",
  "scriptUpdated": "腳本：已更新到 v{slat}。",
  "searchLog": "搜尋",

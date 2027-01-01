@@ -979,6 +979,7 @@
  "scriptLatest": "スクリプト：最新版です（v{scur}）。",
  "scriptUnchanged": "スクリプトは最新版のため変更しません。",
  "scriptUnknown": "スクリプト：最新版を確認できませんでした（直結・ミラー試行済み）。後で再試行してください。",
+ "binUnknown": "本体：バージョンを確認できませんでした。",
  "scriptUpdateFailed": "スクリプト：更新失敗。旧スクリプトを保持しました。",
  "scriptUpdated": "スクリプト：v{slat} に更新しました。",
  "searchLog": "検索",

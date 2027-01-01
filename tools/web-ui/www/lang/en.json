@@ -985,6 +985,7 @@
  "scriptLatest": "Script: up to date (v{scur}).",
  "scriptUnchanged": "Script is up to date; unchanged.",
  "scriptUnknown": "Script: latest version not found (direct and mirrors tried); try again later.",
+ "binUnknown": "Binary: version could not be checked.",
  "scriptUpdateFailed": "Script: update failed; old script kept.",
  "scriptUpdated": "Script: updated to v{slat}.",
  "searchLog": "Search",
