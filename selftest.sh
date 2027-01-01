@@ -1575,6 +1575,9 @@ sh "$ROOT/tools/mqtt/mqtt.sh" disable >/dev/null
 # mqtt 误杀防护：stop 不许按进程名全杀（固件自带实例会被误杀），只认自己配置路径
 if grep -q 'killall' "$ROOT/tools/mqtt/mqtt.sh"; then bad "mqtt stop 不全杀"; else ok "mqtt stop 不全杀"; fi
 grep -q '明文条目 600' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'extras/opkg/root/usr/sbin/mosquitto' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'bin_source' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'install-broker' "$ROOT/tools/mqtt/mqtt.sh" && grep -q '不做 Extras 组件' "$ROOT/tools/mqtt/README.md" && ok "mqtt opkg版优先+bin_source+明文密码600" || bad "mqtt opkg版优先+bin_source+明文密码600"
+grep -q 'bin_source==="self"' "$ROOT/tools/web-ui/www/index.html" && grep -q 'mqttBinSelf' "$ROOT/tools/web-ui/www/index.html" && grep -q 'mqttBinSystem' "$ROOT/tools/web-ui/www/index.html" && grep -q 'mqttBinMissing' "$ROOT/tools/web-ui/www/index.html" && ok "mqtt 已装自装版不露安装按钮+来源明说" || bad "mqtt 已装自装版不露安装按钮+来源明说"
+grep -q 'probe_system()' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'mqtt-system-probe.cache' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'probe-system' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'system_usable' "$ROOT/tools/web-ui/www/index.html" && grep -q 'mqttBinSystemOk' "$ROOT/tools/web-ui/www/index.html" && ! grep -q '小米自带版只认' "$ROOT/tools/web-ui/www/index.html" && ok "mqtt 自带实测判定+缓存不写死个例" || bad "mqtt 自带实测判定+缓存不写死个例"
+grep -q 'f-mqtt-root' "$ROOT/tools/web-ui/www/index.html" && grep -q 'firstFit' "$ROOT/tools/web-ui/www/index.html" && grep -q 'mqttInstallConfirm' "$ROOT/tools/web-ui/www/index.html" && grep -q 'install mosquitto-nossl "$root"' "$ROOT/tools/mqtt/mqtt.sh" && ok "mqtt 安装装到下拉+默认第一个够装+确认带位置" || bad "mqtt 安装装到下拉+默认第一个够装+确认带位置"
 # 假 mosquitto：拉起一个命令行带配置路径的 sleeper，验 start/status/stop 只认自己实例
 cat > "$TMP/fake-mosquitto" <<'EOS'
 #!/bin/sh

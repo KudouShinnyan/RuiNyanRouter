@@ -1272,7 +1272,7 @@
  "opkgBuiltinConfirm": "{pkg} already exists on the system ({verpath}). Installing another copy to the selected location will coexist with the system one. Install anyway?",
  "mqttInstallBroker": "Install mosquitto-nossl via opkg",
  "mqttBinSelf": "Self-installed (opkg)",
- "mqttBinSystem": "System bundled (Xiaomi's build only accepts its own auth; install mosquitto-nossl via opkg)",
+ "mqttBinSystem": "System bundled (tested: this firmware build rejects generic clients; install mosquitto-nossl via opkg)",
  "mqttBinMissing": "mosquitto not installed; install mosquitto-nossl via opkg",
  "mqttAccounts": "Accounts",
  "mqttAccountAdd": "Add account",
@@ -1291,5 +1291,7 @@
  "mqttAccountStateOn": "Enabled",
  "mqttAccountStateOff": "Disabled",
  "mqttAccountClearConfirm": "Password is empty; saving clears it and disables this account. Continue?",
- "opkgManagedState": "Tool-managed · {state}"
+ "opkgManagedState": "Tool-managed · {state}",
+ "mqttBinSystemOk": "System bundled (tested usable)",
+ "mqttInstallConfirm": "Install mosquitto-nossl to {where}?"
 }

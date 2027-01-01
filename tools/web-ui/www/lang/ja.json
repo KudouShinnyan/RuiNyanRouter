@@ -1266,7 +1266,7 @@
  "opkgBuiltinConfirm": "システムに {pkg}（{verpath}）が既にあります。選択した場所にもう1つ入れるとシステム版と並存します。インストールしますか？",
  "mqttInstallBroker": "opkg で mosquitto-nossl を入れる",
  "mqttBinSelf": "自前インストール（opkg）",
- "mqttBinSystem": "システム同梱（Xiaomi版は自社認証のみ、opkg で mosquitto-nossl を入れてください）",
+ "mqttBinSystem": "システム同梱（実測：このファーム版は汎用クライアントを拒否、opkg で mosquitto-nossl を入れてください）",
  "mqttBinMissing": "mosquitto 未導入、opkg で mosquitto-nossl を入れてください",
  "mqttAccounts": "アカウント一覧",
  "mqttAccountAdd": "アカウント追加",
@@ -1285,5 +1285,7 @@
  "mqttAccountStateOn": "有効",
  "mqttAccountStateOff": "無効",
  "mqttAccountClearConfirm": "パスワードが空です。保存すると消去され無効化されます。続けますか？",
- "opkgManagedState": "ツール管理 · {state}"
+ "opkgManagedState": "ツール管理 · {state}",
+ "mqttBinSystemOk": "システム同梱（実測で使用可）",
+ "mqttInstallConfirm": "mosquitto-nossl を {where} に入れますか？"
 }

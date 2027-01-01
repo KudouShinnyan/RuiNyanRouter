@@ -90,8 +90,9 @@ base_cmd() { # 处理 enable/disable，命中返回 0
 
 
 # 二进制优先自装的（软件包/opkg 装的 mosquitto-nossl 放 extras 或 bin 目录），
-# 系统自带只兜底：小米等固件自带 mosquitto 被改过，只认自家 auth，
-# 通用客户端连它另起的实例会被拒（真机实测 CONNACK 拒绝）。
+# 系统自带只兜底且先实测判定：有些固件自带 mosquitto 被改过只认
+# 自家 auth、通用客户端被拒，有些自带能用——probe_system 临时实例
+# 试连判定，不写死哪家。
 # 自装版位置：opkg 装 mosquitto-nossl 进各根账本（usr/sbin/mosquitto），
 # 旧手动 extras 位置兼容。mosquitto 不做 Extras 组件，走 opkg。
 self_bin(){
@@ -118,6 +119,62 @@ bin_source(){ # self=自装(opkg) system=固件自带 missing=没有
   command -v mosquitto >/dev/null 2>&1 && { echo system; return; }
   echo missing
 }
+
+# 自带可用性实测判定（不写死哪家固件）：临时端口+临时账号起一个自带
+# 实例，用通用 MQTT CONNECT（带账号）试连，CONNACK 接受=自带可用，
+# 拒绝/起不来=这个固件自带改过不能通用。结果按自带二进制路径+大小+
+# 修改时间缓存，别每次 status 都起实例；probe-system 可强制重测。
+PROBE_CACHE="$CONFIG_DIR/mqtt-system-probe.cache"
+system_bin_path(){ command -v mosquitto 2>/dev/null; }
+probe_key(){ b="$(system_bin_path)"; [ -n "$b" ] || return 1
+  printf '%s:%s:%s' "$b" "$(wc -c < "$b" 2>/dev/null | tr -d ' ')" "$(date -r "$b" +%s 2>/dev/null || echo 0)"; }
+probe_system(){ # 输出 1=可用 0=不能用；起临时实例试连后必杀临时实例
+  b="$(system_bin_path)"; [ -n "$b" ] && [ -x "$b" ] || { echo 0; return; }
+  command -v nc >/dev/null 2>&1 || { echo 0; return; }
+  td="$(mktemp -d /tmp/mqtt-probe.XXXXXX 2>/dev/null)" || { echo 0; return; }
+  port=18883
+  while netstat -lnt 2>/dev/null | grep -q ":$port "; do port=$((port+1)); [ $port -gt 18983 ] && break; done
+  printf 'probe:probe-pass\n' > "$td/passwd"; chmod 600 "$td/passwd"
+  { echo "persistence false"; echo "user root"
+    echo "listener $port 127.0.0.1"; echo "allow_anonymous false"
+    echo "password_file $td/passwd"; } > "$td/probe.conf"; chmod 600 "$td/probe.conf"
+  "$b" -c "$td/probe.conf" -d >/dev/null 2>&1
+  pid=""; i=0
+  while [ $i -lt 20 ]; do
+    for d in /proc/[0-9]*; do
+      [ -r "$d/cmdline" ] || continue
+      if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -qF "$td/probe.conf"; then pid="${d#/proc/}"; break; fi
+    done
+    [ -n "$pid" ] && break; i=$((i+1)); sleep 0.2 2>/dev/null || sleep 1
+  done
+  ok=0
+  if [ -n "$pid" ]; then
+    # MQTT CONNECT：clientId/user=probe pass=probe-pass，clean session
+    # busybox nc 没 -w：后台连、等2秒杀掉，响应落临时文件再读
+    (printf '\020\044\000\004MQTT\004\302\000\074\000\005probe\000\005probe\000\012probe-pass'; sleep 3) \
+      | nc 127.0.0.1 "$port" > "$td/resp" 2>/dev/null &
+    ncpid=$!; sleep 2; kill "$ncpid" 2>/dev/null
+    resp="$(hexdump -v -e '1/1 "%u "' "$td/resp" 2>/dev/null)"
+    # CONNACK: 20 2 <flags> 0 = 接受
+    case " $resp " in *" 32 2 "*" 0 "*) ok=1;; esac
+    kill "$pid" 2>/dev/null
+  fi
+  rm -rf "$td"
+  echo "$ok"
+}
+system_usable(){ # 带缓存；$1=force 强制重测
+  key="$(probe_key)" || { echo 0; return; }
+  if [ "${1:-}" != "force" ] && [ -f "$PROBE_CACHE" ]; then
+    ck="$(sed -n 's/^key=//p' "$PROBE_CACHE" | tail -n 1)"
+    cv="$(sed -n 's/^usable=//p' "$PROBE_CACHE" | tail -n 1)"
+    if [ "$ck" = "$key" ] && [ -n "$cv" ]; then echo "$cv"; return; fi
+  fi
+  v="$(probe_system)"
+  mkdir -p "$CONFIG_DIR" 2>/dev/null
+  printf 'key=%s\nusable=%s\n' "$key" "$v" > "$PROBE_CACHE.tmp.$$" 2>/dev/null \
+    && chmod 600 "$PROBE_CACHE.tmp.$$" && mv "$PROBE_CACHE.tmp.$$" "$PROBE_CACHE"
+  echo "$v"
+}
 MOSQUITTO_BIN="$(mosquitto_bin)"
 CONF_FILE="$CONFIG_DIR/mqtt-mosquitto.conf"
 PID_FILE="$LOG_DIR/mqtt.pid"
@@ -140,8 +197,8 @@ usage(){ cat <<'EOF'
 没装 mosquitto 时明说不装假。匿名默认关，必须设账号。
 mosquitto 不做 Extras 组件：没装走 opkg 装 mosquitto-nossl
 （mqtt.sh install-broker 或软件包页 opkg 卡），装进账本可卸可升级。
-固件自带本体只兜底：小米 AX3000T 自带 mosquitto 被改过只认自家
-auth、通用客户端被拒（真机实测个例），且不碰固件自己的实例。
+固件自带本体只兜底且实测判定能不能通用（临时实例试连、结果缓存），
+不能用的明说并引导 opkg 装；不碰固件自己的实例。
 EOF
 }
 lan_ip(){ ip -4 addr show dev br-lan 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2);print $2;exit}'; }
@@ -275,7 +332,7 @@ account_delete(){ # account_delete <user> [--confirm-empty]
 }
 
 case "${1:-status}" in
-  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; echo "bin_source=$(bin_source)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')";;
+  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; bs="$(bin_source)"; echo "bin_source=$bs"; [ "$bs" = "system" ] && echo "system_usable=$(system_usable)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;
   set) case "${2:-}" in
@@ -292,10 +349,12 @@ case "${1:-status}" in
   account-enable) account_toggle "${2:?用法: account-enable <用户>}" 1 && echo "账号已启用：$2" && account_restart ;;
   account-disable) account_toggle "${2:?用法: account-disable <用户>}" 0 && echo "账号已停用（保留配置，连不上）：$2" && account_restart ;;
   account-del) account_delete "${2:?用法: account-del <用户> [--confirm-empty]}" "${3:-}" && echo "账号已删：$2" && account_restart ;;
+  probe-system) echo "system_bin=$(system_bin_path)"; echo "system_usable=$(system_usable force)";;
   install-broker) # 走 opkg 装 mosquitto-nossl 进 data 根账本
     opkg_sh="$(dirname "$0")/../opkg/opkg.sh"
     [ -f "$opkg_sh" ] || { echo "找不到 opkg 工具，先在软件包页启用 opkg。" >&2; exit 1; }
-    sh "$opkg_sh" install mosquitto-nossl data --force-builtin ;;
+    root="${2:-data}"; case "$root" in *[!A-Za-z0-9._-]*) echo "根名不对：$root" >&2; exit 2;; esac
+    sh "$opkg_sh" install mosquitto-nossl "$root" --force-builtin ;;
   start) do_start;; stop) do_stop;;
   pub) command -v mosquitto_pub >/dev/null 2>&1 || { echo "没 mosquitto_pub" >&2; exit 1; }
     echo "带账号测试：mosquitto_pub -h <局域网IP> -u $(cfg_get user '<用户>') -P <密码> -t ${2:-test} -m ${3:-hello}";;
