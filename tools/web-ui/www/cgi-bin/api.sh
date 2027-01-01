@@ -797,6 +797,14 @@ usb_storage_json() { # 外接存储精准检测：SD/USB 块设备已挂载的�
     done | awk '{printf "%s%s", (NR>1?",":""), $0}'
 }
 external_storage_json() { usb_storage_json; }
+storage_targets_json() { # 备份/日志/大文件当前存放位置（extra-storage.conf）
+    _f="$CONFIG_DIR/extra-storage.conf"
+    _b="$(sed -n 's/^target_backup=//p' "$_f" 2>/dev/null | tail -n 1)"
+    _l="$(sed -n 's/^target_log=//p' "$_f" 2>/dev/null | tail -n 1)"
+    _fi="$(sed -n 's/^target_files=//p' "$_f" 2>/dev/null | tail -n 1)"
+    printf '{"backup":"%s","log":"%s","files":"%s"}' \
+      "$(json_escape "${_b:-data}")" "$(json_escape "${_l:-data}")" "$(json_escape "${_fi:-data}")"
+}
 network_json() {
     _wan_ip=""; _gw=""; _proto=""; _dns=""
     if command -v "$UBUS_BIN" >/dev/null 2>&1; then
@@ -1085,10 +1093,10 @@ case "$action" in
                 _off="$(cat "$_sd/offline" 2>/dev/null)"
                 rm -rf "$_sd"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s],"extra_storage":%s,"external_storage":[%s]}\n' \
+                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s],"extra_storage":%s,"external_storage":[%s],"storage_targets":%s}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
                     "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" \
-                    "$_net" "$devices" "$_off" "$(extra_storage_json)" "$(external_storage_json)"
+                    "$_net" "$devices" "$_off" "$(extra_storage_json)" "$(external_storage_json)" "$(storage_targets_json)"
                 ;;
             tools)
                 _page="$(param page)"

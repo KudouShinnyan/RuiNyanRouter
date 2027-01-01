@@ -734,10 +734,19 @@ function flashCard(s){
       :`<span>${mounted?`<button class="act ghost" data-tool="extra-storage" data-op="unmount" data-confirm="1" data-confirm-text="${esc(confirmText)}" data-arg1="${esc(p.name)}">${esc(dict.extraUnmount)}</button>`
        :`<button class="act" data-tool="extra-storage" data-op="mount" data-confirm="1" data-confirm-text="${esc(confirmText)}" data-arg1="${esc(p.name)}" data-arg2="${arg2}">${esc(dict.extraMount)}</button>`}
      <button class="act ghost" data-tool="extra-storage" data-op="${p.autostart?"autostart-off":"autostart-on"}" data-arg1="${esc(p.name)}" aria-pressed="${!!p.autostart}">${esc(dict.extraAutostart)}: ${esc(p.autostart?dict.optOn:dict.optOff)}</button></span>`;
-    return `<div class="kv"><span>${esc(p.name)} ${esc(fmtKb(p.size_kb))}<br><small class="muted">${esc(inuse?(dict.extraInUse||""):mounted?dict.extraMounted:dict.extraCandidate)}${!mounted&&!inuse&&contentText(p.content)?" · "+esc(contentText(p.content)):""}${inuse&&p.mountpoint?" · "+esc(p.mountpoint):""}</small></span>${btns}</div>${bar}`;}).join("");
+    return `<div class="kv"><span>${esc(p.name)} ${esc(fmtKb(p.size_kb))}<br><small class="muted">${esc(inuse?"":mounted?dict.extraMounted:dict.extraCandidate)}${!mounted&&!inuse&&contentText(p.content)?" · "+esc(contentText(p.content)):""}</small></span>${btns}</div>${bar}`;}).join("");
   const mounted=parts.filter(p=>p.state==="mounted");
+  const extSorted=[...ext].sort((a,b)=>({"external-sd":0,"external-usb":1}[a.kind]??2)-({"external-sd":0,"external-usb":1}[b.kind]??2));
+  const curTargets=s.storage_targets||{};
+  const targetOpts=cur=>{
+    const opts=[{v:"data",label:pkgTargetLabel({kind:"flash",name:"/data",avail:s.flash_avail_kb})},
+      ...extSorted.map(u=>({v:"external:"+u.mount,label:pkgTargetLabel({kind:u.kind||"external-other",name:(u.device||"")+" "+u.mount,avail:u.avail_kb})})),
+      ...mounted.map(p=>({v:p.name,label:pkgTargetLabel({kind:"extra",name:p.name,avail:p.avail_kb})}))];
+    if(cur&&!opts.some(o=>o.v===cur))opts.push({v:cur,label:cur});
+    return opts.map(o=>`<option value="${esc(o.v)}"${o.v===(cur||"data")?" selected":""}>${esc(o.label)}</option>`).join("");
+  };
   const targets=(mounted.length||ext.length)?[["backup",dict.extraTargetBackup],["log",dict.extraTargetLog],["files",dict.extraTargetFiles]].map(([k,label])=>
-    `<div class="kv"><span>${esc(label)}</span><span><button class="act ghost" data-tool="extra-storage" data-op="set-target" data-arg1="${k}" data-arg2="data">${esc(pkgTargetLabel({kind:"flash",name:"/data",avail:s.flash_avail_kb}))}</button> ${ext.map(u=>`<button class="act ghost" data-tool="extra-storage" data-op="set-target" data-arg1="${k}" data-arg2="external:${esc(u.mount)}">${esc(pkgTargetLabel({kind:u.kind||"external-other",name:(u.device||"")+" "+u.mount,avail:u.avail_kb}))}</button>`).join(" ")} ${mounted.map(p=>`<button class="act ghost" data-tool="extra-storage" data-op="set-target" data-arg1="${k}" data-arg2="${esc(p.name)}">${esc(pkgTargetLabel({kind:"extra",name:p.name,avail:p.avail_kb}))}</button>`).join(" ")}</span></div>`).join(""):"";
+    `<div class="kv"><span>${esc(label)}</span><select data-storage-target="${k}" style="padding:6px 8px;border-radius:8px;max-width:70%">${targetOpts(curTargets[k])}</select></div>`).join(""):"";
   return `<div class="card" data-tool-card="extra-storage"><h3>${esc(dict.flash)}</h3>
   <div class="kv"><span>/data</span></div>
   ${barHtml(s.flash_avail_kb,s.flash_total_kb,"/data")}
@@ -3630,6 +3639,14 @@ function bindToolOps(root){
   syncFieldShow(root);
   root.querySelectorAll(".tool-fields select").forEach(sel=>sel.onchange=()=>syncFieldShow(sel.closest("[data-tool-card]")));
   root.querySelectorAll("[data-save-form]").forEach(b=>b.onclick=()=>saveForm(b));
+  root.querySelectorAll("[data-storage-target]").forEach(sel=>sel.onchange=async()=>{
+    // 选完立即保存生效，无保存按钮；结果明说已切换到哪
+    showToolOut("extra-storage",dict.runningCmd,sel.closest("[data-tool-card]"));
+    try{const r=await post("tool",{tool:"extra-storage",op:"set-target",confirm:"1",arg1:sel.dataset.storageTarget,arg2:sel.value});
+      setToolOutText((r.output||r.error||dict.cmdFailed).trim());}
+    catch(e){setToolOutText(dict.cmdFailed);}
+    refresh(true);
+  });
   root.querySelectorAll("[data-copy-target],#share-copy").forEach(btn=>{
     btn.onclick=async()=>{
       const inp=document.getElementById(btn.dataset.copyTarget||"share-url"); if(!inp)return;

@@ -2487,6 +2487,10 @@ extras_kinds="$(MOUNTS_FILE="$SP_T/mounts" SYS_BLOCK_DIR="$SP_T/sys" RUINYAN_INS
   && grep -q '"pkgTargetUsb"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q 'pkgSpaceShort' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'refreshModes' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-storage-target' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'storage_targets' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ! grep -q 'data-op="set-target"' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'inuse?(dict.extraInUse' "$ROOT/tools/web-ui/www/index.html" \
   && ok "全站存放优先级一致(持久化>SD>USB>其他>扩展>RAM)" || bad "全站存放优先级 sp=[$sp_kinds] extras=[$extras_kinds] opkg=[$opkg_kinds]"
 rm -rf "$SP_T"
 
