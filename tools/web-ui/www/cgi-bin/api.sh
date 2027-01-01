@@ -769,21 +769,25 @@ extra_storage_json() { # 扩展空间候选/已挂分区（probe quick，不全�
     _es="$(tool_script extra-storage)"
     [ -n "$_es" ] || { printf '[]'; return; }
     run_with_timeout 5 sh "$_es" probe quick 2>/dev/null | awk -F'\t' '
-      $4=="candidate" || $4=="mounted" {
+      $4=="candidate" || $4=="mounted" || $4=="inuse" {
         gsub(/"/,"",$1); gsub(/"/,"",$5); gsub(/"/,"",$6)
         printf "%s{\"name\":\"%s\",\"size_kb\":%d,\"state\":\"%s\",\"mountpoint\":\"%s\",\"content\":\"%s\",\"autostart\":%s,\"avail_kb\":%s,\"total_kb\":%s}",
           (n++?",":""), $1, $3, $4, $5, $6, ($7=="1"?"true":"false"), ($8~/^[0-9]+$/?$8:"null"), ($9~/^[0-9]+$/?$9:"null") }
       BEGIN{printf "["} END{printf "]"}'
 }
-usb_storage_json() {
+usb_storage_json() { # 外接存储精准检测：SD/USB 块设备已挂载的（排除闪存 ubi/mtd、tmpfs、系统挂载）
     [ -f "$MOUNTS_FILE" ] || { printf ''; return; }
-    awk '$2 ~ /^\/(mnt|media|usb)(\/|$)/ || $1 ~ /^\/dev\/sd/ {print $1, $2}' \
-        "$MOUNTS_FILE" 2>/dev/null | sort -u | while read -r _dev _mp; do
-        "${DF_BIN:-df}" -k "$_mp" 2>/dev/null | awk -v dev="$_dev" -v mp="$_mp" 'NR==2{
-            printf "{\"device\":\"%s\",\"mount\":\"%s\",\"total_kb\":%s,\"used_kb\":%s,\"avail_kb\":%s}\n",
-            dev, mp, $2, $3, $4}'
+    awk '
+      $3=="tmpfs" || $3=="ramfs" || $3=="squashfs" || $3=="ubifs" || $3=="jffs2" || $3=="overlay" || $3=="proc" || $3=="sysfs" {next}
+      $2=="/" || $2=="/data" || $2 ~ /^\/data\/ruinyan-router\/extra\// {next}
+      ($1 ~ /^\/dev\/sd[a-z]/) || ($1 ~ /^\/dev\/mmcblk[0-9]/ && $2 ~ /^\/(mnt|media|usb|run\/media)(\/|$)/) || ($2 ~ /^\/(mnt|media|usb|run\/media)\// && $1 ~ /^\/dev\//) {
+        if (!seen[$2]++) print $1, $2, $3 }' "$MOUNTS_FILE" 2>/dev/null | while read -r _dev _mp _fs; do
+        "${DF_BIN:-df}" -k "$_mp" 2>/dev/null | awk -v dev="$_dev" -v mp="$_mp" -v fs="$_fs" 'NR==2{
+            printf "{\"device\":\"%s\",\"mount\":\"%s\",\"fstype\":\"%s\",\"total_kb\":%s,\"used_kb\":%s,\"avail_kb\":%s}\n",
+            dev, mp, fs, $2, $3, $4}'
     done | awk '{printf "%s%s", (NR>1?",":""), $0}'
 }
+external_storage_json() { usb_storage_json; }
 network_json() {
     _wan_ip=""; _gw=""; _proto=""; _dns=""
     if command -v "$UBUS_BIN" >/dev/null 2>&1; then
@@ -1071,10 +1075,10 @@ case "$action" in
                 _off="$(cat "$_sd/offline" 2>/dev/null)"
                 rm -rf "$_sd"
                 header_json
-                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s],"extra_storage":%s}\n' \
+                printf '{"ok":true,"tailscale":%s,"mem_total_kb":%s,"mem_avail_kb":%s,"flash_total_kb":%s,"flash_avail_kb":%s,"uptime_s":%s,"network":%s,"devices":[%s],"offline_devices":[%s],"extra_storage":%s,"external_storage":[%s]}\n' \
                     "$card_json" "${mem_total:-null}" "${mem_avail:-null}" \
                     "${flash%%,*}" "${flash##*,}" "${uptime_s:-null}" \
-                    "$_net" "$devices" "$_off" "$(extra_storage_json)"
+                    "$_net" "$devices" "$_off" "$(extra_storage_json)" "$(external_storage_json)"
                 ;;
             tools)
                 _page="$(param page)"

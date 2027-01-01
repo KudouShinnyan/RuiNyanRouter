@@ -2674,12 +2674,15 @@ EOF
 printf 'ubi1:cfg /data ubifs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\nnone /etc ramfs rw 0 0\n' > "$ES_T/mounts"
 printf 'UBI#junk' > "$ES_T/dev/mtdblock10"
 python3 -c "import sys; open(sys.argv[1],'wb').write(b'\\xff'*131072)" "$ES_T/dev/mtdblock11"
-es_run(){ MTD_FILE="$ES_T/mtd" MOUNTS_FILE="$ES_T/mounts" EXTRA_STORAGE_DEV_DIR="$ES_T/dev" RUINYAN_INSTALL_DIR="$ES_T/root" sh "$ROOT/tools/extra-storage/extra-storage.sh" "$@"; }
+mkdir -p "$ES_T/ubi/ubi1" "$ES_T/ubi/ubi1_1"; printf '10\n' > "$ES_T/ubi/ubi1/mtd_num"; printf 'cfg\n' > "$ES_T/ubi/ubi1_1/name"
+es_run(){ MTD_FILE="$ES_T/mtd" MOUNTS_FILE="$ES_T/mounts" EXTRA_STORAGE_DEV_DIR="$ES_T/dev" UBI_SYS_DIR="$ES_T/ubi" RUINYAN_INSTALL_DIR="$ES_T/root" sh "$ROOT/tools/extra-storage/extra-storage.sh" "$@"; }
 out="$(es_run probe)"
-printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tcandidate\t\tubi' \
+printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tinuse\t/data\tubi' \
   && printf '%s' "$out" | grep -qP '^data\tmtd11\t12288\tcandidate\t\tempty' \
   && printf '%s' "$out" | grep -qP '^ubi1\t.*\tsystem' \
-  && ! es_run mount overlay --confirm >/dev/null 2>&1 \
+  && ! es_run mount overlay --confirm --confirm-format >/dev/null 2>&1 \
+  && grep -q 'data-fm-path' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'external_storage' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && ! es_run mount data --confirm >/dev/null 2>&1 \
   && grep -q 'extra-storage:mount' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'flashCard' "$ROOT/tools/web-ui/www/index.html" \

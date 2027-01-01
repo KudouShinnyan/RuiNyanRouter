@@ -61,7 +61,7 @@ classify() {
     if unlocked "$part"; then echo "extra-other $part 1"; else echo "extra-other $part 0"; fi
     return 0
   fi
-  for r in "$DATA_ROOT" /tmp /mnt /media; do
+  for r in "$DATA_ROOT" /tmp /mnt /media /usb /run/media; do
     under "$p" "$(canon "$r")" && { echo "data - 1"; return 0; }
   done
   return 1
@@ -118,7 +118,7 @@ case "$cmd" in
          printf '扩展分区 %s\t%s\textra\t%s\t%s\n' "$part" "$d" "$u" "$u"
        done
      fi
-     for r in /tmp /mnt /media; do [ -d "$r" ] && printf '%s\t%s\tdata\t1\t0\n' "$r" "$r"; done
+     for r in /tmp /mnt /media /usb /run/media; do [ -d "$r" ] && printf '%s\t%s\tdata\t1\t0\n' "$r" "$r"; done
    fi ;;
  list) p="$(check_path "${1:-$DATA_ROOT}")" || exit 1; [ -d "$p" ] || { echo "不是目录：$p" >&2; exit 1; }
    c="$(classify "$p")"
@@ -175,11 +175,11 @@ case "$cmd" in
  delete) p="$(check_path "$1" write)" || exit 1; sensitive "$p" && exit 1
    # 根与关键目录不删：/data、扩展分区根、扩展分区 ruinyan-router 本体目录
    eb="$(canon "$EXTRA_BASE")"
-   case "$p" in "$(canon "$DATA_ROOT")"|/tmp|/mnt|/media|"$eb"/*)
+   case "$p" in "$(canon "$DATA_ROOT")"|/tmp|/mnt|/media|/usb|/run/media|"$eb"/*)
      case "$p" in "$eb"/*/ruinyan-router) echo "扩展分区的 ruinyan-router 目录不整删（软件包在里面），逐个删里面的。" >&2; exit 1;; esac
      rest="${p#$eb/}"; case "$rest" in */*) ;; *) echo "扩展分区根目录不删，要卸分区去首页扩展空间。" >&2; exit 1;; esac
      [ "$p" = "$(canon "$DATA_ROOT")" ] && { echo "根目录不删" >&2; exit 1; }
-     case "$p" in /tmp|/mnt|/media) echo "根目录不删" >&2; exit 1;; esac ;;
+     case "$p" in /tmp|/mnt|/media|/usb|/run/media) echo "根目录不删" >&2; exit 1;; esac ;;
    esac
    [ "${2:-}" = "--confirm" ] || { echo "删除要确认：delete <路径> --confirm" >&2; exit 1; }
    rm -rf "$p" && echo "已删除 $p" ;;

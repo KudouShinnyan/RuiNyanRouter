@@ -14,6 +14,7 @@ MOUNTS_FILE="${MOUNTS_FILE:-/proc/mounts}"
 DEV_DIR="${EXTRA_STORAGE_DEV_DIR:-/dev}"
 EXTRA_BASE="${EXTRA_STORAGE_BASE:-$ROOT/extra}"
 UCI_BIN="${UCI_BIN:-uci}"
+UBI_SYS_DIR="${UBI_SYS_DIR:-/sys/class/ubi}"
 kv_get() { if [ -f "$1" ]; then v="$(sed -n "s/^$2=//p" "$1" | tail -n 1)"; [ -n "$v" ] && { printf '%s\n' "$v"; return; }; fi; printf '%s\n' "$3"; }
 kv_set() { mkdir -p "$(dirname "$1")"; tmp="$1.tmp.$$"; if [ -f "$1" ]; then grep -v "^$2=" "$1" > "$tmp" || true; else : > "$tmp"; fi; printf '%s=%s\n' "$2" "$3" >> "$tmp"; chmod 600 "$tmp"; mv "$tmp" "$1"; chmod 600 "$1"; }
 cfg_get() { kv_get "$CONF" "$1" "$2"; }
@@ -86,6 +87,16 @@ probe() { # [quick] TSV: name dev size_kb state mountpoint content autostart ava
       printf '%s\t%s\t%s\tmounted\t%s\tmounted\t0\t%s\t%s\n' "$name" "$dev" "$kb" "$mp" "$(avail_kb_of "$mp")" "$(total_kb_of "$mp")"
       continue
     fi
+    # 已 attach 且有卷正挂在别处（如 overlay 卷 cfg 实际挂着当 /data）：
+    # 名字再像空闲分区也不能挂/格式化，标 inuse 只展示。
+    _u="$(ubi_dev_for "$dev" 2>/dev/null)" || _u=""
+    if [ -n "$_u" ]; then
+      _imp="$(ubi_mounted_mp "$_u")"
+      if [ -n "$_imp" ]; then
+        printf '%s\t%s\t%s\tinuse\t%s\tubi\t0\t%s\t%s\n' "$name" "$dev" "$kb" "$_imp" "$(avail_kb_of "$_imp")" "$(total_kb_of "$_imp")"
+        continue
+      fi
+    fi
     printf '%s\t%s\t%s\tcandidate\t\t%s\t%s\t\n' "$name" "$dev" "$kb" \
       "$(content_of "$dev" "$quick")" "$(cfg_get "autostart_$name" 0)"
   done
@@ -93,12 +104,20 @@ probe() { # [quick] TSV: name dev size_kb state mountpoint content autostart ava
 find_row() { # <name> -> dev kb（候选或我们挂的才认）
   probe quick | awk -F'\t' -v n="$1" '$1==n && ($4=="candidate" || $4=="mounted") {print $2"\t"$3; exit}'
 }
-ubi_dev_for() { # <mtd dev> -> 已 attach 的 ubi 号（/sys/class/ubi）
-  for d in /sys/class/ubi/ubi[0-9]*; do
+ubi_dev_for() { # <mtd dev> -> 已 attach 的 ubi 号（sysfs）
+  for d in "$UBI_SYS_DIR"/ubi[0-9]*; do
     [ -f "$d/mtd_num" ] || continue
     [ "$(cat "$d/mtd_num" 2>/dev/null)" = "${1#mtd}" ] && { basename "$d"; return 0; }
   done
   return 1
+}
+ubi_mounted_mp() { # <ubiX> -> 任一卷已挂载点（没有输出空）
+  for v in $(ubi_volumes "$1"); do
+    mp="$(awk -v a="$1:$v" -v b="$DEV_DIR/ubiblock${1#ubi}_" \
+      '$1==a || index($1,b)==1 {print $2; exit}' "$MOUNTS_FILE" 2>/dev/null)"
+    [ -n "$mp" ] && { printf '%s\n' "$mp"; return 0; }
+  done
+  return 0
 }
 ubi_attach() { # <dev> [name] -> ubiX
   u="$(ubi_dev_for "$1")" && { echo "$u"; return 0; }
@@ -112,9 +131,14 @@ ubi_attach() { # <dev> [name] -> ubiX
   fi
   ubi_dev_for "$1"
 }
-ubi_volumes() { # <ubiX> -> 卷名列表（每行一个）
-  command -v ubinfo >/dev/null 2>&1 || return 0
-  ubinfo -d "${1#ubi}" 2>/dev/null | sed -n 's/^Name:[[:space:]]*//p'
+ubi_volumes() { # <ubiX> -> 卷名列表（每行一个，sysfs 读；ubinfo -d 不带 -a 不列卷名）
+  for d in "$UBI_SYS_DIR/$1"_*; do
+    [ -f "$d/name" ] && cat "$d/name" 2>/dev/null
+  done | sort -u
+  # sysfs 没有时退 ubinfo -a
+  if [ ! -d "$UBI_SYS_DIR/$1" ] && command -v ubinfo >/dev/null 2>&1; then
+    ubinfo -d "${1#ubi}" -a 2>/dev/null | sed -n 's/^Name:[[:space:]]*//p'
+  fi
 }
 do_mount() { # mount <name> --confirm [--confirm-data|--confirm-format]
   name="${1:-}"; shift 2>/dev/null || true
@@ -126,7 +150,12 @@ do_mount() { # mount <name> --confirm [--confirm-data|--confirm-format]
     *) echo "mount 不认参数：$a" >&2; return 2 ;;
   esac; done
   [ "$confirm" = 1 ] || { echo "挂载要 --confirm。" >&2; return 2; }
-  row="$(find_row "$name")"; [ -n "$row" ] || { echo "没探测到可挂的分区 $name（系统分区/已挂载/太小的都不挂，probe 看清单）。" >&2; return 1; }
+  row="$(find_row "$name")"
+  if [ -z "$row" ]; then
+    _inuse="$(probe quick | awk -F'\t' -v n="$name" '$1==n && $4=="inuse" {print $5; exit}')"
+    if [ -n "$_inuse" ]; then echo "$name 里面的卷正挂在 $_inuse 上用着（分区名和实际用途对不上），不能再挂、更不能格式化，格式化会清掉正在用的数据。" >&2; return 1; fi
+    echo "没探测到可挂的分区 $name（系统分区/已挂载/太小的都不挂，probe 看清单）。" >&2; return 1
+  fi
   dev="$(printf '%s' "$row" | cut -f1)"
   mp="$(our_mountpoint "$name")"
   if is_our_mounted "$name"; then echo "$name 已挂在 $mp，可用 $(avail_kb_of "$mp")KB。"; return 0; fi
@@ -149,13 +178,13 @@ do_mount() { # mount <name> --confirm [--confirm-data|--confirm-format]
           mount -t "$fs" "$DEV_DIR/mtdblock${dev#mtd}" "$mp" 2>/dev/null && { ok=1; break; }
         done
         [ "$ok" = 1 ] || { echo "$name 挂不上（试过 jffs2/ext4/ext2/vfat），里面可能不是常见文件系统；要清空重来用 --confirm-format。" >&2; return 1; }
-        echo "$name 已挂到 $mp，可用 $(avail_kb_of "$mp")KB（原有数据保留）。"
+        mkdir -p "$mp/ruinyan-router" 2>/dev/null; echo "$name 已挂到 $mp，可用 $(avail_kb_of "$mp")KB（原有数据保留）。"
       fi ;;
     *) echo "$name 内容探测不了（设备读不到），没挂。" >&2; return 1 ;;
   esac
 }
-mount_ubi() { # <name> <dev> <mp>
-  u="$(ubi_attach "$2" "$1")" || { echo "ubiattach 失败（没 ubi 工具或分区不是 UBI），没挂。" >&2; return 1; }
+mount_ubi() { # <name> <dev> <mp> 保留数据：attach 已有 UBI、挂已有卷，不新建盖掉
+  err="$(ubi_attach "$2" "$1" 2>&1 >/dev/null)"; u="$(ubi_dev_for "$2")" || { echo "ubiattach 失败，没挂。原因：${err:-没 ubi 工具或分区不是 UBI}。要清空重来用 --confirm-format。" >&2; return 1; }
   cfg_set "ubi_$1" "$u"
   vols="$(ubi_volumes "$u")"
   vol=""
@@ -165,18 +194,27 @@ $vols
 ruinyan-extra
 "*) vol="ruinyan-extra" ;; esac
   if [ -z "$vol" ]; then
-    n="$(printf '%s\n' "$vols" | grep -c .)"
-    if [ "$n" = "1" ]; then vol="$vols"
-    elif [ "$n" = "0" ]; then
-      # UBI 已格式化但没卷：建卷挂载（不动已有数据，本来就没卷）
-      ubimkvol "$DEV_DIR/$u" -m -N ruinyan-extra >/dev/null 2>&1 || { echo "建 UBI 卷失败，没挂。" >&2; return 1; }
+    # 只挑没挂在别处的卷；已挂的卷（如 cfg 挂 /data）绝不重复挂
+    free=""
+    for v in $vols; do
+      mp2="$(awk -v a="$u:$v" '$1==a {print $2; exit}' "$MOUNTS_FILE" 2>/dev/null)"
+      if [ -n "$mp2" ]; then echo "卷 $v 正挂在 $mp2 上用着，不重复挂。" >&2
+      else free="$free $v"; fi
+    done
+    set -- $free; n=$#
+    if [ "$n" = "1" ]; then vol="$1"
+    elif [ "$n" = "0" ] && [ -z "$vols" ]; then
+      out="$(ubimkvol "$DEV_DIR/$u" -m -N ruinyan-extra 2>&1)" || { echo "建 UBI 卷失败，没挂。原因：$out（可用块不够时格式化重来：--confirm-format）。" >&2; return 1; }
       vol="ruinyan-extra"
+    elif [ "$n" = "0" ]; then
+      echo "$1 里的卷都已挂在别处用着，没挂、也不能格式化（会清掉正在用的数据）。" >&2; return 1
     else
-      echo "$1 里有多个 UBI 卷（$(printf '%s' "$vols" | tr '\n' ' ')），不确定挂哪个，没挂；要清空重来用 --confirm-format。" >&2; return 1
+      echo "$1 里有多个未挂的 UBI 卷（$free），不确定挂哪个，没挂；要清空重来用 --confirm-format。" >&2; return 1
     fi
   fi
-  mount -t ubifs "$u:$vol" "$3" 2>/dev/null || { echo "UBIFS 挂载失败（卷 $vol），没挂。" >&2; return 1; }
-  echo "$1 已挂到 $3（UBI 卷 $vol），可用 $(avail_kb_of "$3")KB。"
+  out="$(mount -t ubifs "$u:$vol" "$3" 2>&1)" || { echo "UBIFS 挂载失败（卷 $vol），没挂。原因：$out。要清空重来用 --confirm-format。" >&2; return 1; }
+  mkdir -p "$3/ruinyan-router" 2>/dev/null
+  echo "$1 已挂到 $3（UBI 卷 $vol，原有数据保留），可用 $(avail_kb_of "$3")KB。"
 }
 format_and_mount() { # <name> <dev> <mp> 调用前必须已确认格式化
   echo "格式化 $1（$2）…原有数据会清掉。"
@@ -187,8 +225,9 @@ format_and_mount() { # <name> <dev> <mp> 调用前必须已确认格式化
     cfg_set "formatted_$1" 1
     u="$(ubi_attach "$2" "$1")" || { echo "格式化后 ubiattach 失败，没挂。" >&2; return 1; }
     cfg_set "ubi_$1" "$u"
-    ubimkvol "$DEV_DIR/$u" -m -N ruinyan-extra >/dev/null 2>&1 || { echo "建 UBI 卷失败，没挂。" >&2; return 1; }
-    mount -t ubifs "$u:ruinyan-extra" "$3" 2>/dev/null || { echo "UBIFS 挂载失败，没挂。" >&2; return 1; }
+    out="$(ubimkvol "$DEV_DIR/$u" -m -N ruinyan-extra 2>&1)" || { echo "建 UBI 卷失败，没挂。原因：$out" >&2; return 1; }
+    out="$(mount -t ubifs "$u:ruinyan-extra" "$3" 2>&1)" || { echo "UBIFS 挂载失败，没挂。原因：$out" >&2; return 1; }
+    mkdir -p "$3/ruinyan-router" 2>/dev/null
   else
     # 没 UBI 工具退 jffs2：擦除后挂载自动建文件系统
     command -v flash_erase >/dev/null 2>&1 && flash_erase "$DEV_DIR/$2" 0 0 >/dev/null 2>&1
@@ -234,7 +273,7 @@ cmd="${1:-status}"; shift 2>/dev/null || true
 case "$cmd" in
   status)
     echo "tool=$TOOL"; echo "extra_base=$EXTRA_BASE"
-    probe quick | awk -F'\t' '$4=="candidate" || $4=="mounted" {print "partition_"$1"="$4" size_kb="$3" content="$6" autostart="$7" avail_kb="$8}'
+    probe quick | awk -F'\t' '$4=="candidate" || $4=="mounted" || $4=="inuse" {print "partition_"$1"="$4" size_kb="$3" content="$6" autostart="$7" avail_kb="$8}'
     echo "target_backup=$(cfg_get target_backup data)"
     echo "target_log=$(cfg_get target_log data)"
     echo "target_files=$(cfg_get target_files data)" ;;
