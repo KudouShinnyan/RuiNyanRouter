@@ -1074,7 +1074,8 @@ case "$action" in
                 network_json > "$_sd/network" 2>/dev/null &
                 offline_devices_json > "$_sd/offline" 2>/dev/null &
                 wait
-                card_json="$(cat "$_sd/card" 2>/dev/null)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
+                card_json="$(cat "$_sd/card" 2>/dev/null)"
+                case "$card_json" in ''|'{}') card_json='{"form":"unknown"}' ;; esac
                 devices="$(cat "$_sd/devices" 2>/dev/null)"
                 _net="$(cat "$_sd/network" 2>/dev/null)"; [ -n "$_net" ] || _net='{}'
                 _off="$(cat "$_sd/offline" 2>/dev/null)"
@@ -1096,7 +1097,10 @@ case "$action" in
                         card_status_json > "$_sd/card" 2>/dev/null &
                         card_usage_json > "$_sd/usage" 2>/dev/null &
                         wait
-                        card_json="$(cat "$_sd/card" 2>/dev/null)"; [ -n "$card_json" ] || card_json='{"form":"unknown"}'
+                        card_json="$(cat "$_sd/card" 2>/dev/null)"
+                        # 空结果 {} 拼 usage 会拼出 {,"usage":...} 非法 JSON,
+                        # 前端整包解析失败变空白页;统一成 unknown 占位
+                        case "$card_json" in ''|'{}') card_json='{"form":"unknown"}' ;; esac
                         usage_json="$(cat "$_sd/usage" 2>/dev/null)"; [ -n "$usage_json" ] || usage_json='{}'
                         rm -rf "$_sd"
                         card_json="$(printf '%s' "$card_json" | sed "s/}$/,\"usage\":$usage_json}/")" ;;

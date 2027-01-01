@@ -3319,9 +3319,9 @@ rm -rf "$ND_T"
 [ -f tools/firmware-plus/firmware-plus.sh ] && grep -q "confirm window" tools/firmware-plus/firmware-plus.sh && grep -q firmware-plus tools/web-ui/www/cgi-bin/api.sh && ok "firmware-plus 回滚/注册表/钩子" || bad "firmware-plus"
 
 
-# Tailscale 合并到网络页:首页无卡/路由器已运行进网络信息/已装无软件包链接/
+# Tailscale 合并到网络页:首页无卡(标题2处=真卡+占位卡)/路由器已运行进网络信息/已装无软件包链接/
 # 未装有指引/unknown 占位不覆盖真数据/空结果不落缓存
-[ "$(grep -c '<h3>Tailscale</h3>' tools/web-ui/www/index.html)" = "1" ] \
+[ "$(grep -c '<h3>Tailscale</h3>' tools/web-ui/www/index.html)" = "2" ] \
   && grep -q 'routerUptime' tools/web-ui/www/index.html \
   && grep -q '"routerUptime"' tools/web-ui/www/lang/en.json \
   && grep -q '"routerUptime"' tools/web-ui/www/lang/ja.json \
@@ -3345,6 +3345,42 @@ if(!tsReal({form:'native'}))process.exit(1);
 if(tsReal({form:'unknown'})||tsReal({})||tsReal(null)||tsReal(undefined))process.exit(1);
 NODEEOF
 else grep -q 'function tsReal' tools/web-ui/www/index.html && ok "Tailscale unknown 占位判定(无node只查函数在)" || bad "Tailscale unknown 占位判定"; fi
+
+# Tailscale 卡回归:数据没回来显示加载/失败重试不误报没装不消失;
+# 后端 {} 不拼非法 JSON;登录密码框短框不被 pw-wrap 撑满
+grep -q 'function tsPlaceholderHtml' tools/web-ui/www/index.html \
+  && grep -q 'if(!tsReal(ts))html=tsPlaceholderHtml(page);' tools/web-ui/www/index.html \
+  && grep -q 'page==="network"&&!lastTools' tools/web-ui/www/index.html \
+  && grep -q 'data-ts-retry' tools/web-ui/www/index.html \
+  && grep -q 'toolsError\[page\]=(t&&t.error)||dict.requestFailed' tools/web-ui/www/index.html \
+  && grep -q 'tsLoading' tools/web-ui/www/index.html \
+  && grep -q '"tsLoading"' tools/web-ui/www/lang/en.json \
+  && grep -q '"tsLoading"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"tsLoading"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q '"tsRetry"' tools/web-ui/www/lang/en.json \
+  && grep -q '"tsRetry"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"tsRetry"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q "case \"\$card_json\" in ''|'{}') card_json='{\"form\":\"unknown\"}'" tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q '#login .pw-wrap{width:auto' tools/web-ui/www/index.html \
+  && grep -q '#pw{flex:none;width:220px' tools/web-ui/www/index.html \
+  && grep -q '.pw-wrap input{flex:1' tools/web-ui/www/index.html \
+  && ok "Tailscale 占位卡/失败重试/非法JSON/登录密码框短框" || bad "Tailscale 占位卡/密码框回归"
+if command -v node >/dev/null 2>&1; then node - tools/web-ui/www/index.html <<'NODEEOF' && ok "Tailscale 占位卡逻辑模拟" || bad "Tailscale 占位卡逻辑模拟"
+const fs=require('fs');const s=fs.readFileSync(process.argv[2],'utf8');
+const dict={form:'f',unknown:'u',tsLoginState:'l',tsLoading:'LOADING',tsLoadFailed:'FAILED',tsRetry:'RETRY','desc-tailscale':'d'};
+const esc=x=>String(x??'');
+let toolsError={};
+eval(s.match(/function tsReal[\s\S]*?\n}/)[0]);
+eval(s.match(/function tsPlaceholderHtml[\s\S]*?\n}/)[0]);
+let h=tsPlaceholderHtml('network');
+if(!h.includes('LOADING')||h.includes('data-ts-retry'))process.exit(1);
+toolsError={network:'timeout'};
+h=tsPlaceholderHtml('network');
+if(!h.includes('FAILED')||!h.includes('data-ts-retry'))process.exit(1);
+if(tsReal(null)||tsReal({})||tsReal({form:'unknown'}))process.exit(1);
+if(!tsReal({form:'none'})||!tsReal({form:'native'}))process.exit(1);
+NODEEOF
+else grep -q 'function tsPlaceholderHtml' tools/web-ui/www/index.html && ok "Tailscale 占位卡逻辑(无node只查函数在)" || bad "Tailscale 占位卡逻辑"; fi
 
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
