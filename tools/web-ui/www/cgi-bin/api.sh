@@ -84,13 +84,7 @@ need_post() { [ "${REQUEST_METHOD:-GET}" = "POST" ] || fail 405 "这个动作要
 # 参数：QUERY_STRING + POST body，key=value& 解析，值做完整 URL 解码
 #（hosts 多行内容/密码特殊字符都靠它）
 BODY=""
-if [ "${REQUEST_METHOD:-GET}" = "POST" ]; then
-    len="${CONTENT_LENGTH:-0}"
-    case "$len" in ''|*[!0-9]*) len=0 ;; esac
-    [ "$len" -le 131072 ] || fail 413 "请求太大了"
-    BODY="$(head -c "$len" 2>/dev/null || true)"
-fi
-PARAMS="${QUERY_STRING:-}&$BODY"
+PARAMS="${QUERY_STRING:-}"
 urldecode() {
     printf '%s' "$1" | awk 'BEGIN{ORS=""}
         function hexv(c){ return index("0123456789abcdef", tolower(c))-1 }
@@ -166,7 +160,7 @@ drop_sessions() { # drop_sessions <role|all>（持久目录+旧 /tmp 一起清�
 # 只读可做的工具 op 白名单（纯查看类）；其余一律拦
 readonly_tool_op_ok() {
     case "$1" in
-        status|list|check|logs|log|diff|registry|catalog|health|policy|\
+        status|list|check|logs|log|diff|registry|catalog|health|policy|roots|read|\
         profile-list|slot-list|hook-list|backup-preview|intercept-stats|\
         known|daily|devices|scan|preview|restore-dry|apply-dry|\
         check-updates|versions|usage|summary|clip-get|export-preview|show|ranking|level)
@@ -863,10 +857,36 @@ terminal_audit() { # terminal_audit <rc> <cmd>
     fi
 }
 
+# 文件上传原始流：body 是文件本身不走 key=value，128KB 上限不适用；
+# 参数只认 QUERY_STRING（path），管理员才行，落盘走 file-manager 权限模型。
+if [ "$(param action)" = "file-upload" ]; then
+    [ "${REQUEST_METHOD:-GET}" = "POST" ] || fail 405 "上传要用 POST"
+    authed || fail 401 "先登录"
+    need_admin
+    _up_path="$(param path)"
+    [ -n "$_up_path" ] && [ "${#_up_path}" -le 1024 ] || fail 400 "路径不合法"
+    case "$_up_path" in *"
+"*) fail 400 "路径不能带换行" ;; esac
+    _fm="$(tool_script file-manager)"
+    [ -n "$_fm" ] || fail 500 "文件管理器未部署"
+    _len="${CONTENT_LENGTH:-0}"
+    case "$_len" in ''|*[!0-9]*) _len=0 ;; esac
+    _out="$(head -c "$_len" 2>/dev/null | sh "$_fm" upload-raw "$_up_path" --confirm 2>&1)"; _rc=$?
+    if [ "$_rc" = "0" ]; then header_json; printf '{"ok":true,"output":"%s"}\n' "$(json_escape "$_out")"
+    else fail 400 "$_out"; fi
+    exit 0
+fi
+if [ "${REQUEST_METHOD:-GET}" = "POST" ]; then
+    len="${CONTENT_LENGTH:-0}"
+    case "$len" in ''|*[!0-9]*) len=0 ;; esac
+    [ "$len" -le 131072 ] || fail 413 "请求太大了"
+    BODY="$(head -c "$len" 2>/dev/null || true)"
+fi
+PARAMS="${QUERY_STRING:-}&$BODY"
 action="$(param action)"; [ -n "$action" ] || action=status
 # 统一 API 入口：action=api&v=1&resource=<资源>，资源名与旧 action 一一对应，
 # 旧 action=... 直达继续兼容。资源白名单外一律 400，不拼自由命令。
-API_RESOURCES="login logout status tools tool config set-port tailscale change-password readonly-password wizard validate api-info hosts hosts-preview hosts-save hosts-rollback hosts-apply home-host notify notify-save notify-test uninstall-router factory-reset update-router terminal-state terminal-set terminal-run device-rename device-hide device-static-bind device-static-unbind diagnose wifi-qr wifi-qr-svg"
+API_RESOURCES="login logout status tools tool config set-port tailscale change-password readonly-password wizard validate api-info hosts hosts-preview hosts-save hosts-rollback hosts-apply home-host notify notify-save notify-test uninstall-router factory-reset update-router terminal-state terminal-set terminal-run device-rename device-hide device-static-bind device-static-unbind diagnose wifi-qr wifi-qr-svg file-get"
 if [ "$action" = "api" ]; then
     [ "$(param v)" = "1" ] || fail 400 "只支持 v=1"
     action="$(param resource)"
@@ -920,12 +940,12 @@ case "$action" in
             cat "$WIFI_QR_STATE/wifi-qr.html"
         fi
         ;;
-    status|tools|tool|config|set-port|tailscale|change-password|readonly-password|wizard|validate|api-info|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|factory-reset|update-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose)
+    status|tools|tool|config|set-port|tailscale|change-password|readonly-password|wizard|validate|api-info|hosts|hosts-preview|hosts-save|hosts-rollback|hosts-apply|home-host|notify|notify-save|notify-test|uninstall-router|factory-reset|update-router|terminal-state|terminal-set|terminal-run|device-rename|device-hide|device-static-bind|device-static-unbind|diagnose|file-get)
         authed || fail 401 "先登录"
         # 只读角色：只放行查看类动作，写操作服务端直接拦（前端禁用只是提示）
         if ! is_admin; then
             case "$action" in
-                status|tools|config|hosts|notify|terminal-state|diagnose|validate|api-info) ;;
+                status|tools|config|hosts|notify|terminal-state|diagnose|validate|api-info|file-get) ;;
                 tool) readonly_tool_op_ok "$(param op)" \
                     || fail 403 "只读账号只能看，不能改" ;;
                 tailscale) [ "$(param cmd)" = "check-update" ] \
@@ -934,6 +954,58 @@ case "$action" in
             esac
         fi
         case "$action" in
+            file-get)
+                # 预览/下载流式输出（图片视频音乐在线看、Range 拖进度）；
+                # 路径先经 file-manager stat-path 做白名单+敏感校验
+                _fg_path="$(param path)"
+                [ -n "$_fg_path" ] && [ "${#_fg_path}" -le 1024 ] || fail 400 "路径不合法"
+                _fm="$(tool_script file-manager)"
+                [ -n "$_fm" ] || fail 500 "文件管理器未部署"
+                _st="$(sh "$_fm" stat-path "$_fg_path" 2>&1)" || fail 400 "$_st"
+                _real="$(printf '%s\n' "$_st" | sed -n 's/^path=//p' | tail -n 1)"
+                _size="$(printf '%s\n' "$_st" | sed -n 's/^size=//p' | tail -n 1)"
+                _name="$(printf '%s\n' "$_st" | sed -n 's/^name=//p' | tail -n 1)"
+                case "$_size" in ''|*[!0-9]*) fail 500 "文件大小读不到" ;; esac
+                _ext="$(printf '%s' "$_name" | sed 's/.*\.//' | tr 'A-Z' 'a-z')"
+                case "$_ext" in
+                    png) _ct="image/png" ;; jpg|jpeg) _ct="image/jpeg" ;;
+                    gif) _ct="image/gif" ;; webp) _ct="image/webp" ;;
+                    bmp) _ct="image/bmp" ;; svg) _ct="image/svg+xml" ;;
+                    mp4|m4v) _ct="video/mp4" ;; webm) _ct="video/webm" ;;
+                    mov) _ct="video/quicktime" ;; mkv) _ct="video/x-matroska" ;;
+                    mp3) _ct="audio/mpeg" ;; wav) _ct="audio/wav" ;;
+                    ogg) _ct="audio/ogg" ;; m4a) _ct="audio/mp4" ;;
+                    flac) _ct="audio/flac" ;; txt|log|md|json|conf|ini|sh) _ct="text/plain; charset=utf-8" ;;
+                    pdf) _ct="application/pdf" ;;
+                    *) _ct="application/octet-stream" ;;
+                esac
+                _disp="inline"; [ "$(param dl)" = "1" ] && _disp="attachment"
+                _safe_name="$(printf '%s' "$_name" | tr -d '"\\\r\n')"
+                _start=0; _end=$((_size-1)); _partial=0
+                case "${HTTP_RANGE:-}" in
+                    bytes=*-*)
+                        _r="${HTTP_RANGE#bytes=}"; _rs="${_r%%-*}"; _re="${_r#*-}"
+                        case "$_rs" in ''|*[!0-9]*) _rs=0 ;; esac
+                        case "$_re" in ''|*[!0-9]*) _re=$((_size-1)) ;; esac
+                        [ "$_re" -ge "$_size" ] && _re=$((_size-1))
+                        if [ "$_rs" -le "$_re" ] && [ "$_size" -gt 0 ]; then
+                            _start="$_rs"; _end="$_re"; _partial=1
+                        fi ;;
+                esac
+                _clen=$((_end-_start+1)); [ "$_size" = "0" ] && _clen=0
+                [ "$_partial" = "1" ] && printf 'Status: 206\r\n'
+                printf 'Content-Type: %s\r\n' "$_ct"
+                printf 'Content-Length: %s\r\n' "$_clen"
+                printf 'Accept-Ranges: bytes\r\n'
+                printf 'Content-Disposition: %s; filename="%s"\r\n' "$_disp" "$_safe_name"
+                [ "$_partial" = "1" ] && printf 'Content-Range: bytes %s-%s/%s\r\n' "$_start" "$_end" "$_size"
+                printf 'Cache-Control: no-store\r\n\r\n'
+                if [ "$_clen" -gt 0 ]; then
+                    if [ "$_start" = "0" ] && [ "$_clen" = "$_size" ]; then cat "$_real"
+                    else dd if="$_real" bs=65536 skip="$_start" count="$_clen" iflag=skip_bytes,count_bytes 2>/dev/null \
+                        || tail -c "+$((_start+1))" "$_real" | head -c "$_clen"; fi
+                fi
+                ;;
             api-info)
                 header_json
                 printf '{"ok":true,"api_version":1,"role":"%s","resources":"%s","datatypes":["port","web-port","ipv4","ipv6","cidr","mac","hostname","domain","url","email","bool","uint","uint:min:max","int:min:max","time","ssid","password","text:N","chat-id","channel-id","select:a,b,c"],"readonly_ops":"status list check logs diff registry catalog health policy"}\n' \
@@ -1037,6 +1109,8 @@ case "$action" in
                     _ai=$((_ai+1)); _max=512
                     [ "$tid:$top" = "ssh-client:key-import" ] && [ "$_ai" = "2" ] && _max=8192
                     [ "$tid:$top" = "opkg:use-conf-set" ] && [ "$_ai" = "3" ] && _max=8192
+                    [ "$tid:$top" = "file-manager:write" ] && [ "$_ai" = "2" ] && _max=100000
+                    [ "$tid" = "file-manager" ] && [ "$_ai" -le 2 ] && [ "$_max" -lt 1024 ] && _max=1024
                     [ "${#_a}" -le "$_max" ] || fail 400 "参数太长"
                     case "$_a" in *"
 "*) fail 400 "参数不能带换行" ;; esac
@@ -1069,7 +1143,7 @@ case "$action" in
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear|\
-                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format)
+                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format|file-manager:delete|file-manager:rename|file-manager:write|file-manager:unlock)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
@@ -1387,10 +1461,12 @@ case "$action" in
                     task-manager:list) set -- list "$a1" "${a2:-cpu}" ;;
                     task-manager:search) set -- search "$a1" "${a2:-cpu}" ;;
                     task-manager:kill) set -- kill "$a1" --confirm ;;
-                    file-manager:enable|file-manager:disable|file-manager:status) set -- "$top" ;;
-                    file-manager:list|file-manager:usage|file-manager:download|file-manager:mkdir) set -- "$top" "$a1" ;;
+                    file-manager:enable|file-manager:disable|file-manager:status|file-manager:roots) set -- "$top" ;;
+                    file-manager:list|file-manager:usage|file-manager:download|file-manager:mkdir|file-manager:read|file-manager:create|file-manager:lock) set -- "$top" "$a1" ;;
                     file-manager:rename) set -- rename "$a1" "$a2" --confirm ;;
                     file-manager:delete) set -- delete "$a1" --confirm ;;
+                    file-manager:unlock) set -- unlock "$a1" --confirm ;;
+                    file-manager:write) set -- write-base64 "$a1" "$a2" ;;
                     file-manager:upload) set -- upload-base64 "$a1" "$a2" ;;
                     log-center:enable|log-center:disable|log-center:status|log-center:list|log-center:export) set -- "$top" ;;
                     log-center:show) set -- show "$a1" "${a2:-100}" ;;

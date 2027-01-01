@@ -67,7 +67,7 @@
 | [OpenWrt 包管理器](tools/opkg/README.md) | opkg 精简版装 OpenWrt 生态包到独立目录，搜索/装卸/兼容性自动判、包服务开机自启适配（procd/uci垫片），软件包页已装列表行内卸载/升级/启停/自启勾选 |
 | [统一自启管理](tools/autostart/README.md) | 工具/opkg服务/自定义脚本逐项启用停用排顺序，网页/Tailscale/SSH恢复特殊只看不动 |
 | [任务管理器](tools/task-manager/README.md) | 进程列表搜索排序，结束进程确认、关键进程拦下，与自启互链 |
-| [文件管理器](tools/file-manager/README.md) | 浏览/上传下载/改名删除确认/占用，白名单目录，敏感文件拦下 |
+| [文件管理器](tools/file-manager/README.md) | 全能文件管理：浏览/编辑文本/预览图片视频音乐/新建删除改名上传下载，/data 自由、扩展分区默认只动 ruinyan-router 其他只读解锁后可操作，敏感文件拦下 |
 | [日志中心](tools/log-center/README.md) | 各工具与系统日志汇总筛选导出，敏感串打码；启用后每5分钟落持久日志 `state/persist.log`（128KB轮转），重启后可查重启前最后动作 |
 | [连接查看](tools/connections/README.md) | 连接数/源目的/排行，只读 |
 | [定时任务管理](tools/cron-manager/README.md) | cron 增删，工具与用户条目分开，工具条目只看不删 |

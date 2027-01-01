@@ -2803,6 +2803,27 @@ printf '%s' "$out" | grep -q 'aGkK' && printf '%s' "$out2" | grep -q 'password=\
   && ok "五件 文件/日志/连接/定时/存储+排序归位+合并卡+四语" || bad "五件"
 unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_ROOTS LOG_CENTER_DIRS RUINYAN_CRONTAB_FILE STORAGE_DATA_ROOT; rm -rf "$FIVE_T"
 
+# 文件管理全能版：扩展分区只读/解锁、符号链接逃逸、流式接口登记、四语
+FM_T="$(mktemp -d)"; mkdir -p "$FM_T/data" "$FM_T/extra/overlay/ruinyan-router" "$FM_T/extra/overlay/old" "$FM_T/cfg" "$FM_T/unlock"
+echo hi > "$FM_T/data/a.txt"; echo old > "$FM_T/extra/overlay/old/x.txt"; ln -s /etc "$FM_T/data/esc"
+export RUINYAN_ROUTER_CONFIG="$FM_T/cfg" FILE_MANAGER_DATA_ROOT="$FM_T/data" FILE_MANAGER_EXTRA_BASE="$FM_T/extra" FILE_MANAGER_UNLOCK_DIR="$FM_T/unlock" FILE_MANAGER_EXTRA_ANY=1
+sh "$ROOT/tools/file-manager/file-manager.sh" delete "$FM_T/extra/overlay/old/x.txt" --confirm >/dev/null 2>&1; fm_rc1=$?
+sh "$ROOT/tools/file-manager/file-manager.sh" create "$FM_T/extra/overlay/ruinyan-router/new.txt" >/dev/null 2>&1; fm_rc2=$?
+sh "$ROOT/tools/file-manager/file-manager.sh" list "$FM_T/data/esc" >/dev/null 2>&1; fm_rc3=$?
+sh "$ROOT/tools/file-manager/file-manager.sh" unlock overlay --confirm >/dev/null 2>&1
+sh "$ROOT/tools/file-manager/file-manager.sh" delete "$FM_T/extra/overlay/old/x.txt" --confirm >/dev/null 2>&1; fm_rc4=$?
+sh "$ROOT/tools/file-manager/file-manager.sh" lock overlay >/dev/null 2>&1
+printf 'raw' | sh "$ROOT/tools/file-manager/file-manager.sh" upload-raw "$FM_T/data/up.bin" --confirm >/dev/null 2>&1; fm_rc5=$?
+[ "$fm_rc1" != "0" ] && [ "$fm_rc2" = "0" ] && [ "$fm_rc3" != "0" ] && [ "$fm_rc4" = "0" ] && [ "$fm_rc5" = "0" ] \
+  && grep -q 'file-get' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'file-upload' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && grep -q 'fmUnlockConfirm' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'fmUnlockConfirm' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q 'fmUnlockConfirm' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'fm-modal' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "文件管理全能 扩展只读解锁+逃逸拦+流式接口+四语" || bad "文件管理全能"
+unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_DATA_ROOT FILE_MANAGER_EXTRA_BASE FILE_MANAGER_UNLOCK_DIR FILE_MANAGER_EXTRA_ANY; rm -rf "$FM_T"
+
 # 极路由三件：boost/wan-import/store-accel + 整体重排
 HI_T="$(mktemp -d)"; mkdir -p "$HI_T/cfg" "$HI_T/state"
 export RUINYAN_ROUTER_CONFIG="$HI_T/cfg" RUINYAN_ROUTER_STATE="$HI_T/state" TC_BIN=/bin/true
