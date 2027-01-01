@@ -1293,5 +1293,7 @@
  "mqttAccountClearConfirm": "Password is empty; saving clears it and disables this account. Continue?",
  "opkgManagedState": "Tool-managed · {state}",
  "mqttBinSystemOk": "System bundled (tested usable)",
- "mqttInstallConfirm": "Install mosquitto-nossl to {where}?"
+ "mqttInstallConfirm": "Install mosquitto-nossl to {where}?",
+ "mqttDispatchPreset": "Dispatch preset",
+ "mqttDispatchNote": "The dispatch preset is ready-made config for RuiNyanBot multi-account dispatch (account + topic prefix ruinyan/dispatch), off by default; mosquitto itself is generic."
 }

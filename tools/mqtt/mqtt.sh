@@ -331,8 +331,44 @@ account_delete(){ # account_delete <user> [--confirm-empty]
   chmod 600 "$tmp"; mv "$tmp" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
 }
 
+
+# RuiNyanBot 调度预设（默认关）：一键建调度账号+主题前缀，与调度桥
+# 协议对齐（前缀 ruinyan/dispatch，task/result/heartbeat/fail 主题）。
+# mosquitto 本身通用，预设只是给多账号调度的现成配置；关掉不删
+# 账号和配置。密码只存账号文件 600，预设文件不写密码明文。
+dispatch_preset_on(){
+  cfg_set dispatch_prefix "ruinyan/dispatch"
+  cfg_set dispatch_user "ruinyan-bridge"
+  accounts_migrate
+  PRESET_CHANGED=0
+  if account_names | grep -qx "ruinyan-bridge"; then
+    account_toggle "ruinyan-bridge" 1
+  else
+    PRESET_CHANGED=1
+    pw="$(head -c 18 /dev/urandom | hexdump -v -e '1/1 "%02x"' 2>/dev/null)"
+    [ -n "$pw" ] || pw="$(date +%s)$$"
+    account_write "ruinyan-bridge" "$pw" 1 || return 1
+  fi
+  accounts_sync_pass
+  mkdir -p "$CONFIG_DIR"
+  { echo "{"
+    echo "  \"relay\": \"mqtt\","
+    echo "  \"mqtt\": {\"enabled\": true, \"host\": \"<broker地址>\", \"port\": $(cfg_get port 1883),"
+    echo "    \"username\": \"ruinyan-bridge\", \"password\": \"<账号列表里看>\","
+    echo "    \"prefix\": \"ruinyan/dispatch\"}"
+    echo "}"
+  } > "$CONFIG_DIR/mqtt-dispatch-preset.json"
+  chmod 600 "$CONFIG_DIR/mqtt-dispatch-preset.json"
+  cfg_set dispatch_preset 1
+  echo "调度预设已开：账号 ruinyan-bridge、主题前缀 ruinyan/dispatch，配置片段 $CONFIG_DIR/mqtt-dispatch-preset.json（密码在账号列表看）。"
+}
+dispatch_preset_off(){
+  cfg_set dispatch_preset 0
+  echo "调度预设已关（账号和配置保留，不删）。"
+}
+
 case "${1:-status}" in
-  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; bs="$(bin_source)"; echo "bin_source=$bs"; [ "$bs" = "system" ] && echo "system_usable=$(system_usable)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')";;
+  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; bs="$(bin_source)"; echo "bin_source=$bs"; [ "$bs" = "system" ] && echo "system_usable=$(system_usable)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')"; echo "dispatch_preset=$(cfg_get dispatch_preset 0)"; echo "dispatch_prefix=$(cfg_get dispatch_prefix ruinyan/dispatch)"; echo "dispatch_user=$(cfg_get dispatch_user ruinyan-bridge)";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;
   set) case "${2:-}" in
@@ -349,6 +385,8 @@ case "${1:-status}" in
   account-enable) account_toggle "${2:?用法: account-enable <用户>}" 1 && echo "账号已启用：$2" && account_restart ;;
   account-disable) account_toggle "${2:?用法: account-disable <用户>}" 0 && echo "账号已停用（保留配置，连不上）：$2" && account_restart ;;
   account-del) account_delete "${2:?用法: account-del <用户> [--confirm-empty]}" "${3:-}" && echo "账号已删：$2" && account_restart ;;
+  preset-on) dispatch_preset_on && [ "${PRESET_CHANGED:-0}" = "1" ] && account_restart; true;;
+  preset-off) dispatch_preset_off;;
   probe-system) echo "system_bin=$(system_bin_path)"; echo "system_usable=$(system_usable force)";;
   install-broker) # 走 opkg 装 mosquitto-nossl 进 data 根账本
     opkg_sh="$(dirname "$0")/../opkg/opkg.sh"

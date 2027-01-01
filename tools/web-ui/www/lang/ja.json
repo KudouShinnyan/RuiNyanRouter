@@ -1287,5 +1287,7 @@
  "mqttAccountClearConfirm": "パスワードが空です。保存すると消去され無効化されます。続けますか？",
  "opkgManagedState": "ツール管理 · {state}",
  "mqttBinSystemOk": "システム同梱（実測で使用可）",
- "mqttInstallConfirm": "mosquitto-nossl を {where} に入れますか？"
+ "mqttInstallConfirm": "mosquitto-nossl を {where} に入れますか？",
+ "mqttDispatchPreset": "ディスパッチプリセット",
+ "mqttDispatchNote": "ディスパッチプリセットは RuiNyanBot 複数アカウント调度用の既成設定（アカウント＋トピック接頭辞 ruinyan/dispatch）、既定オフ。mosquitto 自体は汎用です。"
 }

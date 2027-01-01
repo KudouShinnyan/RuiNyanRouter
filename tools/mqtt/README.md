@@ -20,3 +20,20 @@ sh tools/mqtt/mqtt.sh set pass example-password
 sh tools/mqtt/mqtt.sh enable
 sh tools/mqtt/mqtt.sh start
 ```
+
+## RuiNyanBot 调度联动三件套
+
+mosquitto 本身通用；给 RuiNyanBot 多账号调度备了一键预设，默认关：
+
+1. 本卡开「调度预设」：建调度账号 `ruinyan-bridge`（已有则保留原密码）、
+   主题前缀 `ruinyan/dispatch`，生成配置片段
+   `config/mqtt-dispatch-preset.json`（密码在账号列表看，不写明文）。
+   关掉预设不删账号和配置。
+2. 主号 RuiNyanBot `data/dispatch_bridge.json` 按片段填 `relay:"mqtt"`
+   与 `mqtt` 段（host 填 broker 地址、password 填账号密码）。
+3. 生成侧各号跑 `relay_worker.py`，`relay_worker.json` 填同一套
+   `mqtt` 段和自己的 peer 名。
+
+协议主题：`<prefix>/task/<peer>`、`<prefix>/result/<task_id>/meta`
+与分块、`<prefix>/heartbeat/<peer>`、`<prefix>/fail/<task_id>`。
+不用调度就不用开预设，broker 照常给别的设备/程序用。
