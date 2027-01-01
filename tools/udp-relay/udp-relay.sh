@@ -49,8 +49,8 @@ relay_bin() {
     _rb="$(cfg_get bin '')"
     [ -n "$_rb" ] && { printf '%s\n' "$_rb"; return; }
     for c in /data/voice-udp-relay/voice-udp-relay \
-             /data/extras/udp-relay/udp-relay-slim-* \
-             /tmp/extras/udp-relay/udp-relay-slim-* \
+             /data/extras/udp-relay/udp-relay /data/extras/udp-relay/udp-relay-slim-* \
+             /tmp/extras/udp-relay/udp-relay /tmp/extras/udp-relay/udp-relay-slim-* \
              /data/ruinyan-router/udp-relay/udp-relay; do
         [ -x "$c" ] && { printf '%s\n' "$c"; return; }
     done
@@ -63,7 +63,7 @@ token_file() {
     printf '%s\n' "$(dirname "$_tb")/token"
 }
 extras_bin() {
-    for c in /data/extras/udp-relay/udp-relay-slim-* /tmp/extras/udp-relay/udp-relay-slim-*; do
+    for c in /data/extras/udp-relay/udp-relay /data/extras/udp-relay/udp-relay-slim-* /tmp/extras/udp-relay/udp-relay /tmp/extras/udp-relay/udp-relay-slim-*; do
         [ -x "$c" ] && { printf '%s\n' "$c"; return; }
     done
 }
