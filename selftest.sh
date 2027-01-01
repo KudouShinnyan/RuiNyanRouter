@@ -1574,7 +1574,7 @@ if env MOSQUITTO_BIN=mosquitto-not-exist-xyz sh "$ROOT/tools/mqtt/mqtt.sh" start
 sh "$ROOT/tools/mqtt/mqtt.sh" disable >/dev/null
 # mqtt 误杀防护：stop 不许按进程名全杀（固件自带实例会被误杀），只认自己配置路径
 if grep -q 'killall' "$ROOT/tools/mqtt/mqtt.sh"; then bad "mqtt stop 不全杀"; else ok "mqtt stop 不全杀"; fi
-grep -q '明文条目 600' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'extras}/mosquitto/mosquitto' "$ROOT/tools/mqtt/mqtt.sh" && ok "mqtt 自装二进制优先+明文密码600" || bad "mqtt 自装二进制优先+明文密码600"
+grep -q '明文条目 600' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'extras/opkg/root/usr/sbin/mosquitto' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'bin_source' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'install-broker' "$ROOT/tools/mqtt/mqtt.sh" && grep -q '不做 Extras 组件' "$ROOT/tools/mqtt/README.md" && ok "mqtt opkg版优先+bin_source+明文密码600" || bad "mqtt opkg版优先+bin_source+明文密码600"
 # 假 mosquitto：拉起一个命令行带配置路径的 sleeper，验 start/status/stop 只认自己实例
 cat > "$TMP/fake-mosquitto" <<'EOS'
 #!/bin/sh
@@ -1583,7 +1583,7 @@ exit 0
 EOS
 chmod +x "$TMP/fake-mosquitto"
 mkdir -p "$RUINYAN_ROUTER_CONFIG" "$TMP/mqttlog"
-touch "$RUINYAN_ROUTER_CONFIG/mqtt.passwd"
+printf 'seed\t1\tpw-seed\n' > "$RUINYAN_ROUTER_CONFIG/mqtt-accounts.conf"
 mqtt_env() { env MOSQUITTO_BIN="$TMP/fake-mosquitto" MQTT_BIND_IP=192.0.2.1 RUINYAN_ROUTER_LOG="$TMP/mqttlog" sh "$ROOT/tools/mqtt/mqtt.sh" "$@"; }
 out="$(mqtt_env status)"
 case "$out" in *running=0*) ok "mqtt status 没跑报0";; *) bad "mqtt status 没跑报0";; esac
@@ -1603,7 +1603,42 @@ mqtt_env stop >/dev/null
 out="$(mqtt_env status)"
 case "$out" in *running=0*) ok "mqtt stop 只停自己";; *) bad "mqtt stop 只停自己";; esac
 mqtt_env disable >/dev/null
-rm -f "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" "$conf"
+rm -f "$RUINYAN_ROUTER_CONFIG/mqtt-accounts.conf" "$RUINYAN_ROUTER_CONFIG/mqtt.passwd"
+# mqtt 账号列表：多条目、留空不改、删最后一个须确认、保留其他账号
+mqtt_env account-add alice pw-a >/dev/null
+mqtt_env account-add bob pw-b >/dev/null
+out="$(mqtt_env accounts)"
+[ "$(printf '%s\n' "$out" | grep -c .)" = 2 ] && printf '%s' "$out" | grep -qP '^alice\t1\t4$' && printf '%s' "$out" | grep -qP '^bob\t1\t4$' \
+  && ok "mqtt 账号列表多条目带启用状态" || bad "mqtt 账号列表 [$out]"
+mqtt_env account-set alice alice2 '*****' >/dev/null
+grep -qx 'alice2:pw-a' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" \
+  && ok "mqtt 编辑改用户名*****不改" || bad "mqtt 改名*****不改"
+mqtt_env account-set alice2 alice pw-a2 >/dev/null
+grep -qx 'alice:pw-a2' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" && grep -qx 'bob:pw-b' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" \
+  && ok "mqtt 改一个保留其他账号" || bad "mqtt 改一个保留其他"
+mqtt_env account-disable bob >/dev/null
+out="$(mqtt_env accounts)"
+printf '%s' "$out" | grep -qP '^bob\t0\t4$' && ! grep -q '^bob:' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" && grep -qx 'alice:pw-a2' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" \
+  && ok "mqtt 停用保留配置不进password_file" || bad "mqtt 停用 [$out]"
+mqtt_env account-enable bob >/dev/null
+grep -qx 'bob:pw-b' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" \
+  && ok "mqtt 启用恢复进password_file" || bad "mqtt 启用恢复"
+mqtt_env account-set bob bob "" >/dev/null
+out="$(mqtt_env accounts)"
+printf '%s' "$out" | grep -qP '^bob\t0\t0$' && ! grep -q '^bob:' "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" \
+  && ok "mqtt 密码删空真清空并停用" || bad "mqtt 删空真清空 [$out]"
+mqtt_env account-set bob bob pw-b >/dev/null; mqtt_env account-enable bob >/dev/null
+mqtt_env account-del bob >/dev/null
+out="$(mqtt_env account-del alice 2>&1)"; rc=$?
+[ "$rc" = 4 ] && printf '%s' "$out" | grep -q 'need-confirm=empty-account' \
+  && ok "mqtt 删最后一个须确认" || bad "mqtt 删空确认 rc=$rc"
+mqtt_env account-del alice --confirm-empty >/dev/null
+[ -z "$(mqtt_env accounts | grep .)" ] && ok "mqtt 删空确认后删掉" || bad "mqtt 删空后"
+grep -q 'mqttAccountForm' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"mqttAccounts"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'mqtt:account-add' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "mqtt 账号列表网页接线" || bad "mqtt 账号列表网页接线"
+rm -f "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" "$RUINYAN_ROUTER_CONFIG/mqtt-accounts.conf" "$conf"
 
 # pxe：check/apply dry-run/未设boot_file拒绝
 export RUINYAN_TFTP_DIR="$TMP/tftp"; mkdir -p "$TMP/tftp"; touch "$TMP/tftp/ipxe.efi"
@@ -2887,10 +2922,36 @@ grep -q 'boot-extra-storage.sh' "$ROOT/tools/extra-storage/extra-storage.sh" \
   && grep -q 'EXTRA_BOOT_TRIES' "$ROOT/tools/extra-storage/extra-storage.sh" \
   && ok "扩展空间开机自动挂 wrapper登记/boot重试日志" || bad "扩展空间开机自动挂"
 rm -rf "$ES_T"
-# opkg 撞自带：系统有 curl 就拦（本机没 curl 时跳过判定只查接线）
-grep -q 'force-builtin' "$ROOT/tools/opkg/opkg.sh" \
-  && grep -q '系统自带已有' "$ROOT/tools/opkg/opkg.sh" \
-  && ok "opkg 撞自带命令拦下接线" || bad "opkg 撞自带"
+# opkg libc 预置种子不进已装列表
+grep -q 'libc 预置种子（空 list' "$ROOT/tools/opkg/opkg.sh" \
+  && ! grep -q 'Version: 1.2.5-r4' "$ROOT/tools/opkg/opkg.sh" \
+  && ok "opkg libc种子不显示/不写死假版本" || bad "opkg libc种子"
+# opkg 撞自带：不无脑拦，返回需确认状态（变量文案），确认带 --force-builtin 放行
+BC_T="$(mktemp -d)"; mkdir -p "$BC_T/sysbin" "$BC_T/cfg"
+printf '#!/bin/sh\n' > "$BC_T/sysbin/mosquitto"; chmod +x "$BC_T/sysbin/mosquitto"
+printf 'Package: mosquitto\nVersion: 2.0.13-1\n\n' > "$BC_T/status"
+bc_env() { env SYS_BIN_DIRS="$BC_T/sysbin" SYS_OPKG_STATUS="$BC_T/status" RUINYAN_ROUTER_CONFIG="$BC_T/cfg" OPKG_BIN= EXTRAS_DIR="$BC_T/none" sh "$ROOT/tools/opkg/opkg.sh" "$@"; }
+out="$(bc_env builtin-check mosquitto-nossl)"
+printf '%s' "$out" | grep -q "builtin=$BC_T/sysbin/mosquitto" && printf '%s' "$out" | grep -q '2.0.13-1' \
+  && ok "opkg builtin-check 变量路径版本" || bad "opkg builtin-check [$out]"
+out="$(bc_env builtin-check no-such-pkg-xyz)"
+[ "$out" = "builtin=none" ] && ok "opkg builtin-check 无自带" || bad "opkg builtin-check none [$out]"
+bc_env enable >/dev/null 2>&1
+out="$(bc_env install mosquitto-nossl data 2>&1)"; rc=$?
+[ "$rc" = 4 ] && printf '%s' "$out" | grep -q 'need-confirm=builtin' \
+  && printf '%s' "$out" | grep -q '系统里已有 mosquitto-nossl（2.0.13-1，' \
+  && printf '%s' "$out" | grep -q '会和系统版并存，确定装吗' \
+  && ! printf '%s' "$out" | grep -q '固件改版不能通用' \
+  && ok "opkg 撞自带需确认状态+中性变量文案" || bad "opkg 撞自带需确认 rc=$rc [$out]"
+out="$(bc_env install mosquitto-nossl data --force-builtin 2>&1)"
+printf '%s' "$out" | grep -q 'need-confirm=builtin' && bad "opkg force-builtin 放行" || ok "opkg force-builtin 放行(不再需确认)"
+grep -q 'opkgBuiltinConfirm' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"opkgBuiltinConfirm"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"opkgBuiltinConfirm"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"opkgBuiltinConfirm"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'opkg:builtin-check' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "opkg 自带确认弹窗四语接线" || bad "opkg 自带确认弹窗接线"
+rm -rf "$BC_T"
 grep -q 'orphans-clean' "$ROOT/tools/opkg/opkg.sh" \
   && grep -q 'orphans-detail' "$ROOT/tools/opkg/opkg.sh" \
   && ! grep -q 'opkgOrphansClean' "$ROOT/tools/web-ui/www/index.html" \
@@ -3204,7 +3265,7 @@ grep -q "autocomplete','new-password'" tools/web-ui/www/index.html \
   && grep -q 'clearSecretConfirm' tools/web-ui/www/index.html \
   && grep -q 'body\[param+"_clear"\]="1"' tools/web-ui/www/index.html \
   && grep -q 'e.dataset.init=v||""' tools/web-ui/www/index.html \
-  && [ "$(grep -o '留空不改' tools/web-ui/www/index.html | wc -l)" = "3" ] \
+  && ! grep -q '留空不改' tools/web-ui/www/index.html \
   && grep -q 'mailPassSetHint' tools/web-ui/www/index.html \
   && grep -qF 'echo "token=$(cfg_get token' tools/router-plus/router-plus.sh \
   && grep -qF 'echo "pass=$(cfg_get pass' tools/router-plus/router-plus.sh \

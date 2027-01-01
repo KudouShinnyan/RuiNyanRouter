@@ -120,9 +120,10 @@ ensure_conf() {
             echo "src/gz openwrt_$f $base/packages/$arch/$f"
         done
     } > "$DATA_DIR/opkg.conf"
-    # 预置 libc 已装：依赖判定靠它，musl 用系统自带的，不往独立目录装
+    # 预置 libc 种子：只作依赖判定，musl 用系统自带，不往独立目录装；
+    # 版本不写死固件假版本，已装列表不显示它（见 list-installed-detail）
     if [ ! -f "$ROOT/usr/lib/opkg/status" ]; then
-        printf 'Package: libc\nVersion: 1.2.5-r4\nStatus: install ok installed\nArchitecture: %s\nInstalled-Time: 1700000000\n\n' "$arch" > "$ROOT/usr/lib/opkg/status"
+        printf 'Package: libc\nVersion: 1.2.5\nStatus: install ok installed\nArchitecture: %s\nInstalled-Time: 1700000000\nDescription: system musl seed for dependency checks only\n\n' "$arch" > "$ROOT/usr/lib/opkg/status"
         mkdir -p "$ROOT/usr/lib/opkg/info"; : > "$ROOT/usr/lib/opkg/info/libc.list"
     fi
 }
@@ -1125,6 +1126,29 @@ search_detail() { # TSV: 包名 版本 大小 描述；优先解析本地 lists 
           printf "%s\t%s\t0\t%s\n",$1,$2,desc}'
 }
 
+# 系统自带同名命令探测：只查系统目录（不算 opkg 独立目录/shim）。
+# 自带不等于能用、也不能无脑拦：命中只返回需确认状态，用户确认后
+# 带 --force-builtin 再装。包名带 -nossl/-ssl 后缀的（如 mosquitto-nossl
+# 装出的命令叫 mosquitto）连同去后缀名一起查。
+# 输出 TSV：builtin=<路径>\t<版本可空> 或 builtin=none
+builtin_check() { # builtin_check <包名>
+    pkg="$1"; names="$pkg"
+    case "$pkg" in *-nossl) names="$pkg ${pkg%-nossl}" ;; *-ssl) names="$pkg ${pkg%-ssl}" ;; esac
+    for n in $names; do
+        for d in ${SYS_BIN_DIRS:-/usr/bin /usr/sbin /bin /sbin}; do
+            if [ -x "$d/$n" ]; then
+                ver=""
+                if [ -f "${SYS_OPKG_STATUS:-/usr/lib/opkg/status}" ]; then
+                    ver="$(awk -v p="$n" '/^Package: /{f=($2==p)} f&&/^Version: /{print $2;exit}' "${SYS_OPKG_STATUS:-/usr/lib/opkg/status}" 2>/dev/null)"
+                    [ -n "$ver" ] || ver="$(awk -v p="$pkg" '/^Package: /{f=($2==p)} f&&/^Version: /{print $2;exit}' "${SYS_OPKG_STATUS:-/usr/lib/opkg/status}" 2>/dev/null)"
+                fi
+                printf 'builtin=%s\t%s\n' "$d/$n" "$ver"; return 0
+            fi
+        done
+    done
+    echo "builtin=none"
+}
+
 case "${1:-status}" in
     status)
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
@@ -1133,7 +1157,7 @@ case "${1:-status}" in
         echo "lists_mtime=$(lists_mtime)"
         echo "ram_restore=$(cfg_get ram_restore 0)"; echo "ram_restore_count=$(ram_restore_count)"
         if bin="$(find_bin)"; then echo "bin=installed $bin"; ensure_conf
-            echo "installed_count=$(run_opkg list-installed 2>/dev/null | wc -l)"
+            echo "installed_count=$(run_opkg list-installed 2>/dev/null | grep -vc '^libc -' )"
             run_opkg list-installed 2>/dev/null | head -30
         else echo "bin=missing 去软件包装 opkg"; fi; echo "--- services ---"; svc_list ;;
     enable) kv_set "$CONF" enabled 1; echo "enabled=1" ;;
@@ -1158,6 +1182,8 @@ case "${1:-status}" in
         roots_list | while IFS="$(printf '\t')" read -r rn rp; do
             [ -f "$rp/usr/lib/opkg/status" ] || continue
             awk '/^Package: /{pkg=$2} /^Version: /{ver=$2} /^Installed-Size: /{size=$2} /^$/{if(pkg!="")printf "%s\t%s\t%s\n",pkg,ver,size; pkg="";ver="";size=""} END{if(pkg!="")printf "%s\t%s\t%s\n",pkg,ver,size}' "$rp/usr/lib/opkg/status" | while IFS="$(printf '\t')" read -r pkg ver size; do
+                # libc 预置种子（空 list、无实际文件）不进已装列表，依赖判定照旧
+                if [ "$pkg" = "libc" ] && [ ! -s "$rp/usr/lib/opkg/info/libc.list" ]; then continue; fi
                 svc=0; run=0; boot=0
                 [ -f "$rp/etc/init.d/$pkg" ] && svc=1
                 svc_running "$pkg" && run=1
@@ -1169,6 +1195,7 @@ case "${1:-status}" in
         done ;;
     roots) roots_list ;;
     roots-detail) roots_detail ;;
+    builtin-check) builtin_check "${2:?用法: builtin-check <包名>}" ;;
     conflict) # conflict <包> <根>：同包已在别的根/依赖已在别的根
         pkg="${2:?}"; want="${3:-data}"; cur="$(pkg_root_name "$pkg")"
         if [ -n "$cur" ] && [ "$cur" != "$want" ]; then echo "conflict=same-pkg $pkg 已装在 $cur 根，装到 $want 会有两份"; exit 3; fi
@@ -1183,7 +1210,7 @@ case "${1:-status}" in
         is_enabled || { echo "opkg 卡没启用，先启用（默认关）。" >&2; exit 1; }
         pkg="${2:?用法: install <包名> [根] [--force-builtin] [--force-conflict]}"
         dest="data"; force_builtin=0; force_conflict=0
-        for a in "${3:-}" "${4:-}" "${5:-}"; do case "$a" in
+        for a in "${3:-}" "${4:-}" "${5:-}" "${6:-}"; do case "$a" in
             "") ;; --force-builtin) force_builtin=1 ;; --force-conflict) force_conflict=1 ;;
             *) dest="$a" ;; esac; done
         [ -n "$(root_path "$dest")" ] || { echo "根不认：$dest（opkg.sh roots 看可选根）" >&2; exit 2; }
@@ -1193,17 +1220,25 @@ case "${1:-status}" in
                 echo "conflict=same-pkg $pkg 已装在 $cur 根，装到 $dest 会有两份。确认要装加 --force-conflict。" >&2; exit 3
             fi
         fi
-        # 撞自带命令拦下：系统已有同名命令（如 curl）不用再装一份占闪存；
-        # 只查系统 PATH（不算 opkg 独立目录/shim），真要装全功能版加 --force-builtin
-        if [ "$force_builtin" != 1 ]; then
-            sysbin=""
-            for d in /usr/bin /usr/sbin /bin /sbin; do
-                [ -x "$d/$pkg" ] && { sysbin="$d/$pkg"; break; }
-            done
-            if [ -n "$sysbin" ]; then
-                echo "已拦下：系统自带已有 $pkg（$sysbin），不用装。真要装 OpenWrt 版（功能可能更全）走命令行 opkg.sh install $pkg --force-builtin。" >&2
-                exit 1
-            fi
+        # 撞自带命令不无脑拦：自带不等于能用（固件改版个例），
+        # 返回需确认状态，网页弹窗/命令行加 --force-builtin 才装。
+        # 已在任一根账本里的照旧走升级/冲突逻辑，不重复确认。
+        if [ "$force_builtin" != 1 ] && [ -z "$(pkg_root_name "$pkg")" ]; then
+            bc="$(builtin_check "$pkg")"
+            case "$bc" in
+                builtin=none) ;;
+                builtin=*)
+                    sysbin="$(printf '%s' "$bc" | sed 's/^builtin=//' | cut -f1)"
+                    sysver="$(printf '%s' "$bc" | cut -f2)"
+                    if [ -n "$sysver" ]; then
+                        echo "need-confirm=builtin pkg=$pkg version=$sysver path=$sysbin" >&2
+                        echo "系统里已有 $pkg（$sysver，$sysbin），再装一份到所选位置会和系统版并存，确定装吗？确认后加 --force-builtin 再运行。" >&2
+                    else
+                        echo "need-confirm=builtin pkg=$pkg path=$sysbin" >&2
+                        echo "系统里已有 $pkg（$sysbin），再装一份到所选位置会和系统版并存，确定装吗？确认后加 --force-builtin 再运行。" >&2
+                    fi
+                    exit 4 ;;
+            esac
         fi
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac

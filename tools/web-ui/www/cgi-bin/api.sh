@@ -1168,7 +1168,7 @@ case "$action" in
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear|\
-                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format|file-manager:delete|file-manager:rename|file-manager:write|file-manager:unlock|file-manager:copy|file-manager:move)
+                    mqtt:install-broker|mqtt:account-add|mqtt:account-set|mqtt:account-del|mqtt:account-enable|mqtt:account-disable|opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format|file-manager:delete|file-manager:rename|file-manager:write|file-manager:unlock|file-manager:copy|file-manager:move)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
@@ -1240,7 +1240,11 @@ case "$action" in
                     guest-portal:revoke) set -- revoke "$a1" ;;
                     guest-portal:apply-dry) set -- apply --dry-run ;;
                     guest-portal:apply) set -- apply ;;
-                    mqtt:enable|mqtt:disable|mqtt:start|mqtt:stop) set -- "$top" ;;
+                    mqtt:enable|mqtt:disable|mqtt:start|mqtt:stop|mqtt:install-broker|mqtt:accounts) set -- "$top" ;;
+                    mqtt:account-add) set -- "$top" "$a1" "$a2" ;;
+                    mqtt:account-set) set -- "$top" "$a1" "$a2" "$(param arg3)" ;;
+                    mqtt:account-enable|mqtt:account-disable) set -- "$top" "$a1" ;;
+                    mqtt:account-del) set -- account-del "$a1" "$a2" ;;
                     mqtt:set-port) set -- set port "$a1" ;;
                     mqtt:set-user) set -- set user "$a1" ;;
                     mqtt:set-pass) set -- set pass "$a1" ;;
@@ -1473,8 +1477,9 @@ case "$action" in
                     opkg:search-detail) set -- search-detail "$a1" ;;
                     opkg:info|opkg:compat) set -- "$top" "$a1" ;;
                     opkg:upgrade) set -- upgrade "$a1" "$a2" ;;
-                    opkg:install) set -- install "$a1" "$a2" "$a3" ;;
+                    opkg:install) set -- install "$a1" "$a2" "$a3" "$(param arg4)" ;;
                     opkg:conflict) set -- conflict "$a1" "$a2" ;;
+                    opkg:builtin-check) set -- builtin-check "$a1" ;;
                     opkg:roots) set -- roots ;;
                     opkg:roots-detail) set -- roots-detail ;;
                     opkg:remove) set -- remove "$a1" "$a2" "$a3" "$(param arg4)" ;;

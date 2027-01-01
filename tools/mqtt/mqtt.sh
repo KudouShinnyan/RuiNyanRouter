@@ -92,14 +92,31 @@ base_cmd() { # 处理 enable/disable，命中返回 0
 # 二进制优先自装的（软件包/opkg 装的 mosquitto-nossl 放 extras 或 bin 目录），
 # 系统自带只兜底：小米等固件自带 mosquitto 被改过，只认自家 auth，
 # 通用客户端连它另起的实例会被拒（真机实测 CONNACK 拒绝）。
+# 自装版位置：opkg 装 mosquitto-nossl 进各根账本（usr/sbin/mosquitto），
+# 旧手动 extras 位置兼容。mosquitto 不做 Extras 组件，走 opkg。
+self_bin(){
+  for c in "$CONFIG_DIR/extras/opkg/root/usr/sbin/mosquitto" \
+           "$CONFIG_DIR/extras/opkg/root/usr/bin/mosquitto" \
+           /data/ruinyan-router/extra/*/ruinyan-router/opkg-root/usr/sbin/mosquitto \
+           "${EXTRAS_DIR:-/data/extras}/mosquitto/mosquitto" \
+           /data/ruinyan-router/bin/mosquitto; do
+    [ -x "$c" ] && { echo "$c"; return 0; }
+  done
+  return 1
+}
 mosquitto_bin(){
   if [ -n "${MOSQUITTO_BIN:-}" ]; then echo "$MOSQUITTO_BIN"; return; fi
-  for c in "${EXTRAS_DIR:-/data/extras}/mosquitto/mosquitto" \
-           /data/ruinyan-router/bin/mosquitto \
-           /data/ruinyan-router/extra/data/ruinyan-router/bin/mosquitto; do
-    [ -x "$c" ] && { echo "$c"; return; }
-  done
+  self_bin && return
   command -v mosquitto 2>/dev/null || echo mosquitto
+}
+bin_source(){ # self=自装(opkg) system=固件自带 missing=没有
+  if [ -n "${MOSQUITTO_BIN:-}" ]; then
+    [ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && { echo self; return; }
+    echo missing; return
+  fi
+  self_bin >/dev/null && { echo self; return; }
+  command -v mosquitto >/dev/null 2>&1 && { echo system; return; }
+  echo missing
 }
 MOSQUITTO_BIN="$(mosquitto_bin)"
 CONF_FILE="$CONFIG_DIR/mqtt-mosquitto.conf"
@@ -109,16 +126,22 @@ usage(){ cat <<'EOF'
   status                 状态（默认关，含 mosquitto 在不在）
   enable|disable         开关（默认关；disable 只停自己拉起的实例）
   set port <端口>        默认 1883
-  set user <用户名>      设自设连接账号（不是小米账号；密码走 set pass）
+  accounts               列账号（只列用户名）
+  account-add <用户> <密码>  加账号（多账号列表，改完自动重启自己实例）
+  account-set <旧名> <新名> [密码]  改用户名/密码，*****不改、删空真清空并停用
+  account-enable|account-disable <用户>  启用/停用（停用保留配置连不上）
+  account-del <用户> [--confirm-empty]  删账号，删最后一个须确认
+  set user <用户名>      设主账号名（不是小米账号；密码走 set pass）
   set pass <密码>        设密码（不回显，存 mosquitto 密码文件）
   start|stop             启停（需 enable，只绑局域网+回环）
   pub <主题> <消息>      测试发布（mosquitto_pub）
   sub <主题>             测试订阅一条（mosquitto_sub -C 1）
 纯 shell 做不了正经 broker：本工具是 mosquitto 管理层，
 没装 mosquitto 时明说不装假。匿名默认关，必须设账号。
-优先用自装 mosquitto（软件包/opkg 装 mosquitto-nossl 到 extras 目录）；
-固件自带本体可能只认自家 auth、通用客户端被拒，只作兜底，
-且不碰固件自己的实例。
+mosquitto 不做 Extras 组件：没装走 opkg 装 mosquitto-nossl
+（mqtt.sh install-broker 或软件包页 opkg 卡），装进账本可卸可升级。
+固件自带本体只兜底：小米 AX3000T 自带 mosquitto 被改过只认自家
+auth、通用客户端被拒（真机实测个例），且不碰固件自己的实例。
 EOF
 }
 lan_ip(){ ip -4 addr show dev br-lan 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2);print $2;exit}'; }
@@ -160,7 +183,8 @@ gen_conf(){ mkdir -p "$CONFIG_DIR"; ip="$(lan_ip)"; [ -n "$ip" ] || ip="${MQTT_B
   } > "$CONF_FILE"; chmod 600 "$CONF_FILE"; }
 do_start(){ is_enabled || { echo "默认关，先 enable。" >&2; return 1; }
   [ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 || { echo "本机没 mosquitto，去软件包 opkg 装 mosquitto-nossl 再开，不装假。" >&2; return 1; }
-  [ -f "$CONFIG_DIR/mqtt.passwd" ] || { echo "先 set user/pass，匿名不开。" >&2; return 1; }
+  accounts_sync_pass
+  [ -s "$CONFIG_DIR/mqtt.passwd" ] || { echo "先加账号（账号列表），匿名不开。" >&2; return 1; }
   if p="$(own_pid)"; then
     mkdir -p "$LOG_DIR" 2>/dev/null; echo "$p" > "$PID_FILE" 2>/dev/null
     state_set last_result running; echo "MQTT 已在跑（pid $p），不重复拉起。"; return 0
@@ -182,24 +206,96 @@ do_stop(){
     echo "MQTT 本来没跑（自己实例不在）。"
   fi
   rm -f "$PID_FILE"; state_set last_result stopped; }
+# 账号列表：配置 mqtt-accounts.conf 每行 用户<TAB>启用1/0<TAB>密码 明文 600
+# （nossl 精简 broker 不支持哈希密码文件，明文条目 600 只存本机）。
+# password_file 只写启用账号；停用保留配置但连不上，启用恢复。
+# 改动后自己实例在跑就重启生效，不碰固件实例。
+PASS_FILE="$CONFIG_DIR/mqtt.passwd"
+ACCOUNTS_FILE="$CONFIG_DIR/mqtt-accounts.conf"
+accounts_migrate(){ # 旧单账号 password_file 迁进列表（全启用），只迁一次
+  [ -f "$ACCOUNTS_FILE" ] && return 0
+  mkdir -p "$CONFIG_DIR"
+  if [ -f "$PASS_FILE" ]; then
+    awk '{i=index($0,":"); if(i>1) printf "%s\t1\t%s\n",substr($0,1,i-1),substr($0,i+1)}' "$PASS_FILE" > "$ACCOUNTS_FILE.tmp.$$"
+  else : > "$ACCOUNTS_FILE.tmp.$$"; fi
+  chmod 600 "$ACCOUNTS_FILE.tmp.$$"; mv "$ACCOUNTS_FILE.tmp.$$" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+}
+accounts_sync_pass(){ # 按启用状态重写 password_file
+  accounts_migrate
+  awk -F'\t' '$2==1{printf "%s:%s\n",$1,$3}' "$ACCOUNTS_FILE" > "$PASS_FILE.tmp.$$"
+  chmod 600 "$PASS_FILE.tmp.$$"; mv "$PASS_FILE.tmp.$$" "$PASS_FILE"; chmod 600 "$PASS_FILE"
+}
+account_names(){ accounts_migrate; cut -f1 "$ACCOUNTS_FILE" 2>/dev/null; }
+account_list(){ accounts_migrate; awk -F'\t' '{printf "%s\t%s\t%d\n",$1,$2,length($3)}' "$ACCOUNTS_FILE"; }
+account_restart(){ accounts_sync_pass; if own_pid >/dev/null 2>&1; then do_stop >/dev/null; do_start >/dev/null && echo "MQTT 已重启生效。"; fi; }
+account_valid(){ case "$1" in ''|*[!A-Za-z0-9_.-]*) echo "用户名只认字母数字 _ . -" >&2; return 2;; esac; }
+account_write(){ # account_write <user> <pass> [enabled]：新增或改密码，保留其他账号与启用状态
+  user="$1"; pass="$2"; account_valid "$user" || return 2
+  [ -n "$pass" ] || { echo "密码不能为空（留空不改走 account-set）。" >&2; return 2; }
+  accounts_migrate
+  en="${3:-$(awk -F'\t' -v u="$user" '$1==u{print $2;exit}' "$ACCOUNTS_FILE")}"; [ -n "$en" ] || en=1
+  tmp="$ACCOUNTS_FILE.tmp.$$"
+  awk -F'\t' -v u="$user" '$1!=u' "$ACCOUNTS_FILE" > "$tmp"
+  printf '%s\t%s\t%s\n' "$user" "$en" "$pass" >> "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+}
+account_set(){ # account_set <旧名> <新名> [密码留空不改]
+  old="$1"; new="$2"; pass="${3:-}"; account_valid "$new" || return 2
+  accounts_migrate
+  line="$(awk -F'\t' -v u="$old" '$1==u{print;exit}' "$ACCOUNTS_FILE")"
+  [ -n "$line" ] || { echo "没这个账号：$old" >&2; return 1; }
+  if [ "$new" != "$old" ] && account_names | grep -qx "$new"; then echo "已有账号：$new" >&2; return 1; fi
+  en="$(printf '%s' "$line" | cut -f2)"; oldpass="$(printf '%s' "$line" | cut -f3-)"
+  # 密码口径：全星号（位数=实际密码长度显示）是不改，删成真空是真清空并停用
+  case "$pass" in *[!*]*) ;; *) [ -n "$pass" ] && pass="$oldpass" ;; esac
+  if [ "$pass" = "$oldpass" ]; then :
+  elif [ -z "$pass" ]; then pass=""; en=0; fi
+  tmp="$ACCOUNTS_FILE.tmp.$$"
+  awk -F'\t' -v u="$old" '$1!=u' "$ACCOUNTS_FILE" > "$tmp"
+  printf '%s\t%s\t%s\n' "$new" "$en" "$pass" >> "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+}
+account_toggle(){ # account_toggle <user> <1|0>
+  accounts_migrate
+  account_names | grep -qx "$1" || { echo "没这个账号：$1" >&2; return 1; }
+  tmp="$ACCOUNTS_FILE.tmp.$$"
+  awk -F'\t' -v u="$1" -v e="$2" 'BEGIN{OFS="\t"} $1==u{$2=e} {print}' "$ACCOUNTS_FILE" > "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+}
+account_delete(){ # account_delete <user> [--confirm-empty]
+  user="$1"; accounts_migrate
+  account_names | grep -qx "$user" || { echo "没这个账号：$user" >&2; return 1; }
+  n="$(account_names | grep -c .)"
+  if [ "$n" -le 1 ] && [ "${2:-}" != "--confirm-empty" ]; then
+    echo "need-confirm=empty-account 这是最后一个账号，删掉就没账号能连了。确认加 --confirm-empty。" >&2; return 4
+  fi
+  tmp="$ACCOUNTS_FILE.tmp.$$"
+  awk -F'\t' -v u="$user" '$1!=u' "$ACCOUNTS_FILE" > "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+}
+
 case "${1:-status}" in
-  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)";;
+  status) base_status; echo "running=$(own_pid >/dev/null 2>&1 && echo 1 || echo 0)"; echo "mosquitto=$([ -x "$MOSQUITTO_BIN" ] || command -v "$MOSQUITTO_BIN" >/dev/null 2>&1 && echo present || echo missing)"; echo "bin=$MOSQUITTO_BIN"; echo "bin_source=$(bin_source)"; echo "system_bin=$(command -v mosquitto 2>/dev/null)"; echo "port=$(cfg_get port 1883)"; echo "user=$(cfg_get user '')"; echo "pass_set=$([ -f "$CONFIG_DIR/mqtt.passwd" ] && echo 1 || echo 0)"; echo "accounts=$(account_names | wc -l | tr -d ' ')";;
   enable) base_cmd enable;;
   disable) base_cmd disable; do_stop;;
   set) case "${2:-}" in
     port) cfg_set port "${3:-1883}"; echo ok;;
     user) cfg_set user "${3:-}"; echo "用户名已设，再 set pass。";;
-    pass) if [ -z "${3:-}" ]; then rm -f "$CONFIG_DIR/mqtt.passwd"; echo "密码已清空（哈希文件已删，启动前须重设）。"; exit 0; fi
-      user="$(cfg_get user '')"; [ -n "$user" ] || { echo "先 set user" >&2; exit 1; }
-      mkdir -p "$CONFIG_DIR"
-      # 密码文件明文条目 600：nossl 精简 broker 不支持哈希密码文件
-      # （真机实测哈希条目一律拒绝），明文只存本机 600 不回显不入仓。
-      # 改账号/密码后要 stop 再 start 才生效。
-      printf '%s:%s\n' "$user" "${3:-}" > "$CONFIG_DIR/mqtt.passwd.tmp.$$" \
-        && chmod 600 "$CONFIG_DIR/mqtt.passwd.tmp.$$" \
-        && mv "$CONFIG_DIR/mqtt.passwd.tmp.$$" "$CONFIG_DIR/mqtt.passwd" \
-        && chmod 600 "$CONFIG_DIR/mqtt.passwd" && echo "密码已设（不回显，重启 MQTT 生效）。";;
+    pass) user="$(cfg_get user '')"; [ -n "$user" ] || { echo "先 set user" >&2; exit 1; }
+      if [ -z "${3:-}" ]; then account_delete "$user" --confirm-empty && echo "该账号已删（其他账号保留）。"; account_restart; exit 0; fi
+      account_write "$user" "${3:-}" && echo "密码已设（不回显，其他账号保留）。" && account_restart;;
     *) echo "set 只认 port/user/pass" >&2; exit 2;; esac;;
+  accounts) account_list ;;
+  account-add) account_write "${2:?用法: account-add <用户> <密码>}" "${3:?用法: account-add <用户> <密码>}" && echo "账号已加：$2" && account_restart ;;
+  account-set) # account-set <旧名> <新名> [密码留空不改]
+    account_set "${2:?用法: account-set <旧名> <新名> [密码]}" "${3:?用法: account-set <旧名> <新名> [密码]}" "${4:-}" && echo "账号已改：$3" && account_restart ;;
+  account-enable) account_toggle "${2:?用法: account-enable <用户>}" 1 && echo "账号已启用：$2" && account_restart ;;
+  account-disable) account_toggle "${2:?用法: account-disable <用户>}" 0 && echo "账号已停用（保留配置，连不上）：$2" && account_restart ;;
+  account-del) account_delete "${2:?用法: account-del <用户> [--confirm-empty]}" "${3:-}" && echo "账号已删：$2" && account_restart ;;
+  install-broker) # 走 opkg 装 mosquitto-nossl 进 data 根账本
+    opkg_sh="$(dirname "$0")/../opkg/opkg.sh"
+    [ -f "$opkg_sh" ] || { echo "找不到 opkg 工具，先在软件包页启用 opkg。" >&2; exit 1; }
+    sh "$opkg_sh" install mosquitto-nossl data --force-builtin ;;
   start) do_start;; stop) do_stop;;
   pub) command -v mosquitto_pub >/dev/null 2>&1 || { echo "没 mosquitto_pub" >&2; exit 1; }
     echo "带账号测试：mosquitto_pub -h <局域网IP> -u $(cfg_get user '<用户>') -P <密码> -t ${2:-test} -m ${3:-hello}";;
