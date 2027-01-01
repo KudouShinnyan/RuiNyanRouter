@@ -291,6 +291,7 @@ check "restore-ssh 恢复" env ROUTER_SSH_DIR="$TMP/data/router-ssh" \
 # --- 网页管理界面：默认关/登录/接口（离线 CGI 直跑）---
 export RUINYAN_ROUTER_CONFIG="$TMP/webconfig"
 export RUINYAN_ROUTER_WEB_STATE="$TMP/webstate"
+export RUINYAN_CRONTAB_FILE="$TMP/crontab-web"
 check "web 示例 status" sh "$ROOT/tools/web-ui/web-ui.sh" status
 check "管理器 web status" sh "$ROOT/ruinyan-router.sh" web status
 if sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then
@@ -306,6 +307,15 @@ grep -q '^192.168.1.1 ruinyan.home # RuiNyanRouter$' "$RUINYAN_ROUTER_CONFIG/hos
 env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1 || true
 grep -q "^password_sha256=$(printf 'ruinyan' | sha256sum | awk '{print $1}')$" "$RUINYAN_ROUTER_CONFIG/web-ui.conf" \
     && ok "web 默认密码 ruinyan" || bad "web 默认密码 ruinyan"
+# api.sh 执行位自愈：手动覆盖丢成 644 后 tick 补回 755，父目录同理
+mkdir -p "$TMP/webheal/www/cgi-bin"
+cp "$ROOT/tools/web-ui/web-ui.sh" "$TMP/webheal/web-ui.sh"
+cp "$ROOT/tools/web-ui/www/cgi-bin/api.sh" "$TMP/webheal/www/cgi-bin/api.sh"
+chmod 644 "$TMP/webheal/www/cgi-bin/api.sh"; chmod 700 "$TMP/webheal/www"
+sh "$TMP/webheal/web-ui.sh" tick
+[ -x "$TMP/webheal/www/cgi-bin/api.sh" ] && ok "web tick 自愈 api.sh 执行位" || bad "web tick 自愈 api.sh 执行位"
+case "$(stat -c %a "$TMP/webheal/www" 2>/dev/null)" in *1|*3|*5|*7) ok "web tick 自愈 www 目录穿越位" ;; *) bad "web tick 自愈 www 目录穿越位" ;; esac
+grep -q 'RuiNyanRouter tool:web-ui' "$RUINYAN_CRONTAB_FILE" && ok "web enable 挂自愈 tick cron" || bad "web enable 挂自愈 tick cron"
 check "web set-password" env WEB_UI_PASSWORD=testpass sh "$ROOT/tools/web-ui/web-ui.sh" set-password
 # 公网地址拒绝绑定
 if env WEB_UI_LAN_IP=8.8.8.8 WEB_UI_TAILNET_IP= sh "$ROOT/tools/web-ui/web-ui.sh" start >/dev/null 2>&1; then

@@ -145,6 +145,7 @@ usage() {
   start           启动（只绑局域网+tailnet，端口默认 $PORT_DEFAULT，
                   被占用自动顺延找空闲端口并明说实际端口）
   stop            停掉
+  tick            cron 用：api.sh 执行位自愈（丢了补 755，没丢静默）
 EOF
 }
 
@@ -187,6 +188,46 @@ ensure_home_host() {
     # 没装 Tailscale 就只展示局域网 IP+域名，不硬凑 tailnet 地址、不提外网
 }
 
+# api.sh 执行位自愈：手动部署覆盖运行中文件会把执行位带成 644，
+# uhttpd CGI 全 403、登录报「连不上路由器接口」。tick 每 5 分钟
+# 检查一次，丢了才补（没丢不写盘不刷日志）；www 父目录同理，
+# uhttpd 降权 nobody 需可穿越。
+other_x() { # other_x <路径>：其他人有执行/穿越位返回 0
+    _m="$(stat -c %a "$1" 2>/dev/null || true)"
+    case "$_m" in ''|*[!0-9]*) [ -x "$1" ]; return ;; esac
+    case "${_m#${_m%?}}" in 1|3|5|7) return 0 ;; *) return 1 ;; esac
+}
+heal_web_perms() {
+    _api="$SELF_DIR/www/cgi-bin/api.sh"
+    if [ -f "$_api" ] && ! other_x "$_api"; then
+        chmod 755 "$_api" 2>/dev/null || true
+    fi
+    for _d in "$SELF_DIR" "$SELF_DIR/www" "$SELF_DIR/www/cgi-bin"; do
+        if [ -d "$_d" ] && ! other_x "$_d"; then
+            chmod a+rx "$_d" 2>/dev/null || true
+        fi
+    done
+}
+CRONTAB_FILE="${RUINYAN_CRONTAB_FILE:-/etc/crontabs/root}"
+cron_tick_sync() { # cron_tick_sync <on|off>：挂/摘自愈 tick 行，只动带标记的行
+    _marker='# RuiNyanRouter tool:web-ui'
+    # 已挂好就不重写 crontab（tick 每 5 分钟跑，防磨闪存）
+    if [ "$1" = "on" ] && [ -f "$CRONTAB_FILE" ] \
+        && grep -qF "sh $SELF_DIR/web-ui.sh tick" "$CRONTAB_FILE" 2>/dev/null; then
+        return 0
+    fi
+    [ -f "$CRONTAB_FILE" ] || [ "$1" = "on" ] || return 0
+    mkdir -p "$(dirname "$CRONTAB_FILE")" 2>/dev/null || return 0
+    [ -f "$CRONTAB_FILE" ] || : > "$CRONTAB_FILE" 2>/dev/null || return 0
+    _tmp="$CRONTAB_FILE.ruinyan-tmp.$$"
+    grep -vF "$_marker" "$CRONTAB_FILE" > "$_tmp" 2>/dev/null || true
+    if [ "$1" = "on" ]; then
+        printf '*/5 * * * * sh %s/web-ui.sh tick >/dev/null 2>&1 %s\n' "$SELF_DIR" "$_marker" >> "$_tmp"
+    fi
+    cat "$_tmp" > "$CRONTAB_FILE" 2>/dev/null || true
+    rm -f "$_tmp"
+}
+
 register_autostart() {
     # UCI firewall include 开机拉起（与 router-ssh 同机制）；wrapper 放
     # 持久 CONFIG_DIR，指向本脚本 boot。没 uci 就明说不假装已自启。
@@ -204,6 +245,7 @@ register_autostart() {
     else
         echo "本机没有 uci：开机自启没登记，重启后手动 web-ui.sh start。" >&2
     fi
+    cron_tick_sync on
 }
 unregister_autostart() {
     if command -v uci >/dev/null 2>&1; then
@@ -211,6 +253,7 @@ unregister_autostart() {
         echo "开机自启已摘（UCI include firewall.ruinyan_web_ui）。"
     fi
     rm -f "$CONFIG_DIR/boot-web-ui.sh"
+    cron_tick_sync off
 }
 
 case "${1:-status}" in
@@ -441,6 +484,7 @@ case "${1:-status}" in
         chmod -R a+rX "$SELF_DIR/www" 2>/dev/null || true
         # a+rX 的大 X 只给已有执行位的文件加，api.sh 若解压成 644 仍跑不了 CGI
         chmod 755 "$SELF_DIR/www/cgi-bin/api.sh" 2>/dev/null || true
+        heal_web_perms
         # uhttpd 不默认认 index.html，显式 -I；busybox httpd 不认 -I
         index_opt=""; [ "$server" = uhttpd ] && index_opt="-I index.html"
         # shellcheck disable=SC2086
@@ -462,6 +506,11 @@ case "${1:-status}" in
         done
         rm -rf "$PID_FILE" "$STATE_DIR/web-ui.port"  # 会话保留，重启网页不踢登录
         echo "已停。"
+        ;;
+    tick)
+        [ "$(cfg_get enabled 1)" = "1" ] || exit 0
+        heal_web_perms
+        cron_tick_sync on
         ;;
     help|-h|--help) usage ;;
     *) echo "未知命令：$1" >&2; usage >&2; exit 2 ;;
