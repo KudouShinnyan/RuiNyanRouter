@@ -12,14 +12,28 @@ ROOT="$DATA_DIR/root"
 INSTALL_DIR="$(cd "$CONFIG_DIR/.." 2>/dev/null && pwd || echo /data/ruinyan-router)"
 # 多根：data(/data) + extra-<分区>(已挂扩展分区) + ram(/tmp)。每包选根，
 # 依赖跨根复用只认各根 usr/lib/opkg/status 账本，不看文件在不在。
-roots_list() { # name<TAB>path
+roots_list() { # name<TAB>path；顺序走全站优先级：data>外接>挂载扩展>ram
     printf 'data\t%s\n' "$ROOT"
-    for d in "$INSTALL_DIR"/extra/*/; do
-        [ -d "$d" ] || continue
-        mp="${d%/}"
-        grep -q " $mp " "${OPKG_MOUNTS_FILE:-/proc/mounts}" 2>/dev/null || continue
-        printf 'extra-%s\t%s\n' "$(basename "$mp")" "$mp/ruinyan-router/opkg-root"
-    done
+    lib="$(dirname "$0")/../lib/storage-priority.sh"
+    [ -n "${OPKG_MOUNTS_FILE:-}" ] && MOUNTS_FILE="$OPKG_MOUNTS_FILE"
+    if [ -f "$lib" ]; then
+        . "$lib"
+        RUINYAN_INSTALL_DIR="$INSTALL_DIR" sp_external_mounts | while IFS="$(printf '\t')" read -r ekind dev mp; do
+            [ -d "$mp" ] || continue
+            rn="external-$(basename "$mp" | tr -cd 'A-Za-z0-9_-')"
+            printf '%s\t%s\n' "$rn" "$mp/ruinyan-router/opkg-root"
+        done
+        RUINYAN_INSTALL_DIR="$INSTALL_DIR" sp_extra_mounts | while IFS="$(printf '\t')" read -r name mp; do
+            printf 'extra-%s\t%s\n' "$name" "$mp/ruinyan-router/opkg-root"
+        done
+    else
+        for d in "$INSTALL_DIR"/extra/*/; do
+            [ -d "$d" ] || continue
+            mp="${d%/}"
+            grep -q " $mp " "${OPKG_MOUNTS_FILE:-/proc/mounts}" 2>/dev/null || continue
+            printf 'extra-%s\t%s\n' "$(basename "$mp")" "$mp/ruinyan-router/opkg-root"
+        done
+    fi
     printf 'ram\t%s\n' "${OPKG_RAM_ROOT:-/tmp/ruinyan-opkg-root}"
 }
 root_path() { roots_list | awk -F '\t' -v n="$1" '$1==n{print $2;exit}'; }

@@ -101,26 +101,34 @@ case "$cmd" in
    echo "data_root=$DATA_ROOT"; echo "extra_base=$EXTRA_BASE" ;;
  enable) kv_set "$CONF" enabled 1; echo "文件管理器已启用。" ;;
  disable) kv_set "$CONF" enabled 0; echo "文件管理器已关闭。" ;;
- roots) # TSV: label path kind writable unlocked
+ roots) # TSV: label path kind writable unlocked avail_kb；顺序全站优先级
    if [ -n "$LEGACY_ROOTS" ]; then
-     for r in $LEGACY_ROOTS; do printf '%s\t%s\tdata\t1\t0\n' "$r" "$(canon "$r")"; done
+     for r in $LEGACY_ROOTS; do printf '%s\t%s\tdata\t1\t0\t\n' "$r" "$(canon "$r")"; done
    else
-     printf '/data\t%s\tdata\t1\t0\n' "$(canon "$DATA_ROOT")"
+     lib="$SELF_DIR/../lib/storage-priority.sh"
+     if [ -f "$lib" ]; then . "$lib"; fi
+     printf '/data\t%s\tdata\t1\t0\t%s\n' "$(canon "$DATA_ROOT")" "$(command -v sp_avail_kb >/dev/null && sp_avail_kb "$DATA_ROOT")"
+     # 外接设备（已挂载 SD/USB）
+     if command -v sp_external_mounts >/dev/null; then
+       sp_external_mounts | while IFS="$(printf '\t')" read -r ekind dev mp; do
+         [ -d "$mp" ] && printf '外接 %s %s\t%s\tdata\t1\t0\t%s\n' "$dev" "$mp" "$mp" "$(sp_avail_kb "$mp")"
+       done
+     fi
+     # 咱们挂载的扩展分区
      eb="$(canon "$EXTRA_BASE")"
      if [ -d "$eb" ]; then
        for d in "$eb"/*; do
          [ -d "$d" ] || continue
          part="$(basename "$d")"
-         # 只列真挂载的扩展分区（挂载点在 /proc/mounts 且非 tmpfs），
-         # 没挂的空目录不冒充；测试可用 FILE_MANAGER_EXTRA_ANY=1 放行
          if [ "${FILE_MANAGER_EXTRA_ANY:-}" != "1" ]; then
            awk -v p="$d" '$2==p && $3!="tmpfs" && $3!="ramfs" {f=1} END{exit !f}' "${MOUNTS_FILE:-/proc/mounts}" 2>/dev/null || continue
          fi
          u=0; unlocked "$part" && u=1
-         printf '扩展分区 %s\t%s\textra\t%s\t%s\n' "$part" "$d" "$u" "$u"
+         printf '扩展分区 %s\t%s\textra\t%s\t%s\t%s\n' "$part" "$d" "$u" "$u" "$(command -v sp_avail_kb >/dev/null && sp_avail_kb "$d")"
        done
      fi
-     for r in /tmp /mnt /media /usb /run/media; do [ -d "$r" ] && printf '%s\t%s\tdata\t1\t0\n' "$r" "$r"; done
+     for r in /mnt /media /usb /run/media; do [ -d "$r" ] && printf '%s\t%s\tdata\t1\t0\t\n' "$r" "$r"; done
+     printf '/tmp (RAM)\t/tmp\tdata\t1\t0\t%s\n' "$(command -v sp_avail_kb >/dev/null && sp_avail_kb /tmp)"
    fi ;;
  list) p="$(check_path "${1:-$DATA_ROOT}")" || exit 1; [ -d "$p" ] || { echo "不是目录：$p" >&2; exit 1; }
    c="$(classify "$p")"

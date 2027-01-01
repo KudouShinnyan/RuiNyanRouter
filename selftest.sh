@@ -2447,6 +2447,49 @@ printf 'gost\tv0.2.0\t2097152\n' > "$EX_T/state/extras-releases.tsv"
 extras_run status > "$EX_T/ver5.txt"
 grep -q 'latest_gost=v0.2.0' "$EX_T/ver5.txt" && grep -q 'versions_gost=v0.2.0|2048||1' "$EX_T/ver5.txt" \
   && ok "旧缓存格式兼容（单行最新版）" || bad "旧缓存格式兼容"
+
+# 软件包单安装按钮+弹窗分区列表：外面只一个「安装」，装到下拉按
+# 持久化>外接>挂载扩展>RAM 排序带可用空间，没挂不露
+mkdir -p "$EX_T/mnt-usb"
+printf '/dev/sda1 %s vfat rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n' "$EX_T/mnt-usb" > "$EX_T/mounts"
+# 外接挂载点须在 /mnt 等前缀下才认，测试用 bind 假路径改 MOUNTS 内容指向真实 tmp 目录时
+# 前缀不符会被过滤；这里直接验排序函数输出结构与前端接线，外接真机只读验
+MOUNTS_FILE="$EX_T/mounts" extras_run status > "$EX_T/targets.txt"
+grep -q '^target_0=flash|flash|/data|[0-9]' "$EX_T/targets.txt" \
+  && grep -q '^target_[0-9]=ram|ram|RAM|[0-9]' "$EX_T/targets.txt" \
+  && [ "$(grep -c '^target_' "$EX_T/targets.txt")" -ge 2 ] \
+  && grep -q 'dict.pkgInstall' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'data-mode="flash"' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'data-mode="extra"' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q 'data-mode="ram"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkgTargetLabel' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q '"pkgTargetRam"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"pkgTargetRam"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"pkgTargetRam"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && grep -q 'external:/mnt/' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
+  && ok "软件包单安装按钮+分区下拉排序带空间" || bad "软件包单安装按钮+分区下拉"
+
+
+# 全站存放优先级一致：持久化>SD>USB>其他外接>挂载扩展>RAM，共用 lib 一份
+SP_T="$(mktemp -d)"; mkdir -p "$SP_T/root/extra/data" "$SP_T/sys/sdb" "$SP_T/usb1/sdb"
+ln -s "$SP_T/usb1/sdb" "$SP_T/sys/sdb/device"
+printf '/dev/sdb1 /media vfat rw 0 0\n/dev/mmcblk0p1 /mnt vfat rw 0 0\nubi1:cfg %s/extra/data ubifs rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n' "$SP_T/root" > "$SP_T/mounts"
+sp_kinds="$(MOUNTS_FILE="$SP_T/mounts" SYS_BLOCK_DIR="$SP_T/sys" RUINYAN_INSTALL_DIR="$SP_T/root" sh -c '. "$1/tools/lib/storage-priority.sh"; sp_targets' _ "$ROOT" | cut -f1 | tr '\n' ' ')"
+opkg_kinds="$(MOUNTS_FILE="$SP_T/mounts" SYS_BLOCK_DIR="$SP_T/sys" RUINYAN_INSTALL_DIR="$SP_T/root" RUINYAN_ROUTER_CONFIG="$SP_T/root/config" sh "$ROOT/tools/opkg/opkg.sh" roots | cut -f1 | tr '\n' ' ')"
+extras_kinds="$(MOUNTS_FILE="$SP_T/mounts" SYS_BLOCK_DIR="$SP_T/sys" RUINYAN_INSTALL_DIR="$SP_T/root" extras_run status | grep '^target_' | cut -d'|' -f2 | tr '\n' ' ')"
+[ "$sp_kinds" = "flash external-sd external-usb extra ram " ] \
+  && [ "$extras_kinds" = "flash external-sd external-usb extra ram " ] \
+  && [ "$opkg_kinds" = "data external-mnt external-media extra-data ram " ] \
+  && grep -q 'storage-priority.sh' "$ROOT/tools/extras/extras.sh" \
+  && grep -q 'storage-priority.sh' "$ROOT/tools/opkg/opkg.sh" \
+  && grep -q 'storage-priority.sh' "$ROOT/tools/file-manager/file-manager.sh" \
+  && grep -q '"pkgTargetSd"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"pkgTargetUsb"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q 'pkgSpaceShort' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'refreshModes' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "全站存放优先级一致(持久化>SD>USB>其他>扩展>RAM)" || bad "全站存放优先级 sp=[$sp_kinds] extras=[$extras_kinds] opkg=[$opkg_kinds]"
+rm -rf "$SP_T"
+
 extras_run status > "$EX_T/lang.txt"
 [ "$(grep -c '^lang_[a-z0-9-]*=.' "$EX_T/lang.txt")" = 38 ] \
   && grep -q '^lang_syncthing=Go$' "$EX_T/lang.txt" \
@@ -2732,7 +2775,7 @@ printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tinuse\t/data\tubi' \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'data-pkg-version' "$ROOT/tools/web-ui/www/index.html" \
-  && grep -q 'data-mode="extra"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'pkgTargetExtra' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'bindToolOps(document.getElementById("status-cards"))' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extraMountFormatConfirm' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'extraUsageUnknown' "$ROOT/tools/web-ui/www/lang/en.json" \

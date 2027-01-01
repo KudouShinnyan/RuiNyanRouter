@@ -389,7 +389,7 @@ do_install() { comp="${1:-}"; shift 2>/dev/null || true
     # 切换模式清理旧位置（旧目录在已知根下才删，不乱删）
     old_dir="$(cfg_get "dir_$comp" '')"
     if [ -n "$old_dir" ] && [ "$old_dir" != "$dest" ]; then
-        case "$old_dir" in "$EXTRAS_DIR"/*|/tmp/extras/*|*/extra/*/extras/*) rm -rf "$old_dir" ;; esac
+        case "$old_dir" in "$EXTRAS_DIR"/*|/tmp/extras/*|*/extra/*/extras/*|*/ruinyan-router/extras/*) rm -rf "$old_dir" ;; esac
     fi
     cfg_set "installed_$comp" "$ver"
     cfg_set "mode_$comp" "$to"
@@ -531,9 +531,23 @@ do_use() { action="$1"; comp="${2:-}"
     esac
 }
 
+# 可安装位置清单（UI 装到下拉）：排序/探测走全站共用
+# tools/lib/storage-priority.sh（持久化>外接>挂载扩展>RAM），这里只映射 mode。
+print_install_targets() {
+    lib="$(dirname "$0")/../lib/storage-priority.sh"
+    [ -f "$lib" ] || { printf 'target_0=flash|flash|/data|\ntarget_1=ram|ram|RAM|\n'; return; }
+    . "$lib"
+    sp_targets | awk -F'\t' '{
+        if($1=="flash")mode="flash";
+        else if($1~/^external/)mode="external:"$3"/ruinyan-router/extras";
+        else if($1=="extra")mode="extra:"$2;
+        else mode="ram";
+        printf "target_%d=%s|%s|%s|%s\n", NR-1, mode, $1, $2, $4 }'
+}
+
 case "${1:-status}" in
     status) echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"; echo "lang_tailscale=$(comp_lang tailscale)"; echo "bin_tailscale=tailscale"
-        echo "extras_dir=$EXTRAS_DIR"; echo "arch=$(arch)"
+        echo "extras_dir=$EXTRAS_DIR"; echo "arch=$(arch)"; print_install_targets
         for c in $COMPONENTS; do
             v="$(cfg_get "installed_$c" '')"
             if [ -n "$v" ]; then

@@ -297,9 +297,15 @@ case "$cmd" in
       esac
     done
     exit $rc ;;
-  set-target) # set-target backup|log|files <data|分区名>
-    case "${1:-}" in backup|log|files) ;; *) echo "用法: set-target backup|log|files <data|分区名>" >&2; exit 2 ;; esac
+  set-target) # set-target backup|log|files <data|external:<挂载点>|分区名>（优先级 data>外接>扩展）
+    case "${1:-}" in backup|log|files) ;; *) echo "用法: set-target backup|log|files <data|external:<挂载点>|分区名>" >&2; exit 2 ;; esac
     if [ "${2:-}" = "data" ]; then cfg_set "target_$1" data; echo "$1 存 /data（默认）。"
+    elif case "${2:-}" in external:/mnt/*|external:/media/*|external:/usb/*|external:/run/media/*) true;; *) false;; esac; then
+      case "$2" in *..*) echo "外接路径不合法：$2" >&2; exit 2 ;; esac
+      cfg_set "target_$1" "$2"
+      mp="${2#external:}"
+      if [ -d "$mp" ]; then echo "$1 存外接 $mp/ruinyan-router/$1。"
+      else echo "$1 已设为外接 $mp，但它还没挂：没挂时先存 /data 不丢。" >&2; fi
     else
       valid_name "${2:-}" || { echo "分区名不合法：${2:-}" >&2; exit 2; }
       cfg_set "target_$1" "$2"
@@ -308,7 +314,10 @@ case "$cmd" in
     fi ;;
   target-dir) # target-dir backup|log|files -> 实际目录（没挂回退空，调用方用默认）
     t="$(cfg_get "target_${1:-}" data)"
-    if [ "$t" != "data" ] && is_our_mounted "$t"; then
+    case "$t" in external:*)
+      mp="${t#external:}"; if [ -d "$mp" ]; then d="$mp/ruinyan-router/${1:-}"; mkdir -p "$d" 2>/dev/null; printf '%s\n' "$d"; fi ;;
+    esac
+    if [ "$t" != "data" ] && case "$t" in external:*) false;; *) true;; esac && is_our_mounted "$t"; then
       d="$(our_mountpoint "$t")/${1:-}"; mkdir -p "$d" 2>/dev/null; printf '%s\n' "$d"
     fi ;;
   help|-h|--help)

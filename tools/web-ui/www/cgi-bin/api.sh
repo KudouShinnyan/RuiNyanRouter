@@ -787,9 +787,13 @@ usb_storage_json() { # 外接存储精准检测：SD/USB 块设备已挂载的�
       $2=="/" || $2=="/data" || $2 ~ /^\/data\/ruinyan-router\/extra\// {next}
       ($1 ~ /^\/dev\/sd[a-z]/) || ($1 ~ /^\/dev\/mmcblk[0-9]/ && $2 ~ /^\/(mnt|media|usb|run\/media)(\/|$)/) || ($2 ~ /^\/(mnt|media|usb|run\/media)\// && $1 ~ /^\/dev\//) {
         if (!seen[$2]++) print $1, $2, $3 }' "$MOUNTS_FILE" 2>/dev/null | while read -r _dev _mp _fs; do
-        "${DF_BIN:-df}" -k "$_mp" 2>/dev/null | awk -v dev="$_dev" -v mp="$_mp" -v fs="$_fs" 'NR==2{
-            printf "{\"device\":\"%s\",\"mount\":\"%s\",\"fstype\":\"%s\",\"total_kb\":%s,\"used_kb\":%s,\"avail_kb\":%s}\n",
-            dev, mp, fs, $2, $3, $4}'
+        _kind=external-other
+        case "$(basename "$_dev")" in mmcblk*) _kind=external-sd ;;
+          *) _real="$(readlink -f "/sys/class/block/$(basename "$_dev")/device" 2>/dev/null)"
+             case "$_real" in */usb*|*usb[0-9]*) _kind=external-usb ;; esac ;; esac
+        "${DF_BIN:-df}" -k "$_mp" 2>/dev/null | awk -v dev="$_dev" -v mp="$_mp" -v fs="$_fs" -v kind="$_kind" 'NR==2{
+            printf "{\"device\":\"%s\",\"mount\":\"%s\",\"fstype\":\"%s\",\"kind\":\"%s\",\"total_kb\":%s,\"used_kb\":%s,\"avail_kb\":%s}\n",
+            dev, mp, fs, kind, $2, $3, $4}'
     done | awk '{printf "%s%s", (NR>1?",":""), $0}'
 }
 external_storage_json() { usb_storage_json; }
@@ -1355,7 +1359,7 @@ case "$action" in
                     single-proxy:remove-node) set -- remove-node --confirm ;;
                     single-proxy:start) set -- start --confirm ;;
                     extras:enable|extras:disable|extras:list|extras:check-updates) set -- "$top" ;;
-                    extras:install) case "$a2" in ram) _mode=ram ;; extra|extra:*) _mode="$a2" ;; *) _mode=flash ;; esac
+                    extras:install) case "$a2" in ram) _mode=ram ;; extra) _mode=extra ;; extra:[A-Za-z0-9_-]*) _mode="$a2" ;; external:/mnt/*/ruinyan-router/extras|external:/media/*/ruinyan-router/extras|external:/usb/*/ruinyan-router/extras|external:/run/media/*/ruinyan-router/extras) case "$a2" in *..*) _mode=flash ;; *) _mode="$a2" ;; esac ;; *) _mode=flash ;; esac
                         # arg3=指定版本（选版本对话框/更新按钮带），空=最新版；版本格式 extras.sh 校验
                         if [ -n "$a3" ]; then set -- install "$a1" --confirm --mode "$_mode" --version "$a3"
                         else set -- install "$a1" --confirm --mode "$_mode"; fi ;;
