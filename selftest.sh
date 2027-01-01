@@ -3013,7 +3013,7 @@ mkdir -p "$PU_R/usr/bin" "$PU_R/etc/config" "$PU_R/etc/init.d" "$PU_R/usr/lib/op
 printf '#!/bin/sh\ncase "$1" in --help) printf "Usage: faketool <command>\\nCommands:\\n  start  Start it\\n  status  Show status\\n";; start) echo started;; --version) echo faketool-1.0;; *) echo "ran $*";; esac\n' > "$PU_R/usr/bin/faketool"; chmod +x "$PU_R/usr/bin/faketool"
 printf "config fakepkg 'main'\n\toption port '18099'\n" > "$PU_R/etc/config/fakepkg"
 printf '#!/bin/sh /etc/rc.common\nSTART=50\nUSE_PROCD=1\nstart_service(){ procd_open_instance; procd_set_param command /usr/bin/faketool start; procd_close_instance; }\n' > "$PU_R/etc/init.d/fakepkg"
-printf '/usr/bin/faketool\n/etc/config/fakepkg\n/etc/init.d/fakepkg\n/www/index.html\n/etc/crontabs/fakepkg\n' > "$PU_R/usr/lib/opkg/info/fakepkg.list"
+printf '%s/usr/bin/faketool\n%s/etc/config/fakepkg\n%s/etc/init.d/fakepkg\n%s/www/index.html\n%s/etc/crontabs/fakepkg\n' "$PU_R" "$PU_R" "$PU_R" "$PU_R" "$PU_R" > "$PU_R/usr/lib/opkg/info/fakepkg.list"
 printf 'Package: fakepkg\nVersion: 1.2.3\nStatus: install ok installed\nDescription: Fake pkg\n\n' > "$PU_R/usr/lib/opkg/status"
 printf '*/5 * * * * /usr/bin/faketool status\n' > "$PU_R/etc/crontabs/fakepkg"
 printf '<html>x</html>\n' > "$PU_R/www/index.html"

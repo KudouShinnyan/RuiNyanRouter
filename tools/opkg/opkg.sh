@@ -342,8 +342,13 @@ use_pkg_check() {
     echo "包 $1 没装（独立目录里查不到），先装了再用。" >&2; return 1
 }
 use_list_entries() { # info/<pkg>.list 归一成相对路径，去重保序；无 list（libc 等预置）为空
-    local f; f="$(use_list_file "$1")"; [ -f "$f" ] || return 0
-    sed 's|^\./||; s|^/||; s|/$||' "$f" | awk 'NF && !seen[$0]++'
+    # 真机 opkg offline root 的 .list 写带 $ROOT 前缀的绝对路径，先剥前缀
+    local f root; f="$(use_list_file "$1")"; [ -f "$f" ] || return 0
+    root="${ROOT%/}"
+    awk -v root="$root" '{ line=$0
+        if (root != "" && index(line, root "/") == 1) line=substr(line, length(root)+2)
+        sub(/^\.\//, "", line); sub(/^\//, "", line); sub(/\/$/, "", line)
+        if (line != "" && !seen[line]++) print line }' "$f"
 }
 use_meta_field() { # use_meta_field <pkg> <Version|Description>：status 优先，control 兜底
     local pkg="$1" field="$2" f any val
@@ -412,7 +417,11 @@ use_parse_subs() { # use_parse_subs <命令名> <help文件> -> sub TSV（每命
         function noise(w) { return (w=="options" || w=="option" || w=="commands" || \
             w=="command" || w=="usage" || w=="arguments" || w=="argument" || \
             w=="flags" || w=="flag" || w=="args" || w=="arg" || \
-            w=="parameters" || w=="parameter") }
+            w=="parameters" || w=="parameter" || \
+            w=="is" || w=="are" || w=="was" || w=="were" || w=="be" || \
+            w=="the" || w=="a" || w=="an" || w=="and" || w=="or" || \
+            w=="for" || w=="to" || w=="of" || w=="in" || w=="on" || \
+            w=="at" || w=="by" || w=="with" || w=="from" || w=="as") }
         function add(w,d) {
             sub(/[,;:]$/,"",w)
             if (w !~ /^[a-z][a-z0-9_-]*$/ || noise(w)) return
