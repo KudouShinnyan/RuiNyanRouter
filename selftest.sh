@@ -2786,6 +2786,13 @@ printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tinuse\t/data\tubi' \
   && grep -q 'total_kb' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'extra|extra:\*)' "$ROOT/tools/extras/extras.sh" \
   && ok "扩展空间探测/确认门卫/三档接线" || bad "扩展空间"
+# 开机自动挂：UCI include path 必须是 wrapper 脚本文件、不能带 boot 参数
+# （带参数防火墙当文件名找不到就不执行，真机实锤）；boot 有限重试+持久日志。
+grep -q 'boot-extra-storage.sh' "$ROOT/tools/extra-storage/extra-storage.sh" \
+  && ! grep -q 'ruinyan_extra_storage.path="\$SELF_DIR/extra-storage.sh boot"' "$ROOT/tools/extra-storage/extra-storage.sh" \
+  && grep -q 'extra-storage-boot.log' "$ROOT/tools/extra-storage/extra-storage.sh" \
+  && grep -q 'EXTRA_BOOT_TRIES' "$ROOT/tools/extra-storage/extra-storage.sh" \
+  && ok "扩展空间开机自动挂 wrapper登记/boot重试日志" || bad "扩展空间开机自动挂"
 rm -rf "$ES_T"
 # opkg 撞自带：系统有 curl 就拦（本机没 curl 时跳过判定只查接线）
 grep -q 'force-builtin' "$ROOT/tools/opkg/opkg.sh" \

@@ -249,14 +249,30 @@ do_unmount() { # unmount <name> --confirm
   fi
   echo "$name 已卸载（数据还在分区里，下次挂载还在）。"
 }
+BOOT_LOG="$CONFIG_DIR/extra-storage-boot.log"
+boot_log() { # 持久日志（开机失败事后可查，截断保最近200行）
+  mkdir -p "$CONFIG_DIR" 2>/dev/null
+  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$1" >> "$BOOT_LOG" 2>/dev/null
+  tail -n 200 "$BOOT_LOG" > "$BOOT_LOG.tmp.$$" 2>/dev/null && mv "$BOOT_LOG.tmp.$$" "$BOOT_LOG" 2>/dev/null
+  echo "$1"
+}
 register_boot() { # 有 autostart 分区才登记 UCI include，默认不登记
+  # UCI include 的 path 必须是脚本文件本身，不能带参数：写成
+  # "extra-storage.sh boot" 防火墙会当文件名找、找不到就不执行
+  # （2027-01-01 真机实锤自动挂没生效）。与 web-ui/autostart 同口径
+  # 用 wrapper 脚本转调 boot。
   any=0
   for k in $(grep -o '^autostart_[^=]*=1' "$CONF" 2>/dev/null); do any=1; done
+  wrapper="$CONFIG_DIR/boot-extra-storage.sh"
   if [ "$any" = 1 ]; then
+    mkdir -p "$CONFIG_DIR" || { echo "开机自动挂登记失败（建不了配置目录），重启后需手动挂。" >&2; return 1; }
+    printf '#!/bin/sh\nexec sh %s/extra-storage.sh boot\n' "$SELF_DIR" > "$wrapper.tmp.$$" \
+        && chmod 700 "$wrapper.tmp.$$" && mv "$wrapper.tmp.$$" "$wrapper" \
+        || { echo "开机自动挂登记失败（写不了 wrapper），重启后需手动挂。" >&2; return 1; }
     if command -v "$UCI_BIN" >/dev/null 2>&1; then
       "$UCI_BIN" set firewall.ruinyan_extra_storage=include >/dev/null 2>&1 \
-        && "$UCI_BIN" set firewall.ruinyan_extra_storage.type=script >/dev/null 2>&1 \
-        && "$UCI_BIN" set firewall.ruinyan_extra_storage.path="$SELF_DIR/extra-storage.sh boot" >/dev/null 2>&1 \
+        && "$UCI_BIN" set firewall.ruinyan_extra_storage.path="$wrapper" >/dev/null 2>&1 \
+        && { "$UCI_BIN" -q delete firewall.ruinyan_extra_storage.type >/dev/null 2>&1 || true; } \
         && "$UCI_BIN" set firewall.ruinyan_extra_storage.enabled=1 >/dev/null 2>&1 \
         && "$UCI_BIN" commit firewall >/dev/null 2>&1 \
         && echo "开机自动挂已登记（UCI include firewall.ruinyan_extra_storage）。" \
@@ -266,8 +282,35 @@ register_boot() { # 有 autostart 分区才登记 UCI include，默认不登记
     fi
   else
     command -v "$UCI_BIN" >/dev/null 2>&1 && { "$UCI_BIN" -q delete firewall.ruinyan_extra_storage >/dev/null 2>&1; "$UCI_BIN" commit firewall >/dev/null 2>&1; }
+    rm -f "$wrapper"
     echo "开机自动挂已关（默认不自动挂）。"
   fi
+}
+do_boot() { # 开机挂已登记 autostart 的分区：有限重试等设备就绪，失败写持久日志
+  tries="${EXTRA_BOOT_TRIES:-5}"; delay="${EXTRA_BOOT_DELAY:-3}"
+  attempt=1
+  while [ "$attempt" -le "$tries" ]; do
+    rc=0; pending=0
+    list="$(probe quick | awk -F'\t' '$7=="1" {print $1"\t"$6}')"
+    if [ -z "$list" ]; then boot_log "boot：无 autostart 登记，什么都不做。"; return 0; fi
+    printf '%s\n' "$list" > "$CONFIG_DIR/.extra-boot-list.$$" 2>/dev/null || printf '%s\n' "$list" > "/tmp/.extra-boot-list.$$"
+    listfile="$CONFIG_DIR/.extra-boot-list.$$"; [ -f "$listfile" ] || listfile="/tmp/.extra-boot-list.$$"
+    while IFS="$(printf '\t')" read -r name content; do
+      [ -n "$name" ] || continue
+      case "$content" in
+        mounted) boot_log "boot：$name 已挂。" ;;
+        empty|maybe-empty) boot_log "boot：$name 空分区，开机不自动格式化，跳过。" ;;
+        *) if out="$(do_mount "$name" --confirm --confirm-data 2>&1)"; then boot_log "boot：$out"
+           else boot_log "boot：第 $attempt 次挂 $name 失败：$out"; rc=1; pending=1; fi ;;
+      esac
+    done < "$listfile"
+    rm -f "$listfile"
+    [ "$pending" = 0 ] && return 0
+    attempt=$((attempt+1))
+    [ "$attempt" -le "$tries" ] && sleep "$delay"
+  done
+  boot_log "boot：重试 $tries 次仍有分区没挂上，放弃（不无限循环），手动 extra-storage.sh boot 可再试。"
+  return 1
 }
 cmd="${1:-status}"; shift 2>/dev/null || true
 case "$cmd" in
@@ -287,16 +330,7 @@ case "$cmd" in
       off) cfg_set "autostart_$name" 0; echo "$name 开机自动挂：关"; register_boot ;;
       *) echo "用法: autostart <分区> on|off" >&2; exit 2 ;;
     esac ;;
-  boot) # 开机挂已登记 autostart 的分区（默认无登记=什么都不做）
-    rc=0
-    probe quick | awk -F'\t' '$7=="1" {print $1"\t"$6}' | while IFS="$(printf '\t')" read -r name content; do
-      case "$content" in
-        mounted) echo "$name 已挂。" ;;
-        empty|maybe-empty) echo "$name 空分区，开机不自动格式化，跳过。" ;;
-        *) do_mount "$name" --confirm --confirm-data || rc=1 ;;
-      esac
-    done
-    exit $rc ;;
+  boot) do_boot; exit $? ;;
   set-target) # set-target backup|log|files <data|external:<挂载点>|分区名>（优先级 data>外接>扩展）
     case "${1:-}" in backup|log|files) ;; *) echo "用法: set-target backup|log|files <data|external:<挂载点>|分区名>" >&2; exit 2 ;; esac
     if [ "${2:-}" = "data" ]; then cfg_set "target_$1" data; echo "$1 存 /data（默认）。"
