@@ -83,15 +83,20 @@
 | [米哈游助手（自动兑换+签到）](tools/genshin-helper/README.md) | 等四张卡（原神/星铁/绝区零/崩坏三，排寒霜/无尽前面）共用 Extras 组件 mihoyo-helper 二进制：巡查内置官方源、自定义渠道试拉判支持、cookie 登记/邮件登记（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板）、手动兑/每日签到（共用登记cookie，签到定时默认关）/最近结果、定时巡查新码自动兑，通知走提醒通道；cookie 本机600不入仓 |
 | [寒霜/无尽自动兑换](tools/wos-redeem/README.md) | + [`tools/wjdr-redeem/`](tools/wjdr-redeem/) 两张卡共用 Extras 组件 wos-redeem 二进制：渠道增减（自定义源试拉判支持）、登记/手动兑/每日签到（共用登记cookie，签到定时默认关）/最近结果、定时巡查新码自动兑、邮件登记扫信（主题「自动兑换登记」，卡里一键 mailto 模板/复制模板），通知走 notify.conf；凭证本机600不入仓 |
 
-## 灵感来源
+## 参考来源（灵感来源）
 
-| 项目 | 说明 |
+<details>
+<summary>点开看参考来源</summary>
+
+只参考形态与思路，不搬运代码；实现均为本仓自写。
+
+| 来源 | 参考的形态/思路 |
 |---|---|
-| [Yumeyo23/NetInfoCheckerX](https://github.com/Yumeyo23/NetInfoCheckerX) | 网络诊断（net-diag）灵感，作者已允许复刻 |
-| OpenWrt / LuCI | 包管理与服务启停的交互参考 |
-| Padavan / 梅林 | 持久目录与开机脚本的兼容参考 |
-| 极路由插件 | 本地工具商店与按需装卸的形态参考 |
-| 米家路由器 | 设备列表与常用设置的对照参考 |
+| [Yumeyo23/NetInfoCheckerX](https://github.com/Yumeyo23/NetInfoCheckerX) | 网络诊断（net-diag）功能，作者已允许复刻 |
+| OpenWrt / LuCI | opkg 包管理、服务启停与自启登记 |
+| 小米 / 米家路由器 | 设备列表对照、官方界面已有的不复刻 |
+
+</details>
 
 ## 快速开始
 

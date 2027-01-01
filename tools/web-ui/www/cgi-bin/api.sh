@@ -1446,7 +1446,10 @@ case "$action" in
                     opkg:enable|opkg:disable|opkg:list-installed|opkg:list-installed-detail) set -- "$top" ;;
                     opkg:update) set -- update "$a1" ;;
                     opkg:search) set -- search "$a1" ;;
-                    opkg:info|opkg:compat|opkg:install|opkg:remove|opkg:upgrade) set -- "$top" "$a1" ;;
+                    opkg:info|opkg:compat|opkg:install|opkg:upgrade) set -- "$top" "$a1" ;;
+                    opkg:remove) set -- remove "$a1" "$a2" "$a3" ;;
+                    opkg:orphans) set -- orphans ;;
+                    opkg:orphans-clean) set -- orphans-clean --confirm ;;
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list|shell-shortcuts:alias-list|shell-shortcuts:regen) set -- "$top" ;;
                     shell-shortcuts:alias-add) set -- alias-add "$a1" "$a2" ;;
                     shell-shortcuts:alias-remove) set -- alias-remove "$a1" ;;

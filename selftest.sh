@@ -2701,6 +2701,9 @@ rm -rf "$ES_T"
 grep -q 'force-builtin' "$ROOT/tools/opkg/opkg.sh" \
   && grep -q '系统自带已有' "$ROOT/tools/opkg/opkg.sh" \
   && ok "opkg 撞自带命令拦下接线" || bad "opkg 撞自带"
+grep -q 'orphans-clean' "$ROOT/tools/opkg/opkg.sh" \
+  && grep -q 'opkgOrphansClean' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "opkg 孤儿依赖清理入口" || bad "opkg 孤儿依赖"
 python3 - "$ROOT/tools/web-ui/www/index.html" <<'PYEOF' && ok "提醒默认折叠/关于到底/各页重排" || bad "折叠排序"
 import sys
 s=open(sys.argv[1]).read()

@@ -1160,5 +1160,13 @@
  "wolListSaved": "Wake list",
  "wolMacPrompt": "MAC address:",
  "wolNamePrompt": "Device name:",
- "wolRemoveSaved": "Remove wake device"
+ "wolRemoveSaved": "Remove wake device",
+ "opkgOrphans": "Orphan dependencies",
+ "opkgOrphansClean": "Clean orphans",
+ "opkgRemoveTitle": "Remove {pkg}?",
+ "opkgRemoveAutoremove": "Also remove orphan dependencies",
+ "opkgRemovePurge": "Purge config files (conffiles)",
+ "opkgRemoveKeepHint": "Config is kept by default; only purged if checked.",
+ "opkgRemoveConfirm": "Remove",
+ "opkgRemoveCancel": "Cancel"
 }

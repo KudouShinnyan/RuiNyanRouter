@@ -1154,5 +1154,13 @@
  "wolListSaved": "喚醒列表",
  "wolMacPrompt": "MAC 位址：",
  "wolNamePrompt": "設備名稱：",
- "wolRemoveSaved": "刪除喚醒設備"
+ "wolRemoveSaved": "刪除喚醒設備",
+ "opkgOrphans": "孤兒依賴",
+ "opkgOrphansClean": "清理孤兒依賴",
+ "opkgRemoveTitle": "卸載 {pkg}？",
+ "opkgRemoveAutoremove": "同時清理孤兒依賴",
+ "opkgRemovePurge": "清空設定（conffiles）",
+ "opkgRemoveKeepHint": "預設保留設定，勾了才清。",
+ "opkgRemoveConfirm": "確認卸載",
+ "opkgRemoveCancel": "取消"
 }

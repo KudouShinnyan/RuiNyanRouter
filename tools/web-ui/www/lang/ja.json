@@ -1154,5 +1154,13 @@
  "wolListSaved": "Wake一覧",
  "wolMacPrompt": "MACアドレス：",
  "wolNamePrompt": "デバイス名：",
- "wolRemoveSaved": "Wakeデバイス削除"
+ "wolRemoveSaved": "Wakeデバイス削除",
+ "opkgOrphans": "孤立した依存関係",
+ "opkgOrphansClean": "孤立依存を掃除",
+ "opkgRemoveTitle": "{pkg} を削除？",
+ "opkgRemoveAutoremove": "孤立依存も掃除",
+ "opkgRemovePurge": "設定を消去（conffiles）",
+ "opkgRemoveKeepHint": "既定では設定を保持、チェック時のみ消去。",
+ "opkgRemoveConfirm": "削除",
+ "opkgRemoveCancel": "キャンセル"
 }

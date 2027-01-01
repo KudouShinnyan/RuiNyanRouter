@@ -805,6 +805,47 @@ use_log() {
     return 0
 }
 
+# 孤儿依赖：Auto-Installed 且不被任何手动包(传递)依赖的包。
+# 没标 Auto-Installed 的一律当手动装的根，不误删；libc 等预置/系统包保护。
+orphan_list() {
+    st="$ROOT/usr/lib/opkg/status"; [ -f "$st" ] || return 0
+    awk '
+      function flush(){ if(pkg!=""){n++; name[n]=pkg; dep[pkg]=deps; auto[pkg]=isauto; ess[pkg]=isess} pkg="";deps="";isauto=0;isess=0 }
+      /^Package: /{flush(); pkg=$2}
+      /^Depends: /{sub(/^Depends: /,""); deps=$0}
+      /^Auto-Installed: yes/{isauto=1}
+      /^Essential: yes/{isess=1}
+      /^$/{flush()}
+      END{flush();
+        for(i=1;i<=n;i++){p=name[i]; if(!auto[p]||ess[p]||p=="libc") need[p]=1}
+        changed=1; while(changed){changed=0;
+          for(p in need){m=split(dep[p],ds,","); for(j=1;j<=m;j++){d=ds[j];
+            gsub(/^[ \t]+|[ \t]+$/,"",d); sub(/[ \t]*\(.*/,"",d); sub(/\|.*/,"",d);
+            if(d!="" && (d in dep) && !need[d]){need[d]=1; changed=1}}}}
+        for(i=1;i<=n;i++){p=name[i];
+          if(auto[p] && !ess[p] && p!="libc" && !need[p]) print p}}
+    ' "$st"
+}
+orphans_clean() {
+    list="$(orphan_list)"
+    if [ -z "$list" ]; then echo "没有孤儿依赖，不用清理。"; return 0; fi
+    echo "孤儿依赖（自动装的、现在没包依赖它们）："
+    printf '%s\n' "$list"
+    if [ "${1:-}" != "--confirm" ]; then
+        echo "确认清理走：opkg.sh orphans-clean --confirm（网页点「清理孤儿依赖」确认）。系统包/手动装的包不在名单里，不会误删。"
+        return 0
+    fi
+    fail=0
+    for pkg in $list; do
+        case "$pkg" in libc|kernel|busybox|base-files) echo "跳过系统包 $pkg"; continue;; esac
+        [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg"
+        echo "清理 $pkg …"
+        run_opkg remove "$pkg" || fail=1
+    done
+    regen_shortcuts
+    [ "$fail" = 0 ] && echo "孤儿依赖清理完成。" || { echo "有包没清掉，看上面输出。" >&2; return 1; }
+}
+
 case "${1:-status}" in
     status)
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
@@ -857,7 +898,29 @@ case "${1:-status}" in
         c="$(compat "$pkg")"; echo "$c"
         case "$c" in compat=no*) echo "已拦下：这个包本机用不了。" >&2; exit 1 ;; esac
         run_opkg install "$pkg" && { [ -f "$(svc_file "$pkg")" ] && echo "服务包：opkg.sh service enable $pkg 登记开机自启（默认不自启）"; svc_list | head -20; } ;;
-    remove) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; [ -f "$(svc_file "${2:-}")" ] && svc_disable "$2"; run_opkg remove "${2:?用法: remove <包名>}" ;;
+    remove) # remove <包> [--autoremove] [--purge-conffiles] 默认保留配置
+        is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }
+        pkg="${2:?用法: remove <包名> [--autoremove] [--purge-conffiles]}"; shift 2
+        autoremove=0; purge=0
+        for a in "$@"; do case "$a" in
+            "") ;;
+            --autoremove) autoremove=1 ;;
+            --purge-conffiles) purge=1 ;;
+            *) echo "未知参数：$a（--autoremove|--purge-conffiles）" >&2; exit 2 ;;
+        esac; done
+        conffiles=""
+        [ "$purge" = 1 ] && [ -f "$ROOT/usr/lib/opkg/info/$pkg.conffiles" ] && conffiles="$(cat "$ROOT/usr/lib/opkg/info/$pkg.conffiles")"
+        [ -f "$(svc_file "$pkg")" ] && svc_disable "$pkg"
+        if [ "$autoremove" = 1 ]; then run_opkg remove --autoremove "$pkg"; else run_opkg remove "$pkg"; fi || exit 1
+        if [ "$purge" = 1 ]; then
+            printf '%s\n' "$conffiles" | while IFS= read -r cf; do
+                case "$cf" in /etc/*|/usr/etc/*) rm -f "$ROOT$cf" && echo "已清配置 $cf" ;; esac
+            done
+        else echo "配置保留（conffiles 没动）。"; fi
+        regen_shortcuts
+        if [ "$autoremove" != 1 ]; then o="$(orphan_list)"; [ -n "$o" ] && { echo "卸载后有孤儿依赖（自动装的、没包依赖了）："; printf '%s\n' "$o"; echo "确认清理：网页点「清理孤儿依赖」，或 opkg.sh orphans-clean --confirm。"; }; fi ;;
+    orphans) orphan_list ;;
+    orphans-clean) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; orphans_clean "${2:-}" ;;
     upgrade) is_enabled || { echo "opkg 卡没启用。" >&2; exit 1; }; run_opkg upgrade "${2:-}" && regen_shortcuts ;;
     set-release) kv_set "$CONF" release "${2:?用法: set-release <版本如24.10.2>}"; echo "release=$2" ;;
     set-mirror)
@@ -895,5 +958,5 @@ case "${1:-status}" in
             *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
         esac ;;
     boot) svc_boot ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|use-probe <包>|use-conf-get <包> <路径>|use-conf-set <包> <路径> <base64>|use-run <包> <命令> [子命令] [参数]|use-log <包>|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|orphans|orphans-clean [--confirm]|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|use-probe <包>|use-conf-get <包> <路径>|use-conf-set <包> <路径> <base64>|use-run <包> <命令> [子命令] [参数]|use-log <包>|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
 esac

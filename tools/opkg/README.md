@@ -17,3 +17,6 @@ telephony），架构按本机自动映射，可改 release/arch/target。
 解析独立目录 `etc/init.d`，rc.common/procd/uci 用垫片跑（无 procd 守护自动重启），
 enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
 依赖 ubus/netifd/内核模块/systemd 的明说兼容不了。默认不自启。
+
+卸载后自动列孤儿依赖（自动装的、没包依赖的；没标自动装的当手动包、libc 等系统包保护，不误删），网页「孤儿依赖」看名单、「清理孤儿依赖」确认后清；命令行 `opkg.sh orphans` / `opkg.sh orphans-clean --confirm`。
+卸载弹窗两个勾选：同时清理孤儿依赖（`--autoremove`）、清空配置（conffiles，默认保留配置勾了才清）；命令行 `opkg.sh remove <包> [--autoremove] [--purge-conffiles]`。
