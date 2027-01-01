@@ -410,28 +410,33 @@ tool_detail() { # 已启用/手动工具的状态详情（脚本 status，截断
 # 查询），status 与 tools 各调一遍串行就是十几秒空白。结果缓存 120 秒
 # 到 /tmp，两接口共用；tailscale 写操作后清缓存（见 tailscale 分支）。
 CARD_CACHE_DIR="$STATE_DIR/card-cache"
+# 空结果/{} 不是真数据:不落缓存、不覆盖旧真值(曾把网络页卡毒成空白)
+card_json_real() { case "$1" in ''|'{}') return 1;; *'"form"'*|*'"backend_state"'*) return 0;; *) return 1;; esac; }
 card_cached_json() { # $1=缓存名 $2..=命令
     _name="$1"; shift
     _f="$CARD_CACHE_DIR/$_name.json"; _ts="$CARD_CACHE_DIR/$_name.ts"
     _now="$(date +%s 2>/dev/null || echo 0)"
-    if [ -s "$_f" ] && [ -f "$_ts" ]; then
+    if [ -s "$_f" ] && [ -f "$_ts" ] && card_json_real "$(cat "$_f" 2>/dev/null)"; then
         _age=$(( _now - $(cat "$_ts" 2>/dev/null || echo 0) ))
         if [ "$_age" -ge 0 ] && [ "$_age" -lt 120 ]; then cat "$_f"; return 0; fi
         # 120秒~1小时先回旧值、全局单飞后台刷新，下次登录不等卡片那 4 秒
         if [ "$_age" -ge 120 ] && [ "$_age" -lt 3600 ]; then
             if [ -n "${BG_REFRESH_HELD:-}" ]; then
-                _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }
+                _o="$("$@" 2>/dev/null)"; card_json_real "$_o" && { printf '%s' "$_o" > "$_f.tmp.$$" && mv "$_f.tmp.$$" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }
             elif bg_refresh_acquire; then
-                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$("$@" 2>/dev/null)"; [ -n "$_o" ] && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
+                ( exec >/dev/null 2>&1 </dev/null; BG_REFRESH_HELD=1; export BG_REFRESH_HELD; _o="$("$@" 2>/dev/null)"; card_json_real "$_o" && { printf '%s' "$_o" > "$_f.tmp.$$.bg" && mv "$_f.tmp.$$.bg" "$_f"; printf '%s' "$(date +%s)" > "$_ts"; }; bg_refresh_release ) >/dev/null 2>&1 </dev/null &
             fi
             cat "$_f"; return 0
         fi
     fi
     _out="$("$@" 2>/dev/null)"
-    [ -n "$_out" ] || _out='{}'
-    mkdir -p "$CARD_CACHE_DIR" 2>/dev/null
-    printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
-    printf '%s' "$_now" > "$_ts" 2>/dev/null
+    if card_json_real "$_out"; then
+        mkdir -p "$CARD_CACHE_DIR" 2>/dev/null
+        printf '%s' "$_out" > "$_f.tmp.$$" 2>/dev/null && mv "$_f.tmp.$$" "$_f" 2>/dev/null
+        printf '%s' "$_now" > "$_ts" 2>/dev/null
+    else
+        _out='{}'
+    fi
     printf '%s' "$_out"
 }
 card_status_json() { card_cached_json status sh "$CARD" status --json; }
@@ -1083,7 +1088,7 @@ case "$action" in
             tools)
                 _page="$(param page)"
                 case "$_page" in devices|network|proxy|extras|files|tools|config) ;; *) _page=all ;; esac
-                card_json='{"form":"unknown"}'
+                card_json='null'
                 case "$_page" in
                     network|extras|all)
                         # status/usage 并行（旧版串行，冷缓存各约4秒叠加）

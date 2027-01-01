@@ -3318,5 +3318,33 @@ rm -rf "$ND_T"
 # firmware-plus 固件交互地基
 [ -f tools/firmware-plus/firmware-plus.sh ] && grep -q "confirm window" tools/firmware-plus/firmware-plus.sh && grep -q firmware-plus tools/web-ui/www/cgi-bin/api.sh && ok "firmware-plus 回滚/注册表/钩子" || bad "firmware-plus"
 
+
+# Tailscale 合并到网络页:首页无卡/路由器已运行进网络信息/已装无软件包链接/
+# 未装有指引/unknown 占位不覆盖真数据/空结果不落缓存
+[ "$(grep -c '<h3>Tailscale</h3>' tools/web-ui/www/index.html)" = "1" ] \
+  && grep -q 'routerUptime' tools/web-ui/www/index.html \
+  && grep -q '"routerUptime"' tools/web-ui/www/lang/en.json \
+  && grep -q '"routerUptime"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"routerUptime"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q 'tsInstallGuide' tools/web-ui/www/index.html \
+  && grep -q '"tsInstallGuide"' tools/web-ui/www/lang/en.json \
+  && grep -q '"tsInstallGuide"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"tsInstallGuide"' tools/web-ui/www/lang/zh-TW.json \
+  && grep -q 'data-ts-use="ping"' tools/web-ui/www/index.html \
+  && grep -q 'data-ts-use="routes"' tools/web-ui/www/index.html \
+  && grep -q 'data-ts-use="exit-node"' tools/web-ui/www/index.html \
+  && grep -q 'data-ts-use="exit-advertise"' tools/web-ui/www/index.html \
+  && grep -q 'tsConsole' tools/web-ui/www/index.html \
+  && grep -q "card_json='null'" tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'card_json_real' tools/web-ui/www/cgi-bin/api.sh \
+  && ok "Tailscale 合并网络页/首页删卡/指引四语/占位不覆盖" || bad "Tailscale 合并网络页"
+if command -v node >/dev/null 2>&1; then node - tools/web-ui/www/index.html <<'NODEEOF' && ok "Tailscale unknown 占位判定" || bad "Tailscale unknown 占位判定"
+const fs=require('fs');const s=fs.readFileSync(process.argv[2],'utf8');
+eval(s.match(/function tsReal[\s\S]*?\n}/)[0]);
+if(!tsReal({form:'native'}))process.exit(1);
+if(tsReal({form:'unknown'})||tsReal({})||tsReal(null)||tsReal(undefined))process.exit(1);
+NODEEOF
+else grep -q 'function tsReal' tools/web-ui/www/index.html && ok "Tailscale unknown 占位判定(无node只查函数在)" || bad "Tailscale unknown 占位判定"; fi
+
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]
