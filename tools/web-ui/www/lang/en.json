@@ -166,7 +166,7 @@
  "desc-mac-filter": "Black/whitelist anti-leech (experimental).",
  "desc-migrate": "Export/import migration pack, secrets re-entered on new router.",
  "desc-mihoyo-helper-group": "Genshin/Star Rail/ZZZ/Honkai 3rd sections, each with own switch, sign-in, registration and status. Off by default.",
- "desc-mqtt": "mosquitto manager; LAN only, account required.",
+ "desc-mqtt": "mosquitto manager; LAN + loopback only. The account is one you set yourself, not a Xiaomi account.",
  "desc-net-diag": "Manual diagnostics: DNS hijack/leak check and speed test, multi-egress comparison, rogue DHCP scan, IPv6 lifetimes, WiFi hotspot scan, subnet calculator (in-browser); NAT/PPPoE need the net-diag binary from Packages. No enable switch.",
  "desc-net-monitor": "Pings targets; alerts on outage, high latency and recovery.",
  "desc-network-settings": "DHCP pool/LAN IP/IPv6/DMZ/UPnP/AP mode; UCI only, no auto restart.",
@@ -1266,5 +1266,7 @@
  "wolListSaved": "Wake list",
  "wolMacPrompt": "MAC address:",
  "wolNamePrompt": "Device name:",
- "wolRemoveSaved": "Remove wake device"
+ "wolRemoveSaved": "Remove wake device",
+ "toolsLoading": "Loading tool list…",
+ "toolsLoadFailed": "Tool list failed to load; the API may have timed out or the session expired."
 }

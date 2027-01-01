@@ -166,7 +166,7 @@
  "desc-mac-filter": "黑/白名單防蹭網（實驗），白名單先設主人 MAC。",
  "desc-migrate": "匯出/匯入遷移包，憑證重填。",
  "desc-mihoyo-helper-group": "原神/星鐵/絕區零/崩壞三四款分區，各自開關、簽到、登記與狀態互不混。預設關。",
- "desc-mqtt": "mosquitto 管理層，只綁局域網、必須設賬號。",
+ "desc-mqtt": "mosquitto 管理層，只綁局域網+回環；賬號是自設連接賬號，不是小米賬號。",
  "desc-net-diag": "純手動診斷：DNS 劫持/洩漏與測速、多出口對比、DHCP 私接掃描、IPv6 有效期、WiFi 熱點掃描、子網計算（前端算）；NAT/PPPoE 需軟體包裝 net-diag 二進位。無啟用開關。",
  "desc-net-monitor": "ping 多個目標，斷網/高延遲/恢復時提醒。",
  "desc-network-settings": "DHCP 池/LAN IP/IPv6/DMZ/UPnP/AP 模式，只寫 UCI 不自動重啟。",
@@ -1260,5 +1260,7 @@
  "wolListSaved": "喚醒列表",
  "wolMacPrompt": "MAC 位址：",
  "wolNamePrompt": "設備名稱：",
- "wolRemoveSaved": "刪除喚醒設備"
+ "wolRemoveSaved": "刪除喚醒設備",
+ "toolsLoading": "正在讀取工具列表…",
+ "toolsLoadFailed": "工具列表沒讀到，接口可能逾時或工作階段失效。"
 }

@@ -166,7 +166,7 @@
  "desc-mac-filter": "ブラック/ホワイトリスト。",
  "desc-migrate": "移行パックの書き出し/読み込み。",
  "desc-mihoyo-helper-group": "原神/スターレイル/ゼンゼロ/崩壊3rdの4区画、スイッチ・サインイン・登録・状態は各々独立。既定オフ。",
- "desc-mqtt": "mosquitto管理。LANのみ、アカウント必須。",
+ "desc-mqtt": "mosquitto管理。LAN+ループバックのみ。アカウントは自分で設定する接続用で、Xiaomiアカウントではない。",
  "desc-net-diag": "手動診断：DNSハイジャック/漏洩チェックと速度測定、マルチ出口比較、不正DHCPスキャン、IPv6有効期間、WiFiスポットスキャン、サブネット計算（ブラウザ内）。NAT/PPPoEはソフトウェアのnet-diagバイナリが必要。有効化スイッチなし。",
  "desc-net-monitor": "複数宛先へ ping し、切断・高遅延・復旧を通知。",
  "desc-network-settings": "DHCP/LAN IP/IPv6/DMZ/UPnP/AP。",
@@ -1260,5 +1260,7 @@
  "wolListSaved": "Wake一覧",
  "wolMacPrompt": "MACアドレス：",
  "wolNamePrompt": "デバイス名：",
- "wolRemoveSaved": "Wakeデバイス削除"
+ "wolRemoveSaved": "Wakeデバイス削除",
+ "toolsLoading": "ツール一覧を読み込み中…",
+ "toolsLoadFailed": "ツール一覧を取得できませんでした。APIのタイムアウトかセッション切れの可能性があります。"
 }

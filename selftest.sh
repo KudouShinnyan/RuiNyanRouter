@@ -1568,6 +1568,38 @@ case "$out" in *mosquitto=missing*) ok "mqtt status missing";; *) bad "mqtt stat
 sh "$ROOT/tools/mqtt/mqtt.sh" enable >/dev/null
 if env MOSQUITTO_BIN=mosquitto-not-exist-xyz sh "$ROOT/tools/mqtt/mqtt.sh" start >/dev/null 2>&1; then bad "mqtt 没装拒绝"; else ok "mqtt 没装拒绝"; fi
 sh "$ROOT/tools/mqtt/mqtt.sh" disable >/dev/null
+# mqtt 误杀防护：stop 不许按进程名全杀（固件自带实例会被误杀），只认自己配置路径
+if grep -q 'killall' "$ROOT/tools/mqtt/mqtt.sh"; then bad "mqtt stop 不全杀"; else ok "mqtt stop 不全杀"; fi
+grep -q '明文条目 600' "$ROOT/tools/mqtt/mqtt.sh" && grep -q 'extras}/mosquitto/mosquitto' "$ROOT/tools/mqtt/mqtt.sh" && ok "mqtt 自装二进制优先+明文密码600" || bad "mqtt 自装二进制优先+明文密码600"
+# 假 mosquitto：拉起一个命令行带配置路径的 sleeper，验 start/status/stop 只认自己实例
+cat > "$TMP/fake-mosquitto" <<'EOS'
+#!/bin/sh
+nohup sh -c 'sleep 20' "$2" >/dev/null 2>&1 &
+exit 0
+EOS
+chmod +x "$TMP/fake-mosquitto"
+mkdir -p "$RUINYAN_ROUTER_CONFIG" "$TMP/mqttlog"
+touch "$RUINYAN_ROUTER_CONFIG/mqtt.passwd"
+mqtt_env() { env MOSQUITTO_BIN="$TMP/fake-mosquitto" MQTT_BIND_IP=192.0.2.1 RUINYAN_ROUTER_LOG="$TMP/mqttlog" sh "$ROOT/tools/mqtt/mqtt.sh" "$@"; }
+out="$(mqtt_env status)"
+case "$out" in *running=0*) ok "mqtt status 没跑报0";; *) bad "mqtt status 没跑报0";; esac
+mqtt_env enable >/dev/null
+mqtt_env start >/dev/null
+out="$(mqtt_env status)"
+case "$out" in *running=1*) ok "mqtt status 自己实例报1";; *) bad "mqtt status 自己实例报1";; esac
+out="$(mqtt_env start)"
+case "$out" in *不重复拉起*) ok "mqtt start 不重复拉起";; *) bad "mqtt start 不重复拉起";; esac
+conf="$RUINYAN_ROUTER_CONFIG/mqtt-mosquitto.conf"
+[ "$(grep -c '^listener ' "$conf")" = "2" ] && grep -q '^listener 1883 127.0.0.1$' "$conf" \
+  && grep -q '^user root$' "$conf" \
+  && [ "$(grep -c '^allow_anonymous false$' "$conf")" = "2" ] \
+  && [ "$(grep -c '^password_file ' "$conf")" = "2" ] \
+  && ok "mqtt 双listener带账号" || bad "mqtt 双listener带账号"
+mqtt_env stop >/dev/null
+out="$(mqtt_env status)"
+case "$out" in *running=0*) ok "mqtt stop 只停自己";; *) bad "mqtt stop 只停自己";; esac
+mqtt_env disable >/dev/null
+rm -f "$RUINYAN_ROUTER_CONFIG/mqtt.passwd" "$conf"
 
 # pxe：check/apply dry-run/未设boot_file拒绝
 export RUINYAN_TFTP_DIR="$TMP/tftp"; mkdir -p "$TMP/tftp"; touch "$TMP/tftp/ipxe.efi"
@@ -3168,7 +3200,7 @@ grep -q "autocomplete','new-password'" tools/web-ui/www/index.html \
   && grep -q 'clearSecretConfirm' tools/web-ui/www/index.html \
   && grep -q 'body\[param+"_clear"\]="1"' tools/web-ui/www/index.html \
   && grep -q 'e.dataset.init=v||""' tools/web-ui/www/index.html \
-  && [ "$(grep -o '留空不改' tools/web-ui/www/index.html | wc -l)" = "2" ] \
+  && [ "$(grep -o '留空不改' tools/web-ui/www/index.html | wc -l)" = "3" ] \
   && grep -q 'mailPassSetHint' tools/web-ui/www/index.html \
   && grep -qF 'echo "token=$(cfg_get token' tools/router-plus/router-plus.sh \
   && grep -qF 'echo "pass=$(cfg_get pass' tools/router-plus/router-plus.sh \
