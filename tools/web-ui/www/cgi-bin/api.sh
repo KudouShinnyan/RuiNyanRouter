@@ -777,8 +777,8 @@ extra_storage_json() { # 扩展空间候选/已挂分区（probe quick，不全�
     run_with_timeout 5 sh "$_es" probe quick 2>/dev/null | awk -F'\t' '
       $4=="candidate" || $4=="mounted" {
         gsub(/"/,"",$1); gsub(/"/,"",$5); gsub(/"/,"",$6)
-        printf "%s{\"name\":\"%s\",\"size_kb\":%d,\"state\":\"%s\",\"mountpoint\":\"%s\",\"content\":\"%s\",\"autostart\":%s,\"avail_kb\":%s}",
-          (n++?",":""), $1, $3, $4, $5, $6, ($7=="1"?"true":"false"), ($8~/^[0-9]+$/?$8:"null") }
+        printf "%s{\"name\":\"%s\",\"size_kb\":%d,\"state\":\"%s\",\"mountpoint\":\"%s\",\"content\":\"%s\",\"autostart\":%s,\"avail_kb\":%s,\"total_kb\":%s}",
+          (n++?",":""), $1, $3, $4, $5, $6, ($7=="1"?"true":"false"), ($8~/^[0-9]+$/?$8:"null"), ($9~/^[0-9]+$/?$9:"null") }
       BEGIN{printf "["} END{printf "]"}'
 }
 usb_storage_json() {

@@ -68,6 +68,7 @@ content_of() { # <dev> [quick] -> empty|ubi|data|unknown（只读）
   [ "$n" = "0" ] && echo empty || echo data
 }
 avail_kb_of() { df -kP "$1" 2>/dev/null | awk 'NR==2{print $4}'; }
+total_kb_of() { df -kP "$1" 2>/dev/null | awk 'NR==2{print $2}'; }
 
 probe() { # [quick] TSV: name dev size_kb state mountpoint content autostart avail_kb
   quick="${1:-}"
@@ -77,12 +78,12 @@ probe() { # [quick] TSV: name dev size_kb state mountpoint content autostart ava
       printf '%s\t%s\t%s\tsystem\t%s\t-\t0\t\n' "$name" "$dev" "$kb" "$mp"; continue
     fi
     if is_our_mounted "$name"; then
-      printf '%s\t%s\t%s\tmounted\t%s\tmounted\t%s\t%s\n' "$name" "$dev" "$kb" \
-        "$(our_mountpoint "$name")" "$(cfg_get "autostart_$name" 0)" "$(avail_kb_of "$(our_mountpoint "$name")")"
+      printf '%s\t%s\t%s\tmounted\t%s\tmounted\t%s\t%s\t%s\n' "$name" "$dev" "$kb" \
+        "$(our_mountpoint "$name")" "$(cfg_get "autostart_$name" 0)" "$(avail_kb_of "$(our_mountpoint "$name")")" "$(total_kb_of "$(our_mountpoint "$name")")"
       continue
     fi
     if [ -n "$mp" ]; then
-      printf '%s\t%s\t%s\tmounted\t%s\tmounted\t0\t%s\n' "$name" "$dev" "$kb" "$mp" "$(avail_kb_of "$mp")"
+      printf '%s\t%s\t%s\tmounted\t%s\tmounted\t0\t%s\t%s\n' "$name" "$dev" "$kb" "$mp" "$(avail_kb_of "$mp")" "$(total_kb_of "$mp")"
       continue
     fi
     printf '%s\t%s\t%s\tcandidate\t\t%s\t%s\t\n' "$name" "$dev" "$kb" \

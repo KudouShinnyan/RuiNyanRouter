@@ -2687,6 +2687,10 @@ printf '%s' "$out" | grep -qP '^overlay\tmtd10\t32768\tcandidate\t\tubi' \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q '"extraSpace"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'data-arg2="extra"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'bindToolOps(document.getElementById("status-cards"))' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'extraMountFormatConfirm' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'extraUsageUnknown' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q 'total_kb' "$ROOT/tools/web-ui/www/cgi-bin/api.sh" \
   && grep -q 'extra|extra:\*)' "$ROOT/tools/extras/extras.sh" \
   && ok "扩展空间探测/确认门卫/三档接线" || bad "扩展空间"
 rm -rf "$ES_T"

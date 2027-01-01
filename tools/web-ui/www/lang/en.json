@@ -1114,6 +1114,8 @@
  "extraAutostart": "Auto-mount on boot",
  "extraMountConfirmEmpty": "{name} is empty and will be formatted before mounting. Continue?",
  "extraMountConfirmData": "{name} has data. Mount keeping it (no format)?",
+ "extraMountFormatConfirm": "Format {name} and mount instead? Existing data will be erased.",
+ "extraUsageUnknown": "Not mounted, usage unknown",
  "extraUnmountConfirm": "Unmount {name}? Data stays on the partition.",
  "extraTargetBackup": "Backups to",
  "extraTargetLog": "Logs to",

@@ -1108,6 +1108,8 @@
  "extraAutostart": "開機自動掛",
  "extraMountConfirmEmpty": "{name} 是空分割區，掛載前要格式化，繼續？",
  "extraMountConfirmData": "{name} 裡面有資料，掛載保留原有資料（不格式化），繼續？",
+ "extraMountFormatConfirm": "不保留的話，要格式化 {name} 再掛載嗎？裡面原有資料會清掉。",
+ "extraUsageUnknown": "未掛載，用量未知",
  "extraUnmountConfirm": "卸載 {name}？資料還在分割區裡。",
  "extraTargetBackup": "備份存",
  "extraTargetLog": "日誌存",
