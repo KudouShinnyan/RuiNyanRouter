@@ -603,8 +603,14 @@ use_probe() {
     svc_enabled "$pkg" && boot=1
     ver="$(use_clean "$(use_meta_field "$pkg" Version)")"
     desc="$(use_clean "$(use_meta_field "$pkg" Description)")"
-    printf 'meta\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "$(use_clean "$pkg")" "$ver" "$svc" "$run" "$boot" "$compat" "$desc"
+    size="$(pkg_field "$pkg" Installed-Size)"; newver="$(pkg_newver "$pkg")"
+    printf 'meta\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$(use_clean "$pkg")" "$ver" "$svc" "$run" "$boot" "$compat" "$desc" \
+        "$(use_clean "$size")" "$(use_clean "$newver")"
+    deps="$(pkg_field "$pkg" Depends)"
+    [ -n "$deps" ] && printf 'deps\t%s\n' "$(use_clean "$deps")"
+    printf 'files\t%s\n' "$(wc -l < "$entries" | tr -d ' ')"
+    head -n 100 "$entries" | while IFS= read -r rel; do printf 'file\t%s\n' "$(use_clean "$rel")"; done
     # 命令 + 子命令：--help 失败（无输出/报错）再试 -h，各 2 秒超时
     use_bin_entries "$pkg" > "$bins"; : > "$subs"; count=0
     while IFS= read -r rel && [ "$count" -lt 8 ]; do
@@ -807,6 +813,10 @@ use_log() {
 
 # 孤儿依赖：Auto-Installed 且不被任何手动包(传递)依赖的包。
 # 没标 Auto-Installed 的一律当手动装的根，不误删；libc 等预置/系统包保护。
+pkg_field() { # pkg_field <pkg> <字段>：status 里取
+    awk -v pkg="$1" -v fld="$2:" '$0=="Package: "pkg{f=1;next} /^Package: /{f=0} f&&index($0,fld)==1{sub("^"fld" ","");print;exit}' "$ROOT/usr/lib/opkg/status" 2>/dev/null
+}
+pkg_newver() { run_opkg list-upgradable 2>/dev/null | awk -v p="$1" '$1==p{print $NF;exit}'; }
 orphan_list() {
     st="$ROOT/usr/lib/opkg/status"; [ -f "$st" ] || return 0
     awk '
@@ -870,13 +880,16 @@ case "${1:-status}" in
     list) run_opkg list | head -100 ;;
     list-installed) run_opkg list-installed ;;
     list-installed-detail) # TSV: 包名 版本 有服务 运行中 开机自启（网页对话框列表用）
+        upg="$(run_opkg list-upgradable 2>/dev/null)"
         run_opkg list-installed 2>/dev/null | while IFS= read -r line; do
             pkg="${line%% - *}"; ver="${line#* - }"; [ "$ver" = "$line" ] && ver=""
             svc=0; run=0; boot=0
             [ -f "$(svc_file "$pkg")" ] && svc=1
             svc_running "$pkg" && run=1
             svc_enabled "$pkg" && boot=1
-            printf '%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot"
+            size="$(pkg_field "$pkg" Installed-Size)"
+            newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver"
         done ;;
     info) run_opkg info "${2:?用法: info <包名>}" ;;
     compat) compat "${2:?用法: compat <包名>}" ;;

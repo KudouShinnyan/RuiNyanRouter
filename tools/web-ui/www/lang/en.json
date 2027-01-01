@@ -1168,5 +1168,13 @@
  "opkgRemovePurge": "Purge config files (conffiles)",
  "opkgRemoveKeepHint": "Config is kept by default; only purged if checked.",
  "opkgRemoveConfirm": "Remove",
- "opkgRemoveCancel": "Cancel"
+ "opkgRemoveCancel": "Cancel",
+ "opkgSortName": "By name",
+ "opkgSortSize": "By size",
+ "opkgSortUpdate": "Updates first",
+ "opkgSize": "Size",
+ "opkgHasUpdate": "Update {ver}",
+ "opkgDeps": "Depends",
+ "opkgFiles": "Files",
+ "opkgFilesMore": "{n} files, first 100 shown"
 }

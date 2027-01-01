@@ -1162,5 +1162,13 @@
  "opkgRemovePurge": "設定を消去（conffiles）",
  "opkgRemoveKeepHint": "既定では設定を保持、チェック時のみ消去。",
  "opkgRemoveConfirm": "削除",
- "opkgRemoveCancel": "キャンセル"
+ "opkgRemoveCancel": "キャンセル",
+ "opkgSortName": "名前順",
+ "opkgSortSize": "サイズ順",
+ "opkgSortUpdate": "更新優先",
+ "opkgSize": "サイズ",
+ "opkgHasUpdate": "更新 {ver}",
+ "opkgDeps": "依存関係",
+ "opkgFiles": "ファイル一覧",
+ "opkgFilesMore": "全 {n} 件、先頭100件"
 }

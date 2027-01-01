@@ -1162,5 +1162,13 @@
  "opkgRemovePurge": "清空設定（conffiles）",
  "opkgRemoveKeepHint": "預設保留設定，勾了才清。",
  "opkgRemoveConfirm": "確認卸載",
- "opkgRemoveCancel": "取消"
+ "opkgRemoveCancel": "取消",
+ "opkgSortName": "按名字",
+ "opkgSortSize": "按大小",
+ "opkgSortUpdate": "有更新優先",
+ "opkgSize": "大小",
+ "opkgHasUpdate": "有更新 {ver}",
+ "opkgDeps": "依賴",
+ "opkgFiles": "檔案清單",
+ "opkgFilesMore": "共 {n} 個檔案，只列前 100"
 }
