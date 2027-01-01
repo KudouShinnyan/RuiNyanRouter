@@ -87,7 +87,11 @@
 
 | 项目 | 说明 |
 |---|---|
-| [Yumeyo23/NetInfoCheckerX](https://github.com/Yumeyo23/NetInfoCheckerX) | 网络诊断（net-diag）功能灵感来源，作者已允许复刻 |
+| [Yumeyo23/NetInfoCheckerX](https://github.com/Yumeyo23/NetInfoCheckerX) | 网络诊断（net-diag）灵感，作者已允许复刻 |
+| OpenWrt / LuCI | 包管理与服务启停的交互参考 |
+| Padavan / 梅林 | 持久目录与开机脚本的兼容参考 |
+| 极路由插件 | 本地工具商店与按需装卸的形态参考 |
+| 米家路由器 | 设备列表与常用设置的对照参考 |
 
 ## 快速开始
 
@@ -174,7 +178,7 @@
 </details>
 
 
-拉脚本统一先放 `/tmp`（所有固件都有，不用管持久目录在哪）；`install` 自己探测持久目录（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`，逐个试写、tmpfs/ramfs 不算持久），把整包装过去，安装日志会写清位置；都没有就不装到 `/tmp`，明说装外置存储后再跑。
+拉脚本统一先放 `/tmp`（所有固件都有，不用管持久目录在哪）；无参运行自己探测持久目录（小米/OpenWrt `/data`、Padavan `/etc/storage`、梅林 `/jffs`、Entware `/opt`，逐个试写、tmpfs/ramfs 不算持久），把整包装过去，安装日志会写清位置；都没有就不装到 `/tmp`，明说装外置存储后再跑。
 
 ### 2. curl 拉脚本整包安装（路由器 SSH 里）
 
@@ -182,18 +186,18 @@
 （经 gh-proxy 镜像，国内一般通）：
 
 ```sh
-curl -L -o /tmp/ruinyan-router.sh https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh install
+curl -L -o /tmp/ruinyan-router.sh https://gh-proxy.com/https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh
 ```
 
 镜像不通换直连（或把 `gh-proxy.com` 换其他镜像前缀如
 `mirror.ghproxy.com`）：
 
 ```sh
-curl -L -o /tmp/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh install
+curl -L -o /tmp/ruinyan-router.sh https://raw.githubusercontent.com/KudouShinnyan/RuiNyanRouter/main/ruinyan-router.sh && chmod +x /tmp/ruinyan-router.sh && /tmp/ruinyan-router.sh
 ```
 
-也可以电脑下载脚本用 WinSCP 传到 `/tmp/` 再 `chmod +x` 跑 `install`。
-`install` 拉整包（镜像优先、直连兜底）解压到探测到的持久目录
+也可以电脑下载脚本用 WinSCP 传到 `/tmp/` 再 `chmod +x` 无参跑。
+无参运行拉整包（镜像优先、直连兜底）解压到探测到的持久目录
 （如 `/data/ruinyan-router/`），保留已有 config/state/custom/备份，
 日志写清安装位置与下一步命令；之后日常用持久目录那份管理器，
 `/tmp` 那份重启会没。下面命令以安装目录为当前目录。
@@ -202,92 +206,6 @@ GitHub，不通逐个换镜像（mirror.ghproxy.com、gh-proxy.com、
 ghfast.top、ghproxy.net），校验不过换下一个源；镜像列表
 `MIRRORS` 可环境变量覆盖。
 
-### 3. Tailscale 卡片（首次运行、授权、开机自启）
-
-脚本不在时首次引导下载 tailscale-start.sh 并无参运行；首次
-授权两次（路由器加入、使用方机器加入，是两个不同链接），
-装完先验稳至少 10 分钟，再配开机自启：卡片转发
-`persist`（自动检测 systemd/UCI/钩子/cron、推荐排第一、
-开机短命启动连续 3 次自动撤销防重启循环），
-`persist status` 查、`persist remove` 撤销。设备名新装默认
-`ruinyan-tailscale-router-xxxx`（Docker 版
-`ruinyan-tailscale-docker-xxxx`），老安装升级不改名，
-想改用 `rename`。
-
-```sh
-sh tools/tailscale-card/tailscale-card.sh status
-sh tools/tailscale-card/tailscale-card.sh status --json
-sh tools/tailscale-card/tailscale-card.sh install
-sh tools/tailscale-card/tailscale-card.sh update
-```
-
-### 4. 网页管理界面（安装后默认开，仅此项例外；手动工具直接可用、定时/常驻类默认关）
-
-```sh
-sh tools/web-ui/web-ui.sh start   # 默认开，可手动 disable 关闭
-sh tools/web-ui/web-ui.sh status
-```
-
-启动后脚本会输出完整地址，浏览器打开任一地址即可：
-
-- 局域网 IP 地址
-- `http://ruinyan.home:<实际端口>/`（`ruinyan.home` 自动写进
-  自有增量 hosts 指向路由器局域网 IP，并挂 dnsmasq）
-- MagicDNS 与 tailnet IP 地址
-
-默认密码 `ruinyan`，新装登录后有首次向导（改密码、只读账号、
-端口），也可在配置页改密码（验旧密码）和端口。端口被占用时
-启动自动顺延，输出的地址按实际端口。忘了密码可在 SSH 里重置
-回默认：`ruinyan reset-password`。
-
-只绑局域网与 tailnet，与官方界面不同端口。可设只读密码给
-家人看状态（服务端拦写操作）。
-
-配置页还能编辑 hosts（预览差异确认、备份回滚、关键域名保护，
-挂 dnsmasq addn-hosts）和提醒通道（Telegram/QQ 官方 Bot/
-Discord/微信龙虾 ClawBot/企业微信/钉钉/飞书/Bark/邮件/
-PushPlus/Webhook，默认关、带测试发送）。
-
-表单带统一 datatype 校验；接口统一走
-`action=api&v=1&resource=…`（旧 action 兼容），见
-[`docs/api.md`](docs/api.md)。四语语言包全内置本地、直接本地加载，不从仓库
-拉取，断网也能切语言。细节见 [`tools/web-ui/README.md`](tools/web-ui/README.md)。
-
-### 5. 可选：SSH 密钥持久化（输密码也行）
-
-装完后再考虑。这类机型 `/etc` 重启常不持久（authorized_keys、主机密钥会被冲），想免密公钥登录才配本仓 [`tools/router-ssh/`](tools/router-ssh/) 开机恢复（先看 [`tools/router-ssh/README.md`](tools/router-ssh/README.md)，含未验证项）：
-
-```sh
-sh tools/router-ssh/install-router-ssh.sh --dry-run
-sh tools/router-ssh/install-router-ssh.sh
-```
-
-## Tailscale 三种形态
-
-卡片检测后按形态显示，不重复装：
-
-- **本机原生**：路由器上跑 tailscale-start.sh，卡片转发其子命令
-  （`status/versions/check-update/update/install/rename/persist/stop/restart`，
-  解析 `--json` 输出，不抠人看文本）。
-- **本机 Docker**（软路由/NAS 同机有 Docker）：检测认自有标签
-  `ruinyan.managed=true`，显示「Docker 版已安装」，不另装原生版；
-  更新拉新镜像重建容器、登录状态卷保留；卸载默认保留登录卷，
-  连状态一起删须二次确认。非自有标签的同名容器只报告不动手，
-  确认导入后才接管。
-- **外部节点**（异机，如 Docker 版在 NAS）：卡片自动读
-  `tailscale status --json` 的 peers 线索（主机名/系统/版本/出口
-  广播/子网路由/SOCKS5 可选探测），只能标「疑似外部节点」，
-  形态分不清不写死。卡片只做状态提示、手动标注
-  （Docker/直接跑/官方客户端/不用管，按节点记住）、
-  一键复制更新/卸载命令贴到异机执行，不做异机远程接管。
-  疑似提示可「知道了，不用管」，节点消失或换新才再提示。
-
-## 锐喵CQ 联动
-
-锐喵CQ 内置 SSH 的系统选择含「路由器」一档，常用命令直接调
-tailscale-start.sh 子命令（安装 router-tailscale、status、
-check-update、update、persist 等一键菜单），与本仓卡片是同一套
-能力的两个入口。细节见 [`docs/ruinyancq-ssh.md`](docs/ruinyancq-ssh.md)。
 
 ## 目录
 
@@ -297,10 +215,11 @@ check-update、update、persist 等一键菜单），与本仓卡片是同一套
 `router-ssh/`（同在持久目录下），一件事一个目录不混放。
 仓库目录与路由器端结构镜像对应。
 
-爱发电：afdian.com/a/RuiNyan
 
 更新本体：`ruinyan update --confirm`（或 `sh ruinyan-router.sh update --confirm`）拉仓库最新整包覆盖程序文件，保留 config/state/custom/备份与已装软件包，网页界面更新后自动重启；网页配置页底部也有「更新 RuiNyanRouter」按钮，确认后执行。
 
 卸载本体：`sh ruinyan-router.sh uninstall --dry-run` 先看计划，`--confirm` 执行（默认保留配置，`--purge --confirm --confirm-delete-config` 卸干净）；网页配置页底部也有卸载入口。Tailscale 本体与 SSH 自动恢复保留不动。
 
 恢复出厂设置：`sh ruinyan-router.sh factory-reset --dry-run` 先看计划，`--confirm --confirm-delete-config` 执行：停全部工具、摘定时、卸 hosts 挂载，清空 config/state/custom/备份，程序与已装软件包保留，网页回默认开/默认密码 `ruinyan`/端口 18080 并重启；网页配置页底部也有入口。Tailscale 与 SSH 自动恢复不动。
+
+支持一下：[爱发电](https://afdian.com/a/RuiNyan)

@@ -6,7 +6,7 @@ SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
     cat <<'EOF'
-用法: ruinyan-router.sh <命令>
+用法: ruinyan-router.sh [命令]（无参=整包安装）
   install               整包安装：curl 拉到 /tmp 跑这个，自动装到探测到的持久目录
   update [--confirm]    更新本体：拉仓库最新整包覆盖程序文件，保留 config/state/custom/备份
   tools                 列工具与状态
@@ -386,7 +386,7 @@ do_factory_reset() {
 }
 
 
-case "${1:-help}" in
+case "${1:-install}" in
     install) do_install ;;
     update) shift; do_update "$@" ;;
     tools)
