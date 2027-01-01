@@ -1022,9 +1022,11 @@ case "$action" in
                 a1="$(param arg1)"; a2="$(param arg2)"; a3="$(param arg3)"
                 a4="$(param arg4)"; a5="$(param arg5)"; a6="$(param arg6)"
                 case " $TOOL_IDS " in *" $tid "*) ;; *) fail 400 "未知工具" ;; esac
+                _ai=0
                 for _a in "$a1" "$a2" "$a3" "$a4" "$a5" "$a6"; do
-                    _max=512
-                    [ "$tid:$top" = "ssh-client:key-import" ] && [ "$_a" = "$a2" ] && _max=8192
+                    _ai=$((_ai+1)); _max=512
+                    [ "$tid:$top" = "ssh-client:key-import" ] && [ "$_ai" = "2" ] && _max=8192
+                    [ "$tid:$top" = "opkg:use-conf-set" ] && [ "$_ai" = "3" ] && _max=8192
                     [ "${#_a}" -le "$_max" ] || fail 400 "参数太长"
                     case "$_a" in *"
 "*) fail 400 "参数不能带换行" ;; esac
@@ -1056,7 +1058,8 @@ case "$action" in
                     router-ssh:install|config-rollback:restore-confirm|migrate:import-confirm|service-watchdog:restart|\
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
-                    ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear)
+                    ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear|\
+                    opkg:use-conf-set|opkg:use-run)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
@@ -1353,7 +1356,10 @@ case "$action" in
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:status|shell-shortcuts:list|shell-shortcuts:alias-list|shell-shortcuts:regen) set -- "$top" ;;
                     shell-shortcuts:alias-add) set -- alias-add "$a1" "$a2" ;;
                     shell-shortcuts:alias-remove) set -- alias-remove "$a1" ;;
-                    opkg:use-start|opkg:use-stop) set -- "$top" "$a1" ;;
+                    opkg:use-start|opkg:use-stop|opkg:use-probe|opkg:use-log) set -- "$top" "$a1" ;;
+                    opkg:use-conf-get) set -- use-conf-get "$a1" "$a2" ;;
+                    opkg:use-conf-set) set -- use-conf-set "$a1" "$a2" "$a3" ;;
+                    opkg:use-run) set -- use-run "$a1" "$a2" "$a3" "$a4" ;;
                     opkg:service-list) set -- service list ;;
                     opkg:service-enable|opkg:service-disable|opkg:service-start|opkg:service-stop|opkg:service-restart|opkg:service-boot-on|opkg:service-boot-off) set -- service "${top#service-}" "$a1" ;;
                     autostart:enable|autostart:list|autostart:status) set -- "$top" ;;

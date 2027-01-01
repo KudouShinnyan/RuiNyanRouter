@@ -326,6 +326,476 @@ svc_stop_all() {
         | sort -rn | while read -r _ord name; do svc_stop "$name"; done
 }
 
+# --- opkg 已装包通用使用界面（use-probe 等）---
+# 只探测独立目录里已装包的命令/子命令/配置/端口/网页/cron/日志，
+# 探测不到的类别不输出，不冒充；probe 本身不改包状态。
+use_clean() { printf '%s' "$1" | tr '\t\r\n' '   ' | sed 's/^ *//; s/ *$//'; }
+use_list_file() { printf '%s/usr/lib/opkg/info/%s.list\n' "$ROOT" "$1"; }
+use_status_has() {
+    [ -f "$ROOT/usr/lib/opkg/status" ] || return 1
+    awk -v p="$1" '/^Package:[ \t]*/ { v=$0; sub(/^Package:[ \t]*/,"",v); if (v==p) f=1 }
+        END { exit(f?0:1) }' "$ROOT/usr/lib/opkg/status"
+}
+use_pkg_check() {
+    svc_valid "$1" || { echo "包名不合法：$1" >&2; return 2; }
+    if [ -f "$(use_list_file "$1")" ] || use_status_has "$1"; then return 0; fi
+    echo "包 $1 没装（独立目录里查不到），先装了再用。" >&2; return 1
+}
+use_list_entries() { # info/<pkg>.list 归一成相对路径，去重保序；无 list（libc 等预置）为空
+    local f; f="$(use_list_file "$1")"; [ -f "$f" ] || return 0
+    sed 's|^\./||; s|^/||; s|/$||' "$f" | awk 'NF && !seen[$0]++'
+}
+use_meta_field() { # use_meta_field <pkg> <Version|Description>：status 优先，control 兜底
+    local pkg="$1" field="$2" f any val
+    for f in "$ROOT/usr/lib/opkg/status" "$ROOT/usr/lib/opkg/info/$pkg.control"; do
+        [ -f "$f" ] || continue
+        any=0; case "$f" in *.control) any=1 ;; esac
+        val="$(awk -v pkg="$pkg" -v field="$field" -v any="$any" '
+            BEGIN { RS=""; FS="\n" }
+            { match_pkg=any; val=""; cur=""
+              for (i=1;i<=NF;i++) { line=$i
+                if (line ~ /^Package:[ \t]*/) { v=line; sub(/^Package:[ \t]*/,"",v)
+                    match_pkg=(v==pkg); cur="Package" }
+                else if (line ~ /^[ \t]/) { if (cur==field) { t=line
+                    sub(/^[ \t]+/,"",t); val=val " " t } }
+                else { k=line; sub(/:.*/,"",k); cur=k
+                    if (k==field) { v=line; sub(/^[^:]*:[ \t]*/,"",v); val=v } } }
+              if (match_pkg && val!="") { print val; exit } }' "$f")"
+        [ -n "$val" ] && { printf '%s\n' "$val"; return 0; }
+    done
+    return 0
+}
+use_file_size() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
+use_is_text() { [ ! -s "$1" ] || grep -Iq '^' "$1" 2>/dev/null; }
+RUN_RC=0; RUN_TIMED_OUT=0
+use_run_capture() { # use_run_capture <秒> <输出文件> <命令...>；stdin 关、TERM=dumb、独立目录 PATH/LD
+    local secs="$1" out="$2" start end rc pid watcher flag
+    shift 2; RUN_TIMED_OUT=0; RUN_RC=0
+    : > "$out" || return 1
+    start="$(date +%s)"
+    if command -v timeout >/dev/null 2>&1; then
+        # busybox timeout 只认 -t 秒，GNU 只认位置参数（与 api.sh 同判法）
+        if timeout -t 1 true 2>/dev/null; then
+            TERM=dumb IPKG_INSTROOT="$ROOT" PATH="$(svc_env_path)" \
+                LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+                timeout -t "$secs" "$@" </dev/null >"$out" 2>&1; rc=$?
+        else
+            TERM=dumb IPKG_INSTROOT="$ROOT" PATH="$(svc_env_path)" \
+                LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+                timeout "$secs" "$@" </dev/null >"$out" 2>&1; rc=$?
+        fi
+    else
+        flag="$out.timed"; rm -f "$flag"
+        TERM=dumb IPKG_INSTROOT="$ROOT" PATH="$(svc_env_path)" \
+            LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            "$@" </dev/null >"$out" 2>&1 & pid=$!
+        ( sleep "$secs"; : > "$flag"; kill -TERM "$pid" 2>/dev/null
+          sleep 1; kill -KILL "$pid" 2>/dev/null ) >/dev/null 2>&1 & watcher=$!
+        wait "$pid"; rc=$?
+        kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+        [ -f "$flag" ] && { RUN_TIMED_OUT=1; rm -f "$flag"; }
+    fi
+    end="$(date +%s)"
+    if [ "$RUN_TIMED_OUT" != "1" ] && [ $((end-start)) -ge "$secs" ]; then
+        case "$rc" in 124|143|137) RUN_TIMED_OUT=1 ;; esac
+    fi
+    RUN_RC="$rc"; return 0
+}
+use_bin_entries() { # list 里 bin 目录下的文件（相对路径）
+    use_list_entries "$1" | awk -F/ \
+        '($1=="usr" && ($2=="bin" || $2=="sbin") && NF==3) || (($1=="bin" || $1=="sbin") && NF==2)'
+}
+use_parse_subs() { # use_parse_subs <命令名> <help文件> -> sub TSV（每命令最多20）
+    awk -v cmd="$1" '
+        function clean(s) { gsub(/\t/," ",s); gsub(/\r/,"",s)
+            sub(/^ +/,"",s); sub(/ +$/,"",s); return s }
+        function noise(w) { return (w=="options" || w=="option" || w=="commands" || \
+            w=="command" || w=="usage" || w=="arguments" || w=="argument" || \
+            w=="flags" || w=="flag" || w=="args" || w=="arg" || \
+            w=="parameters" || w=="parameter") }
+        function add(w,d) {
+            sub(/[,;:]$/,"",w)
+            if (w !~ /^[a-z][a-z0-9_-]*$/ || noise(w)) return
+            if (!(w in seen)) { seen[w]=1; order[++n]=w; desc[w]=clean(d) }
+            else if (desc[w]=="" && d!="") desc[w]=clean(d) }
+        function add_pipe(s,d,   m,parts,i) { m=split(s,parts,"|")
+            for (i=1;i<=m;i++) add(parts[i],d) }
+        function braces(line,   s,inner) { s=line
+            while (match(s,/\{[a-z][a-z0-9_|-]*\}/)) {
+                inner=substr(s,RSTART+1,RLENGTH-2); add_pipe(inner,"")
+                s=substr(s,RSTART+RLENGTH) } }
+        BEGIN { in_cmd=0; n=0; first_ind=-1 }
+        { line=$0; sub(/\r$/,"",line); braces(line)
+          low=tolower(line); t=low; sub(/^[ \t]+/,"",t)
+          if (t ~ /^(available[ \t]+)?(sub)?commands?:/) {
+              in_cmd=1; first_ind=-1
+              rest=line; sub(/^[^:]*:[ \t]*/,"",rest)
+              if (rest ~ /^[a-z][a-z0-9_-]*([,| \t]+[a-z][a-z0-9_-]*)*$/) {
+                  m=split(rest,parts,/[,| \t]+/)
+                  for (i=1;i<=m;i++) add(parts[i],"") }
+              next }
+          if (in_cmd) {
+              if (line ~ /^[ \t]*$/) { in_cmd=0; next }
+              if (t ~ /^(options|usage|examples?|arguments|flags|description|notes?):/) {
+                  in_cmd=0
+              } else {
+                  match(line,/^[ \t]*/); ind=RLENGTH
+                  if (first_ind<0) first_ind=ind
+                  if (ind > first_ind+6) next
+                  s=line; sub(/^[ \t]+/,"",s)
+                  tok=s; sub(/[ \t].*/,"",tok)
+                  rest=s; sub(/^[^ \t]+[ \t]*/,"",rest); if (rest==s) rest=""
+                  sub(/:$/,"",tok); sub(/^[-:][ \t]*/,"",rest)
+                  if (tok ~ /\|/) add_pipe(tok,rest); else add(tok,rest)
+                  next } }
+          if (t ~ /^usage:/) {
+              s=line; sub(/^[^:]*:[ \t]*/,"",s)
+              m=split(s,parts,/[ \t]+/); first_plain=1
+              for (i=1;i<=m;i++) { tok=parts[i]; bt=tok; gsub(/[\[\]<>]/,"",bt)
+                  if (bt ~ /\|/) { add_pipe(bt,""); continue }
+                  if (tok ~ /^-/ || tok ~ /^[\[<]/ || i==1) continue
+                  if (first_plain) { add(bt,""); first_plain=0 } }
+              next }
+          s=line; sub(/^[ \t]+/,"",s); m=split(s,parts,/[ \t]+/)
+          if (m>=2 && parts[1]==cmd) {
+              tok=parts[2]; gsub(/[\[\]<>]/,"",tok)
+              if (tok ~ /\|/) add_pipe(tok,"")
+              else if (parts[2] !~ /^-/ && parts[2] !~ /^[\[<]/) {
+                  rest=s; sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]*/,"",rest)
+                  if (rest==s) rest=""
+                  sub(/^[-:][ \t]*/,"",rest); add(tok,rest) } } }
+        END { for (i=1;i<=n && i<=20;i++) { d=desc[order[i]]
+                if (length(d)>120) d=substr(d,1,120)
+                printf "sub\t%s\t%s\t%s\n", cmd, order[i], d } }' "$2"
+}
+use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才算）
+    local pkg="$1" rel kind f
+    use_list_entries "$pkg" | while IFS= read -r rel; do
+        kind=""
+        case "$rel" in
+            etc/init.d/*|etc/crontabs/*|*.crt|*.key|*.pem|*.der) continue ;;
+            etc/config/*)
+                case "${rel#etc/config/}" in */*) continue ;; *) kind=uci ;; esac ;;
+            etc/"$pkg"/*|etc/"$pkg".d/*|etc/default/"$pkg"|etc/default/"$pkg".*)
+                kind=conf ;;
+            etc/*.conf|etc/*.cfg|etc/*.ini|etc/*.yaml|etc/*.yml|etc/*.toml)
+                case "${rel#etc/}" in */*) continue ;; *) kind=conf ;; esac ;;
+        esac
+        [ -n "$kind" ] || continue
+        f="$ROOT/$rel"
+        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        use_is_text "$f" || continue
+        printf '%s\t%s\n' "$rel" "$kind"
+    done | head -n 10
+}
+use_listening_ports() { # 运行中服务 pid（含子进程）监听端口 -> 端口<TAB>listening
+    local pkg="$1" pid pids inodes ports p fd link
+    svc_running "$pkg" || return 0
+    pid="$(svc_pid "$pkg")"
+    pids="$(awk -v root="$pid" '
+        { n=split(FILENAME,a,"/"); p=a[n-1]; line=$0
+          sub(/^.*\) /,"",line); split(line,f," "); pp[p]=f[2] }
+        END { q[1]=root; seen[root]=1; head=1; tail=1
+          while (head<=tail) { cur=q[head++]; print cur
+              for (p in pp) if (pp[p]==cur && !(p in seen)) {
+                  seen[p]=1; q[++tail]=p } } }' /proc/[0-9]*/stat 2>/dev/null)"
+    [ -n "$pids" ] || pids="$pid"
+    inodes=""
+    for p in $pids; do
+        for fd in /proc/"$p"/fd/*; do
+            link="$(readlink "$fd" 2>/dev/null)" || continue
+            case "$link" in socket:\[*\])
+                link="${link#socket:\[}"; inodes="$inodes ${link%\]}" ;; esac
+        done
+    done
+    ports=""
+    if [ -n "$inodes" ]; then
+        ports="$(awk -v inodes="$inodes" '
+            function hex(s,   v,i,c) { v=0
+                for (i=1;i<=length(s);i++) { c=substr(s,i,1)
+                    v=v*16+index("0123456789ABCDEF",toupper(c))-1 } return v }
+            BEGIN { n=split(inodes,a," "); for (i=1;i<=n;i++) want[a[i]]=1 }
+            FNR>1 && ($10 in want) {
+                udp=(FILENAME ~ /udp/)
+                if ((udp && $4=="07") || (!udp && $4=="0A")) {
+                    split($2,la,":"); printf "%d\tlistening\n", hex(la[2]) } }' \
+            /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null)"
+    fi
+    if [ -z "$ports" ] && command -v ss >/dev/null 2>&1; then
+        ports="$(ss -tlnp 2>/dev/null | awk -v pids="$pids" '
+            BEGIN { n=split(pids,a," "); for (i=1;i<=n;i++) want[a[i]]=1 }
+            NR>1 { for (p in want) if (index($0,"pid=" p ",") || index($0,"pid=" p ")")) {
+                addr=$4; sub(/.*:/,"",addr)
+                if (addr ~ /^[0-9]+$/) printf "%d\tlistening\n", addr } }')"
+    fi
+    if [ -z "$ports" ] && command -v netstat >/dev/null 2>&1; then
+        ports="$(netstat -tlnp 2>/dev/null | awk -v pids="$pids" '
+            BEGIN { n=split(pids,a," "); for (i=1;i<=n;i++) want[a[i]]=1 }
+            { pid=$7; sub(/\/.*/,"",pid)
+              if (pid in want) { addr=$4; sub(/.*:/,"",addr)
+                  if (addr ~ /^[0-9]+$/) printf "%d\tlistening\n", addr } }')"
+    fi
+    [ -n "$ports" ] && printf '%s\n' "$ports"
+    return 0
+}
+use_config_ports() { # use_config_ports <conf清单文件> -> 端口<TAB>config
+    local rel kind
+    while IFS="$(printf '\t')" read -r rel kind; do
+        [ -f "$ROOT/$rel" ] || continue
+        awk '
+            function emit(p) { if (p>=1 && p<=65535) printf "%d\tconfig\n", p }
+            function lastnum(s,   last) { last=""
+                while (match(s,/[0-9]+/)) { last=substr(s,RSTART,RLENGTH)
+                    s=substr(s,RSTART+RLENGTH) } return last }
+            { line=$0; sub(/[ \t]#.*/,"",line); low=tolower(line)
+              if (low ~ /^[ \t]*[#;]/ || low ~ /port_range|port-range/) next
+              if (low ~ /^[ \t]*option[ \t]+[a-z0-9_]*(port|listen)[a-z0-9_]*[ \t]+/) {
+                  emit(lastnum(line)); next }
+              if (low ~ /(^|[^a-z0-9_])[a-z0-9_]*(port|listen)[a-z0-9_]*[ \t"'"'"']*[:=]/) {
+                  s=line; sub(/^[^:=]*[:=]/,"",s); emit(lastnum(s)); next }
+              if (low ~ /^[ \t]*listen[ \t]+/) emit(lastnum(line)) }' "$ROOT/$rel"
+    done < "$1"
+}
+use_init_ports() { # init 脚本里明确形态的端口 -> 端口<TAB>init（谨慎认）
+    local f; f="$(svc_file "$1")"; [ -f "$f" ] || return 0
+    awk '
+        function emit(p) { if (p>=1 && p<=65535) printf "%d\tinit\n", p }
+        function lastnum(s,   last) { last=""
+            while (match(s,/[0-9]+/)) { last=substr(s,RSTART,RLENGTH)
+                s=substr(s,RSTART+RLENGTH) } return last }
+        { line=$0; low=tolower(line)
+          if (low ~ /config_get[ \t].*port/) { emit(lastnum(line)); next }
+          s=line
+          while (match(s,/[Pp][Oo][Rr][Tt][ \t]*=[ \t]*"?[0-9]+/)) {
+              emit(lastnum(substr(s,RSTART,RLENGTH))); s=substr(s,RSTART+RLENGTH) }
+          s=line
+          while (match(s,/:[0-9]+/)) {
+              num=substr(s,RSTART+1,RLENGTH-1)
+              before=(RSTART>1) ? substr(s,RSTART-1,1) : ""
+              head=substr(s,1,RSTART-1)
+              if (before==" " || before=="\t" || before=="=" || before=="\"" || \
+                  before=="(" || head ~ /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ || \
+                  low ~ /listen|bind|http|addr|-p[ \t]/) emit(num)
+              s=substr(s,RSTART+RLENGTH) } }' "$f"
+}
+use_probe() {
+    local pkg="$1" tmp entries bins confs subs help rel cmd got count kind sys_cron names line
+    local svc run boot compat ver desc
+    use_pkg_check "$pkg" || return $?
+    tmp="/tmp/ruinyan-opkg-probe.$$"
+    entries="$tmp.entries"; bins="$tmp.bins"; confs="$tmp.confs"
+    subs="$tmp.subs"; help="$tmp.help"
+    use_list_entries "$pkg" > "$entries"
+    svc=0; run=0; boot=0; compat=none
+    if [ -f "$(svc_file "$pkg")" ]; then
+        svc=1; compat="$(svc_compat "$pkg")"; compat="${compat%% *}"
+    fi
+    svc_running "$pkg" && run=1
+    svc_enabled "$pkg" && boot=1
+    ver="$(use_clean "$(use_meta_field "$pkg" Version)")"
+    desc="$(use_clean "$(use_meta_field "$pkg" Description)")"
+    printf 'meta\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$(use_clean "$pkg")" "$ver" "$svc" "$run" "$boot" "$compat" "$desc"
+    # 命令 + 子命令：--help 失败（无输出/报错）再试 -h，各 2 秒超时
+    use_bin_entries "$pkg" > "$bins"; : > "$subs"; count=0
+    while IFS= read -r rel && [ "$count" -lt 8 ]; do
+        [ -x "$ROOT/$rel" ] || continue
+        count=$((count+1)); cmd="${rel##*/}"; got=0
+        use_run_capture 2 "$help" "$ROOT/$rel" --help
+        if [ "$RUN_TIMED_OUT" != "1" ] && [ -s "$help" ] && \
+           { [ "$(use_file_size "$help")" -gt 200 ] || \
+             ! grep -qiE 'unknown option|unrecognized option|invalid option|illegal option|no such option' "$help"; }; then
+            got=1
+        elif [ "$RUN_TIMED_OUT" != "1" ]; then
+            use_run_capture 2 "$help" "$ROOT/$rel" -h
+            if [ "$RUN_TIMED_OUT" != "1" ] && [ -s "$help" ] && \
+               { [ "$(use_file_size "$help")" -gt 200 ] || \
+                 ! grep -qiE 'unknown option|unrecognized option|invalid option|illegal option|no such option' "$help"; }; then
+                got=1
+            fi
+        fi
+        printf 'bin\t%s\t%s\t%s\n' "$(use_clean "$cmd")" "$(use_clean "$rel")" "$got"
+        if [ "$got" = "1" ]; then
+            head -c 20000 "$help" > "$help.trim" && mv "$help.trim" "$help"
+            use_parse_subs "$cmd" "$help" >> "$subs"
+        fi
+    done < "$bins"
+    cat "$subs"
+    # 配置
+    use_conf_entries "$pkg" > "$confs"
+    while IFS="$(printf '\t')" read -r rel kind; do
+        printf 'conf\t%s\t%s\t%s\n' "$(use_clean "$rel")" \
+            "$(use_file_size "$ROOT/$rel")" "$kind"
+    done < "$confs"
+    # 网页端口：监听 > 配置 > init，同端口只报一条
+    { use_listening_ports "$pkg"; use_config_ports "$confs"; use_init_ports "$pkg"; } \
+        | awk -F '\t' '$1>=1 && $1<=65535 && !seen[$1]++ { printf "web\t%s\t%s\n", $1, $2 }'
+    # 网页目录：www/htdocs 组件或 luci 目录，取顶层去重最多5
+    awk -F/ '
+        { dir=""
+          if ($1=="www") dir="www"
+          else if ($1=="usr" && $2=="lib" && $3=="lua" && $4=="luci") dir="usr/lib/lua/luci"
+          else { for (i=1;i<NF;i++) if ($i=="www" || $i=="htdocs") {
+                     dir=$1; for (j=2;j<=i;j++) dir=dir "/" $j; break } }
+          if (dir!="" && !seen[dir]++ && ++n<=5) printf "www\t%s\n", dir }' "$entries"
+    # cron：包内 crontabs + 系统 crontab 里含包名/命令名的行
+    { awk '/^etc\/crontabs\//' "$entries" | while IFS= read -r rel; do
+          [ -f "$ROOT/$rel" ] && cat "$ROOT/$rel"
+      done
+      sys_cron="${OPKG_SYSTEM_CRONTAB:-/etc/crontabs/root}"
+      if [ -f "$sys_cron" ]; then
+          names="$pkg $(awk -F/ '{print $NF}' "$bins" | tr '\n' ' ')"
+          awk -v names="$names" '
+              BEGIN { n=split(names,a," ") }
+              { for (i=1;i<=n;i++) if (a[i]!="" && index($0,a[i])) { print; next } }' \
+              "$sys_cron"
+      fi
+    } | sed 's/^[ \t]*//; s/[ \t]*$//' | grep -v '^$' | grep -v '^#' \
+      | tr '\t' ' ' | awk '!seen[$0]++' | head -n 20 \
+      | while IFS= read -r line; do printf 'cron\t%s\n' "$(use_clean "$line")"; done
+    # 日志
+    if [ -f "$SVC_RUN/$pkg.log" ]; then
+        printf 'log\t%s\t%s\n' "$(use_clean "$pkg.log")" "$(use_file_size "$SVC_RUN/$pkg.log")"
+    fi
+    awk '/^var\/log\//' "$entries" | head -n 10 | while IFS= read -r rel; do
+        [ -f "$ROOT/$rel" ] && printf 'log\t%s\t%s\n' \
+            "$(use_clean "$rel")" "$(use_file_size "$ROOT/$rel")"
+    done
+    rm -f "$entries" "$bins" "$confs" "$subs" "$help"
+    return 0
+}
+use_conf_path_check() { # use_conf_path_check <pkg> <相对路径>：list 内、etc/ 下、无 ..、无软链
+    local pkg="$1" rel="$2" rest comp prefix
+    case "$rel" in ''|/*|*//*|../*|*/../*|*/..|..)
+        echo "配置路径不合法：$rel" >&2; return 2 ;;
+    esac
+    case "$rel" in etc/*) ;; *)
+        echo "只能编辑 etc/ 下的配置：$rel" >&2; return 2 ;; esac
+    use_list_entries "$pkg" | grep -qxF "$rel" || {
+        echo "$rel 不在这个包的文件清单里，不能编辑。" >&2; return 1; }
+    rest="$rel"; prefix=""
+    while [ -n "$rest" ]; do
+        comp="${rest%%/*}"
+        if [ "$comp" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+        prefix="${prefix:+$prefix/}$comp"
+        if [ -L "$ROOT/$prefix" ]; then
+            echo "$rel 经过软链接，不能网页编辑。" >&2; return 1
+        fi
+    done
+    return 0
+}
+use_conf_get() {
+    local pkg="$1" rel="$2" f size
+    use_pkg_check "$pkg" || return $?
+    use_conf_path_check "$pkg" "$rel" || return $?
+    f="$ROOT/$rel"
+    [ -f "$f" ] || { echo "配置文件不在了：$rel" >&2; return 1; }
+    size="$(use_file_size "$f")"
+    if [ "$size" -gt 6000 ]; then
+        echo "配置文件太大（$size 字节，上限6000），不能网页编辑，请用终端改。" >&2
+        return 1
+    fi
+    use_is_text "$f" || { echo "不是文本配置，不能网页编辑：$rel" >&2; return 1; }
+    cat "$f"
+}
+use_conf_set() { # use_conf_set <pkg> <相对路径> <base64>
+    local pkg="$1" rel="$2" b64="$3" f tmp size dest
+    use_pkg_check "$pkg" || return $?
+    use_conf_path_check "$pkg" "$rel" || return $?
+    case "$b64" in *[!A-Za-z0-9+/=]*)
+        echo "配置内容不是合法的 base64，没保存。" >&2; return 2 ;; esac
+    tmp="/tmp/ruinyan-opkg-conf.$$"
+    if ! printf '%s' "$b64" | base64 -d > "$tmp" 2>/dev/null; then
+        rm -f "$tmp"; echo "配置内容解码失败，没保存。" >&2; return 2
+    fi
+    size="$(use_file_size "$tmp")"
+    if [ "$size" -gt 6000 ]; then
+        rm -f "$tmp"
+        echo "配置内容太大（$size 字节，上限6000），没保存。" >&2; return 1
+    fi
+    use_is_text "$tmp" || { rm -f "$tmp"
+        echo "配置内容不是文本，没保存。" >&2; return 2; }
+    f="$ROOT/$rel"
+    if [ -f "$f" ]; then
+        cp "$f" "$f.bak-rr" && chmod 600 "$f.bak-rr" || {
+            rm -f "$tmp"; echo "备份原配置失败，没保存。" >&2; return 1; }
+    fi
+    mkdir -p "$(dirname "$f")" || { rm -f "$tmp"; return 1; }
+    dest="$f.tmp-rr.$$"; rm -f "$dest"
+    # 先 cp -p 原文件再截断写入：权限原样保留，不靠 stat；新文件默认600
+    if [ -f "$f" ]; then cp -p "$f" "$dest" || { rm -f "$tmp" "$dest"; return 1; }
+    else : > "$dest" && chmod 600 "$dest" || { rm -f "$tmp" "$dest"; return 1; }; fi
+    if cat "$tmp" > "$dest" && mv "$dest" "$f"; then
+        rm -f "$tmp"
+        printf '保存成功：%s（原文件备份为 %s.bak-rr）\n' "$rel" "$rel"
+        if [ -f "$(svc_file "$pkg")" ]; then
+            echo "重启服务后生效（使用界面里停/启，或 opkg.sh use-stop/use-start $pkg）。"
+        fi
+        return 0
+    fi
+    rm -f "$tmp" "$dest"; echo "保存失败：$rel 写不进去。" >&2; return 1
+}
+use_run() { # use_run <pkg> <命令名> <子命令或-> <参数串>
+    local pkg="$1" cmd="$2" sub="${3:--}" params="${4:-}" rel found tmp size rc core
+    use_pkg_check "$pkg" || return $?
+    case "$cmd" in ''|*/*|.*|*[!A-Za-z0-9_.-]*)
+        echo "命令名不合法：$cmd" >&2; return 2 ;; esac
+    found=""
+    while IFS= read -r rel; do
+        [ "${rel##*/}" = "$cmd" ] && { found="$rel"; break; }
+    done <<EOF
+$(use_bin_entries "$pkg")
+EOF
+    [ -n "$found" ] || {
+        echo "命令 $cmd 不在这个包的 bin 清单里，不能跑。" >&2; return 1; }
+    [ -x "$ROOT/$found" ] || {
+        echo "命令 $found 不可执行，跑不了。" >&2; return 1; }
+    case "$sub" in ''|-) sub="-" ;;
+        ---*) echo "子命令不合法：$sub" >&2; return 2 ;;
+        *)
+            core="$(printf '%s' "$sub" | sed 's/^-*//')"
+            case "$core" in ''|*[!A-Za-z0-9_-]*)
+                echo "子命令不合法：$sub" >&2; return 2 ;; esac
+            [ "${#sub}" -le 64 ] || { echo "子命令太长。" >&2; return 2; } ;;
+    esac
+    case "$params" in *';'*|*'|'*|*'&'*|*'$'*|*'`'*|*'>'*|*'<'*|*"
+"*)
+        echo "参数里不能带 shell 元字符（; | & \$ \` > < 换行），没跑。" >&2
+        return 2 ;;
+    esac
+    [ "${#params}" -le 2000 ] || { echo "参数太长，没跑。" >&2; return 2; }
+    set -f
+    # 参数串简单空格拆分，不 eval、不拼 shell（元字符已拒、glob 已关）
+    # shellcheck disable=SC2086
+    set -- $params
+    set +f
+    tmp="/tmp/ruinyan-opkg-run.$$"
+    if [ "$sub" = "-" ]; then
+        use_run_capture 15 "$tmp" "$ROOT/$found" "$@"
+    else
+        use_run_capture 15 "$tmp" "$ROOT/$found" "$sub" "$@"
+    fi
+    rc="$RUN_RC"; size="$(use_file_size "$tmp")"
+    head -c 7000 "$tmp"
+    [ "$size" -gt 7000 ] && printf '\n…（输出太长，已截断到约7000字节）\n'
+    rm -f "$tmp"
+    if [ "$RUN_TIMED_OUT" = "1" ]; then
+        echo "运行超时（15秒）：可能交互式/常驻，网页里跑不了，请用终端。" >&2
+        return 124
+    fi
+    return "$rc"
+}
+use_log() {
+    local pkg="$1"
+    use_pkg_check "$pkg" || return $?
+    if [ -f "$SVC_RUN/$pkg.log" ]; then
+        tail -n 100 "$SVC_RUN/$pkg.log"
+    else
+        echo "没探测到日志（$SVC_RUN/$pkg.log 不存在，服务可能还没跑过）。"
+    fi
+    return 0
+}
+
 case "${1:-status}" in
     status)
         echo "tool=$TOOL"; echo "enabled=$(cfg_get enabled 0)"
@@ -384,6 +854,11 @@ case "${1:-status}" in
         ls "$ROOT/etc/init.d/" 2>/dev/null | head -20 ;;
     use-start) svc_start "${2:?用法: use-start <包名>}" ;;
     use-stop) svc_stop "${2:?用法: use-stop <包名>}" ;;
+    use-probe) use_probe "${2:?用法: use-probe <包名>}" ;;
+    use-conf-get) [ $# -ge 3 ] || { echo "用法: use-conf-get <包名> <相对路径>" >&2; exit 2; }; use_conf_get "$2" "$3" ;;
+    use-conf-set) [ $# -ge 4 ] || { echo "用法: use-conf-set <包名> <相对路径> <base64>" >&2; exit 2; }; use_conf_set "$2" "$3" "$4" ;;
+    use-run) [ $# -ge 3 ] || { echo "用法: use-run <包名> <命令名> [子命令或-] [参数串]" >&2; exit 2; }; use_run "$2" "$3" "${4:--}" "${5:-}" ;;
+    use-log) use_log "${2:?用法: use-log <包名>}" ;;
     service)
         sub="${2:-list}"; name="${3:-}"
         case "$sub" in
@@ -399,5 +874,5 @@ case "${1:-status}" in
             *) echo "用法: opkg.sh service list|status [名]|enable|disable|start|stop|restart <名>" >&2; exit 2 ;;
         esac ;;
     boot) svc_boot ;;
-    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
+    *) echo "用法: opkg.sh status|enable|disable|update|search <词>|list|list-installed|info <包>|compat <包>|install <包>|remove <包>|upgrade [包]|set-release|set-mirror|mirror-update|set-arch|set-target|use-status|use-start|use-stop|use-probe <包>|use-conf-get <包> <路径>|use-conf-set <包> <路径> <base64>|use-run <包> <命令> [子命令] [参数]|use-log <包>|service list|enable|disable|boot-on|boot-off|start|stop|restart|boot" >&2; exit 2 ;;
 esac

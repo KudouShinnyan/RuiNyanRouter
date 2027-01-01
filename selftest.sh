@@ -3007,6 +3007,42 @@ printf '%s' "$out" | grep -q 'mirror=official' \
   && ok "opkg 镜像源列表默认官方切换生成配置" || bad "opkg 镜像源"
 rm -rf "$MIR_T"
 
+# opkg 通用使用界面:probe 探测/配置编辑/命令运行/日志/网页登记/四语
+PU_T="$(mktemp -d)"; PU_R="$PU_T/cfg/extras/opkg/root"
+mkdir -p "$PU_R/usr/bin" "$PU_R/etc/config" "$PU_R/etc/init.d" "$PU_R/usr/lib/opkg/info" "$PU_R/www" "$PU_R/etc/crontabs"
+printf '#!/bin/sh\ncase "$1" in --help) printf "Usage: faketool <command>\\nCommands:\\n  start  Start it\\n  status  Show status\\n";; start) echo started;; --version) echo faketool-1.0;; *) echo "ran $*";; esac\n' > "$PU_R/usr/bin/faketool"; chmod +x "$PU_R/usr/bin/faketool"
+printf "config fakepkg 'main'\n\toption port '18099'\n" > "$PU_R/etc/config/fakepkg"
+printf '#!/bin/sh /etc/rc.common\nSTART=50\nUSE_PROCD=1\nstart_service(){ procd_open_instance; procd_set_param command /usr/bin/faketool start; procd_close_instance; }\n' > "$PU_R/etc/init.d/fakepkg"
+printf '/usr/bin/faketool\n/etc/config/fakepkg\n/etc/init.d/fakepkg\n/www/index.html\n/etc/crontabs/fakepkg\n' > "$PU_R/usr/lib/opkg/info/fakepkg.list"
+printf 'Package: fakepkg\nVersion: 1.2.3\nStatus: install ok installed\nDescription: Fake pkg\n\n' > "$PU_R/usr/lib/opkg/status"
+printf '*/5 * * * * /usr/bin/faketool status\n' > "$PU_R/etc/crontabs/fakepkg"
+printf '<html>x</html>\n' > "$PU_R/www/index.html"
+PU_ENV="RUINYAN_ROUTER_CONFIG=$PU_T/cfg OPKG_DIR=$PU_T/cfg/extras/opkg OPKG_SYSTEM_CRONTAB=$PU_T/none"
+out="$(env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-probe fakepkg)"
+printf '%s' "$out" | grep -q '^meta	fakepkg	1.2.3	1.' \
+  && printf '%s' "$out" | grep -q '^bin	faketool	usr/bin/faketool	1' \
+  && printf '%s' "$out" | grep -q '^sub	faketool	start' \
+  && printf '%s' "$out" | grep -q '^conf	etc/config/fakepkg	.*uci' \
+  && printf '%s' "$out" | grep -q '^web	18099	config' \
+  && printf '%s' "$out" | grep -q '^www	www' \
+  && printf '%s' "$out" | grep -q '^cron.' \
+  && env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-run fakepkg faketool --version "" | grep -q faketool-1.0 \
+  && ! env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-run fakepkg faketool start 'x;rm' >/dev/null 2>&1 \
+  && env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-conf-get fakepkg etc/config/fakepkg | grep -q 18099 \
+  && ! env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-conf-get fakepkg ../etc/passwd >/dev/null 2>&1 \
+  && env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-conf-set fakepkg etc/config/fakepkg "$(printf "config fakepkg 'main'\n\toption port '18100'\n" | base64 | tr -d '\n')" >/dev/null \
+  && grep -q 18100 "$PU_R/etc/config/fakepkg" && [ -f "$PU_R/etc/config/fakepkg.bak-rr" ] \
+  && env $PU_ENV sh "$ROOT/tools/opkg/opkg.sh" use-log fakepkg | grep -q '没探测到' \
+  && grep -q 'pkguse-modal' tools/web-ui/www/index.html \
+  && grep -q 'data-obj-use' tools/web-ui/www/index.html \
+  && grep -q 'opkg:use-probe' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q 'opkg:use-run' tools/web-ui/www/cgi-bin/api.sh \
+  && grep -q '"opkgUseBtn"' tools/web-ui/www/lang/en.json \
+  && grep -q '"opkgUseBtn"' tools/web-ui/www/lang/ja.json \
+  && grep -q '"opkgUseBtn"' tools/web-ui/www/lang/zh-TW.json \
+  && ok "opkg 通用使用界面 probe/配置/命令/日志/四语" || bad "opkg 通用使用界面"
+rm -rf "$PU_T"
+
 # --- net-diag 网络诊断（manual 纯手动，无启用开关）---
 ND_T="$(mktemp -d)"; mkdir -p "$ND_T/cfg" "$ND_T/bin"
 printf 'nameserver 192.168.31.1\n' > "$ND_T/resolv.conf"

@@ -12,7 +12,7 @@ telephony），架构按本机自动映射，可改 release/arch/target。
 其余可装；运行走系统 musl + 独立目录库（LD_LIBRARY_PATH）。
 已装包有 init 脚本的能通用启停，命令行程序直接跑独立目录里的。
 
-已装列表对话框每行卸载/升级，服务包另有启动/停止单按钮与开机自启勾选（勾选实时登记、不改变当前运行状态）。命令行：`opkg.sh service list|enable|disable|boot-on|boot-off|start|stop|restart <名>`。
+已装列表对话框每行「使用」打开通用使用界面：探测 init 服务（启停单按钮、自启勾选实时生效）、二进制命令（`--help`/`-h` 解析子命令，常见包大白话选项，没映射显示原命令）、配置文件（UCI/conf 文本编辑，保存前备份、重启服务生效）、网页（监听/配置端口给打开链接、www 目录）、cron 与日志，按探测结果显隐，没探测到明说不冒充；危险动作确认，交互式程序明说走终端。每行另有卸载/升级。命令行：`opkg.sh use-probe|use-conf-get|use-conf-set|use-run|use-log <包> …`、`opkg.sh service list|enable|disable|boot-on|boot-off|start|stop|restart <名>`。
 解析独立目录 `etc/init.d`，rc.common/procd/uci 用垫片跑（无 procd 守护自动重启），
 enable 登记 UCI include 开机按 START 顺序拉起，disable/卸载包停。
 依赖 ubus/netifd/内核模块/systemd 的明说兼容不了。默认不自启。
