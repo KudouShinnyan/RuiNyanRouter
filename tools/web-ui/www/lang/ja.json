@@ -456,6 +456,7 @@
  "fmNewDir": "新規フォルダ",
  "fmNewFile": "新規ファイル",
  "fmNewPrompt": "名前：",
+ "fmOpenDir": "開く",
  "fmOpen": "ファイル管理を開く",
  "fmPreview": "プレビュー",
  "fmReadonlyArea": "読み取り専用：拡張パーティションは既定で ruinyan-router フォルダのみ書込可",

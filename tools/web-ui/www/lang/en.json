@@ -462,6 +462,7 @@
  "fmNewDir": "New folder",
  "fmNewFile": "New file",
  "fmNewPrompt": "Name:",
+ "fmOpenDir": "Open",
  "fmOpen": "Open file manager",
  "fmPreview": "Preview",
  "fmReadonlyArea": "Read-only area: on extra partitions only the ruinyan-router folder is writable by default",

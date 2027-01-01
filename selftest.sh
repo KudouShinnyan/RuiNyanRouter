@@ -2824,7 +2824,11 @@ printf 'raw' | sh "$ROOT/tools/file-manager/file-manager.sh" upload-raw "$FM_T/d
   && grep -q 'fmUnlockConfirm' "$ROOT/tools/web-ui/www/lang/ja.json" \
   && grep -q 'fmUnlockConfirm' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
   && grep -q 'fm-modal' "$ROOT/tools/web-ui/www/index.html" \
-  && ok "文件管理全能 扩展只读解锁+逃逸拦+流式接口+四语" || bad "文件管理全能"
+  && grep -q 'overscroll-behavior:contain' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'body:has(.modal:not(\[hidden\]))' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-fm-open="${i}" style=' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q '下载(base64)\|改名确认\|删除确认\|上传确认' "$ROOT/tools/web-ui/www/index.html" \
+  && ok "文件管理全能 扩展只读解锁+逃逸拦+流式接口+四语+弹窗滚动锁+文件夹可点" || bad "文件管理全能"
 unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_DATA_ROOT FILE_MANAGER_EXTRA_BASE FILE_MANAGER_UNLOCK_DIR FILE_MANAGER_EXTRA_ANY; rm -rf "$FM_T"
 
 # 极路由三件：boost/wan-import/store-accel + 整体重排
