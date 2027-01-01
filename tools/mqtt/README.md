@@ -23,12 +23,13 @@ sh tools/mqtt/mqtt.sh start
 
 ## RuiNyanBot 调度联动三件套
 
-mosquitto 本身通用；给 RuiNyanBot 多账号调度备了一键预设，默认关：
+mosquitto 本身通用；给 RuiNyanBot 多账号调度备了内置调度账号，默认停用：
 
-1. 本卡开「调度预设」：建调度账号 `ruinyan-dispatch`、密码 `ruinyan`（通用预设可编辑，照抄能用）、
-   主题前缀 `ruinyan/dispatch`（可编辑），生成配置片段，主题 `ruinyan/dispatch/#`。例子是通用命名，抄作业照抄能用，不用改名。1883 只绑局域网+回环；把 1883 转发到公网时卡上会警告，务必改调度密码
-   `config/mqtt-dispatch-preset.json`（密码在账号列表看，不写明文）。
-   关掉预设不删账号和配置。
+1. 调度账号 `ruinyan-dispatch`、密码 `ruinyan` 直接内置在账号列表里，
+   默认停用，在列表里启用才生效，可编辑可删（删了不复活）。
+   主题前缀 `ruinyan/dispatch`（可编辑），主题 `ruinyan/dispatch/#`。
+   例子是通用命名，抄作业照抄能用，不用改名。1883 只绑局域网+回环；
+   把 1883 转发到公网时卡上会警告，务必改调度密码。
 2. 主号 RuiNyanBot `data/dispatch_bridge.json` 按片段填 `relay:"mqtt"`
    与 `mqtt` 段（host 填 broker 地址、password 填账号密码）。
 3. 生成侧各号跑 `relay_worker.py`，`relay_worker.json` 填同一套

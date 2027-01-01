@@ -277,13 +277,21 @@ accounts_migrate(){ # 旧单账号 password_file 迁进列表（全启用），�
   else : > "$ACCOUNTS_FILE.tmp.$$"; fi
   chmod 600 "$ACCOUNTS_FILE.tmp.$$"; mv "$ACCOUNTS_FILE.tmp.$$" "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
 }
+accounts_seed_dispatch(){ # 调度账号直接内置在列表里，默认停用，启用才生效；只种一次，删了不复活
+  accounts_migrate
+  [ "$(cfg_get dispatch_seeded 0)" = "1" ] && return 0
+  if ! cut -f1 "$ACCOUNTS_FILE" 2>/dev/null | grep -qx "ruinyan-dispatch"; then
+    printf 'ruinyan-dispatch\t0\truinyan\n' >> "$ACCOUNTS_FILE"; chmod 600 "$ACCOUNTS_FILE"
+  fi
+  cfg_set dispatch_seeded 1
+}
 accounts_sync_pass(){ # 按启用状态重写 password_file
   accounts_migrate
   awk -F'\t' '$2==1{printf "%s:%s\n",$1,$3}' "$ACCOUNTS_FILE" > "$PASS_FILE.tmp.$$"
   chmod 600 "$PASS_FILE.tmp.$$"; mv "$PASS_FILE.tmp.$$" "$PASS_FILE"; chmod 600 "$PASS_FILE"
 }
-account_names(){ accounts_migrate; cut -f1 "$ACCOUNTS_FILE" 2>/dev/null; }
-account_list(){ accounts_migrate; awk -F'\t' '{printf "%s\t%s\t%d\n",$1,$2,length($3)}' "$ACCOUNTS_FILE"; }
+account_names(){ accounts_seed_dispatch; cut -f1 "$ACCOUNTS_FILE" 2>/dev/null; }
+account_list(){ accounts_seed_dispatch; awk -F'\t' '{printf "%s\t%s\t%d\n",$1,$2,length($3)}' "$ACCOUNTS_FILE"; }
 account_restart(){ accounts_sync_pass; if own_pid >/dev/null 2>&1; then do_stop >/dev/null; do_start >/dev/null && echo "MQTT 已重启生效。"; fi; }
 account_valid(){ case "$1" in ''|*[!A-Za-z0-9_.-]*) echo "用户名只认字母数字 _ . -" >&2; return 2;; esac; }
 account_write(){ # account_write <user> <pass> [enabled]：新增或改密码，保留其他账号与启用状态
