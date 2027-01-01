@@ -1284,5 +1284,6 @@
  "mqttAccountOff": "停用",
  "mqttAccountStateOn": "已啟用",
  "mqttAccountStateOff": "已停用",
- "mqttAccountClearConfirm": "密碼刪空了，保存即真清空並停用該帳號，繼續？"
+ "mqttAccountClearConfirm": "密碼刪空了，保存即真清空並停用該帳號，繼續？",
+ "opkgManagedState": "工具託管 · {state}"
 }

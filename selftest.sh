@@ -3565,6 +3565,14 @@ printf '%s' "$out" | grep -qP '^meta\tmosquitto-nossl\t2.0.23-r2\t1\t' \
   && grep -q 'opkgUseManaged' tools/web-ui/www/index.html \
   && grep -q 'pkgUseUciParse' tools/web-ui/www/index.html \
   && grep -q 'opkgUseCmdSvcOnly' tools/web-ui/www/index.html \
+  && env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" list-installed-detail | grep -qP '^mosquitto-nossl\t.*\tmqtt$' \
+  && grep -q 'mqttAccounts:"账号列表"' tools/web-ui/www/index.html \
+  && grep -q 'mqttInstallBroker:"用 opkg 装' tools/web-ui/www/index.html \
+  && grep -q 'gotoToolCard' tools/web-ui/www/index.html \
+  && grep -q 'card-flash' tools/web-ui/www/index.html \
+  && grep -q 'opkgManagedState' tools/web-ui/www/lang/en.json \
+  && grep -q 'opkgManagedState' tools/web-ui/www/lang/ja.json \
+  && grep -q 'opkgManagedState' tools/web-ui/www/lang/zh-TW.json \
   && ok "opkg 使用界面 mosquitto样本 服务名/托管/兼容/中文/UCI表单" || bad "opkg 使用界面 mosquitto样本"
 rm -rf "$MQ_T"
 

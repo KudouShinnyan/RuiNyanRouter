@@ -1284,5 +1284,6 @@
  "mqttAccountOff": "無効化",
  "mqttAccountStateOn": "有効",
  "mqttAccountStateOff": "無効",
- "mqttAccountClearConfirm": "パスワードが空です。保存すると消去され無効化されます。続けますか？"
+ "mqttAccountClearConfirm": "パスワードが空です。保存すると消去され無効化されます。続けますか？",
+ "opkgManagedState": "ツール管理 · {state}"
 }

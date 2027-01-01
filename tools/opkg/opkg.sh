@@ -1286,9 +1286,17 @@ case "${1:-status}" in
                 [ -n "$svcname" ] && svc=1
                 [ -n "$svcname" ] && svc_running "$svcname" && run=1
                 [ -n "$svcname" ] && svc_enabled "$svcname" && boot=1
+                managed="$(use_managed_by "$pkg")"
+                if [ -n "$managed" ]; then
+                    # 工具托管：状态跟随工具实例，不看 init 服务（没跑不等于已停止）
+                    run=0; boot=0
+                    mp="$(cat /tmp/ruinyan-router/mqtt.pid 2>/dev/null)"
+                    [ -n "$mp" ] && kill -0 "$mp" 2>/dev/null && run=1
+                    [ "$(sed -n 's/^enabled=//p' "$CONFIG_DIR/mqtt.conf" 2>/dev/null | tail -1)" = "1" ] && boot=1
+                fi
                 newver="$(printf '%s\n' "$upg" | awk -v p="$pkg" '$1==p{print $NF;exit}')"
                 rr=0; if [ "$rn" = "ram" ] && ram_restore_on && [ -f "$RAM_RESTORE_LIST" ] && awk -F '\t' -v p="$pkg" '$1==p{f=1} END{exit !f}' "$RAM_RESTORE_LIST"; then rr=1; fi
-                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn" "$rr"
+                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$svc" "$run" "$boot" "${size:-0}" "$newver" "$rn" "$rr" "$managed"
             done
         done ;;
     roots) roots_list ;;
