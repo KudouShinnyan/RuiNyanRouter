@@ -1147,7 +1147,7 @@ case "$action" in
                     shell-shortcuts:enable|shell-shortcuts:disable|shell-shortcuts:alias-add|shell-shortcuts:alias-remove|\
                     boost:enable|boost:disable|boost:start|boost:stop|wan-import:enable|wan-import:disable|wan-import:apply|store-accel:enable|store-accel:disable|store-accel:apply|\
                     ssh-client:enable|ssh-client:disable|ssh-client:run|ssh-client:test|ssh-client:connect|ssh-client:remove|ssh-client:key-import|ssh-client:password-set|ssh-client:password-clear|\
-                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format|file-manager:delete|file-manager:rename|file-manager:write|file-manager:unlock)
+                    opkg:use-conf-set|opkg:use-run|extra-storage:mount|extra-storage:unmount|extra-storage:format|file-manager:delete|file-manager:rename|file-manager:write|file-manager:unlock|file-manager:copy|file-manager:move)
                         [ "$(param confirm)" = "1" ] || fail 400 "这个操作要确认" ;;
                 esac
                 # 真常驻 switch 未启用只许 enable；manual/hybrid 手动操作不挡，开关只管定时/自动；
@@ -1469,7 +1469,9 @@ case "$action" in
                     file-manager:list|file-manager:usage|file-manager:download|file-manager:mkdir|file-manager:read|file-manager:create|file-manager:lock) set -- "$top" "$a1" ;;
                     file-manager:rename) set -- rename "$a1" "$a2" --confirm ;;
                     file-manager:delete) set -- delete "$a1" --confirm ;;
-                    file-manager:unlock) set -- unlock "$a1" --confirm ;;
+                    file-manager:unlock) set -- unlock "$a1" "$a2" --confirm ;;
+                    file-manager:copy) set -- copy "$a1" "$a2" --confirm ;;
+                    file-manager:move) set -- move "$a1" "$a2" --confirm ;;
                     file-manager:write) set -- write-base64 "$a1" "$a2" ;;
                     file-manager:upload) set -- upload-base64 "$a1" "$a2" ;;
                     log-center:enable|log-center:disable|log-center:status|log-center:list|log-center:export) set -- "$top" ;;

@@ -2,19 +2,20 @@
 
 全能文件管理（下载/文件页「打开文件管理」对话框）：浏览目录、
 编辑文本（512KB 内）、预览图片/视频/音乐（流式输出、视频可拖
-进度）、新建文件/目录、删除/改名（确认）、上传（原始流，
+进度）、新建文件/目录、删除/改名（确认）、剪切/复制粘贴、上传（原始流，
 128MB 内）、下载。手动可用、无需启用。
 
 权限模型：
 
 - `/data`（及 `/tmp`、`/mnt`、`/media`）自由操作。
 - 扩展分区 `extra/<分区名>` 默认只动 `ruinyan-router` 目录，
-  其他区域只读；界面里手动解锁（确认明说风险）后整个分区
-  可写 30 分钟，解锁状态存 /tmp，重启失效，也可随时上锁。
+  其他区域只读；界面里手动解锁（确认明说风险）后当前目录
+  可写、不限时，切到其他只读目录自动上锁重置；解锁状态存
+  /tmp，重启失效，也可随时上锁。
 - 路径穿越防护：词法规范化 + 符号链接解析后按真实路径分类，
   白名单外拦下；扩展分区根与 `ruinyan-router` 本体目录不整删。
 - 敏感文件（凭证/密钥/cookie/token、自家 config 的 .conf）
   拦下不读写删改名；只读账号只能浏览/预览/下载，写操作与
   解锁在服务端拦。
 
-命令行：`file-manager.sh roots|list [路径]|read <文件>|create <路径>|mkdir <路径>|rename <旧> <新> --confirm|delete <路径> --confirm|unlock <分区> --confirm|lock <分区>`
+命令行：`file-manager.sh roots|list [路径]|read <文件>|create <路径>|mkdir <路径>|rename <旧> <新> --confirm|delete <路径> --confirm|copy|move <源> <目标目录> --confirm|unlock <分区> [目录] --confirm|lock <分区>`

@@ -2828,7 +2828,18 @@ printf 'raw' | sh "$ROOT/tools/file-manager/file-manager.sh" upload-raw "$FM_T/d
   && grep -q 'body:has(.modal:not(\[hidden\]))' "$ROOT/tools/web-ui/www/index.html" \
   && grep -q 'data-fm-open="${i}" style=' "$ROOT/tools/web-ui/www/index.html" \
   && ! grep -q '下载(base64)\|改名确认\|删除确认\|上传确认' "$ROOT/tools/web-ui/www/index.html" \
-  && ok "文件管理全能 扩展只读解锁+逃逸拦+流式接口+四语+弹窗滚动锁+文件夹可点" || bad "文件管理全能"
+  && grep -q 'data-fm-cut' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'data-fm-copy' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'id="fm-paste"' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'label.act{display:inline-block' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'fm-compact .act' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'sortedParts' "$ROOT/tools/web-ui/www/index.html" \
+  && grep -q 'bar=inuse?"":' "$ROOT/tools/web-ui/www/index.html" \
+  && ! grep -q '30分钟\|30 分钟' "$ROOT/tools/file-manager/file-manager.sh" \
+  && grep -q '"fmCut"' "$ROOT/tools/web-ui/www/lang/en.json" \
+  && grep -q '"fmPaste"' "$ROOT/tools/web-ui/www/lang/ja.json" \
+  && grep -q '"fmCopy"' "$ROOT/tools/web-ui/www/lang/zh-TW.json" \
+  && ok "文件管理全能 扩展只读解锁+逃逸拦+流式接口+四语+弹窗滚动锁+文件夹可点+剪切复制粘贴+紧凑按钮+overlay隐藏用量靠后+解锁切目录重置" || bad "文件管理全能"
 unset RUINYAN_ROUTER_CONFIG FILE_MANAGER_DATA_ROOT FILE_MANAGER_EXTRA_BASE FILE_MANAGER_UNLOCK_DIR FILE_MANAGER_EXTRA_ANY; rm -rf "$FM_T"
 
 # 极路由三件：boost/wan-import/store-accel + 整体重排

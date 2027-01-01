@@ -1,8 +1,8 @@
 #!/bin/sh
 # 文件管理器（全能版）：浏览/编辑文本/预览图片视频音乐/新建删除重命名上传下载。
 # 权限：/data（及 /tmp /mnt /media）自由操作；扩展分区 extra/<分区> 默认只动
-# ruinyan-router 目录，其他区域只读，手动 unlock --confirm 后可操作
-# （解锁状态存 /tmp，重启即失效，也可 lock 立即关）。
+# ruinyan-router 目录，其他区域只读，手动 unlock --confirm 后当前目录可操作
+# （不限时；切到其他只读目录前端自动 lock 重置，解锁状态存 /tmp 重启失效）。
 # 路径穿越防护：词法规范化 + 符号链接解析后按真实路径分类，白名单外拦下。
 # 敏感文件（凭证/密钥/cookie/token）拦下不读不写不删。手动工具直接用，
 # 危险操作靠 --confirm，只读账号在 api.sh 层拦写操作。
@@ -39,10 +39,12 @@ resolve() { # 解析符号链接：存在就 readlink -f，不存在解析父目
   case "$r" in /) printf '/%s\n' "$base" ;; *) printf '%s/%s\n' "$r" "$base" ;; esac
 }
 under() { case "$1" in "$2"|"$2"/*) return 0 ;; *) return 1 ;; esac; }
-unlocked() { # <分区名> 解锁文件在且未过期（30 分钟）
+unlocked() { # <分区名> [路径] 解锁不限时；文件里存解锁的目录，只覆盖该目录子树
   f="$UNLOCK_DIR/$1"; [ -f "$f" ] || return 1
-  exp="$(cat "$f" 2>/dev/null)"; case "$exp" in ''|*[!0-9]*) return 1 ;; esac
-  [ "$(date +%s 2>/dev/null || echo 0)" -lt "$exp" ]
+  d="$(cat "$f" 2>/dev/null)"
+  [ -z "${2:-}" ] && return 0
+  [ "$d" = "*" ] && return 0
+  case "$d" in /*) under "$2" "$d" ;; *) return 1 ;; esac
 }
 # classify <真实路径> -> "kind partition writable"；白名单外返回 1
 classify() {
@@ -58,7 +60,7 @@ classify() {
     if [ "$p" = "$eb/$part/ruinyan-router" ] || under "$p" "$eb/$part/ruinyan-router"; then
       echo "extra-own $part 1"; return 0
     fi
-    if unlocked "$part"; then echo "extra-other $part 1"; else echo "extra-other $part 0"; fi
+    if unlocked "$part" "$p"; then echo "extra-other $part 1"; else echo "extra-other $part 0"; fi
     return 0
   fi
   for r in "$DATA_ROOT" /tmp /mnt /media /usb /run/media; do
@@ -183,15 +185,35 @@ case "$cmd" in
    esac
    [ "${2:-}" = "--confirm" ] || { echo "删除要确认：delete <路径> --confirm" >&2; exit 1; }
    rm -rf "$p" && echo "已删除 $p" ;;
- unlock) part="${1:-}"
+ unlock) part="${1:-}"; dir="${2:-}"
    case "$part" in ''|*[!A-Za-z0-9_.-]*) echo "分区名不合法：$part" >&2; exit 2;; esac
-   [ "${2:-}" = "--confirm" ] || { echo "解锁要确认：unlock <分区> --confirm（解锁后该分区全部区域可写 30 分钟，删错原厂/旧文件不可恢复）" >&2; exit 1; }
+   # unlock <分区> [目录] --confirm；带目录只解锁该目录子树（切目录前端自动上锁重置）
+   if [ "$dir" = "--confirm" ]; then dir=""; ok=1; elif [ "${3:-}" = "--confirm" ]; then ok=1; else ok=0; fi
+   [ "$ok" = "1" ] || { echo "解锁要确认：unlock <分区> [目录] --confirm（解锁后当前目录可写、不限时，切到其他只读目录自动上锁；删错原厂/旧文件不可恢复）" >&2; exit 1; }
+   if [ -n "$dir" ]; then
+     dir="$(resolve "$dir")" || exit 1
+     c="$(classify "$dir")" || { echo "目录不在允许范围：$dir" >&2; exit 1; }
+     [ "$(printf '%s' "$c" | cut -d' ' -f2)" = "$part" ] || { echo "目录不属于扩展分区 $part：$dir" >&2; exit 1; }
+   else dir="*"; fi
    mkdir -p "$UNLOCK_DIR" && chmod 700 "$UNLOCK_DIR" 2>/dev/null
-   printf '%s\n' "$(( $(date +%s 2>/dev/null || echo 0) + 1800 ))" > "$UNLOCK_DIR/$part"
-   echo "扩展分区 $part 已解锁 30 分钟（重启失效，可随时上锁）。" ;;
+   printf '%s\n' "$dir" > "$UNLOCK_DIR/$part"
+   echo "扩展分区 $part 已解锁（不限时，切到其他只读目录自动上锁，重启失效）。" ;;
  lock) part="${1:-}"
    case "$part" in ''|*[!A-Za-z0-9_.-]*) echo "分区名不合法：$part" >&2; exit 2;; esac
    rm -f "$UNLOCK_DIR/$part"; echo "扩展分区 $part 已上锁（只动 ruinyan-router 目录）。" ;;
+ copy|move) # copy|move <源> <目标目录> --confirm（剪切/复制后粘贴）
+   src="$1"; dst="$2"
+   [ "${3:-}" = "--confirm" ] || { echo "粘贴要确认：$cmd <源> <目标目录> --confirm" >&2; exit 1; }
+   if [ "$cmd" = "move" ]; then p="$(check_path "$src" write)" || exit 1; else p="$(check_path "$src")" || exit 1; fi
+   q="$(check_path "$dst" write)" || exit 1
+   [ -d "$q" ] || { echo "目标不是目录：$q" >&2; exit 1; }
+   sensitive "$p" && exit 1
+   t="$q/$(basename "$p")"; sensitive "$t" && exit 1
+   [ "$t" = "$p" ] && { echo "源和目标是同一个，不用粘贴。" >&2; exit 1; }
+   case "$t" in "$p"/*) echo "不能把目录粘贴到它自己里面。" >&2; exit 1;; esac
+   [ -e "$t" ] || [ -L "$t" ] && { echo "目标已存在：$t，先改名或删掉再粘贴。" >&2; exit 1; }
+   if [ "$cmd" = "move" ]; then mv "$p" "$t" && echo "已移动 $p -> $t"
+   else cp -a "$p" "$t" && echo "已复制 $p -> $t"; fi ;;
  usage) p="$(check_path "${1:-$DATA_ROOT}")" || exit 1; du -sh "$p"/* 2>/dev/null | sort -rh | head -30; df -h "$p" 2>/dev/null | tail -1 ;;
- *) echo "用法: file-manager.sh status|roots|list [路径]|read <文件>|write-base64 <路径> <base64>|create <路径>|mkdir <路径>|rename <旧> <新> --confirm|delete <路径> --confirm|upload-raw <路径> --confirm|download <文件>|unlock <分区> --confirm|lock <分区>|usage [路径]" >&2; exit 2 ;;
+ *) echo "用法: file-manager.sh status|roots|list [路径]|read <文件>|write-base64 <路径> <base64>|create <路径>|mkdir <路径>|rename <旧> <新> --confirm|delete <路径> --confirm|upload-raw <路径> --confirm|download <文件>|copy|move <源> <目标目录> --confirm|unlock <分区> [目录] --confirm|lock <分区>|usage [路径]" >&2; exit 2 ;;
 esac
