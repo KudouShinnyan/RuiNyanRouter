@@ -540,13 +540,29 @@ use_parse_subs() { # use_parse_subs <命令名> <help文件> -> sub TSV（每命
               else if (parts[2] !~ /^-/ && parts[2] !~ /^[\[<]/) {
                   rest=s; sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]*/,"",rest)
                   if (rest==s) rest=""
-                  sub(/^[-:][ \t]*/,"",rest); add(tok,rest) } } }
+                  sub(/^[-:][ \t]*/,"",rest)
+                  # "mosquitto version 2.0.23" 是版本行不是子命令；version/help 不从此规则认
+                  if (tok!="version" && tok!="help" && rest !~ /^[0-9]/) add(tok,rest) } } }
         END { for (i=1;i<=n && i<=20;i++) { d=desc[order[i]]
                 if (length(d)>120) d=substr(d,1,120)
                 printf "sub\t%s\t%s\t%s\n", cmd, order[i], d } }' "$2"
 }
-use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才算）
-    local pkg="$1" rel kind f svcname; svcname="$(use_svc_name "$pkg")"
+use_ver_arg() { # use_ver_arg <help文件> <help参数> -> 看版本用的参数（探不到为空，不猜）
+    # 只按 help 文本解析，不试跑 -v 这类可能启动服务的参数（mosquitto -v 是 verbose）
+    local f="$1" helparg="$2"
+    [ -s "$f" ] || return 0
+    if grep -qE '(^|[^A-Za-z0-9_-])--version([^A-Za-z0-9_-]|$)' "$f"; then echo --version; return; fi
+    if grep -qE '(^|[^A-Za-z0-9_-])-version([^A-Za-z0-9_-]|$)' "$f"; then echo -version; return; fi
+    if grep -qE '(^|[[:space:],])-V([[:space:],:]|$)' "$f"; then echo -V; return; fi
+    if grep -qiE '(^|[[:space:],])-v([[:space:],:].*version|[^A-Za-z0-9_-]*$)' "$f"; then echo -v; return; fi
+    # 没版本参数但 help 头部带版本号（如 mosquitto -h 首行）：看版本走 help 参数
+    if [ -n "$helparg" ] && head -n 5 "$f" | grep -qiE 'version|[0-9]+\.[0-9]+'; then
+        echo "$helparg"; return
+    fi
+    return 0
+}
+use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才算；UCI优先、小文件次之、超限最后）
+    local pkg="$1" rel kind f svcname rank seq=0; svcname="$(use_svc_name "$pkg")"
     use_list_entries "$pkg" | while IFS= read -r rel; do
         kind=""
         case "$rel" in
@@ -564,8 +580,16 @@ use_conf_entries() { # -> 相对路径<TAB>uci|conf（最多10，文本配置才
         f="$ROOT/$rel"
         [ -f "$f" ] && [ ! -L "$f" ] || continue
         use_is_text "$f" || continue
-        printf '%s\t%s\n' "$rel" "$kind"
-    done | head -n 10
+        # 排序：UCI 优先，其次可编辑小文件，超限大文件最后（默认选中能编辑的）
+        if [ "$kind" = "uci" ]; then rank=0
+        elif [ "$(use_file_size "$f")" -le 6000 ]; then rank=1
+        else rank=2; fi
+        seq=$((seq+1))
+        printf '%s\t%s\t%s\t%s\n' "$rank" "$seq" "$rel" "$kind"
+    done | sort -t "$(printf '\t')" -k1,1n -k2,2n | head -n 10 \
+        | while IFS="$(printf '\t')" read -r rank seq rel kind; do
+            printf '%s\t%s\n' "$rel" "$kind"
+          done
 }
 use_listening_ports() { # 运行中服务 pid（含子进程）监听端口 -> 端口<TAB>listening
     local pkg="$1" pid pids inodes ports p fd link
@@ -756,24 +780,21 @@ use_probe() {
     printf 'files\t%s\n' "$(wc -l < "$entries" | tr -d ' ')"
     head -n 100 "$entries" | while IFS= read -r rel; do printf 'file\t%s\n' "$(use_clean "$rel")"; done
     # 命令 + 子命令：--help 失败（无输出/报错）再试 -h，各 2 秒超时
+    # help 认干净输出：带 unknown option 的不算（mosquitto --help 报错再打 usage），换 -h
     use_bin_entries "$pkg" > "$bins"; : > "$subs"; count=0
     while IFS= read -r rel && [ "$count" -lt 8 ]; do
         [ -x "$ROOT/$rel" ] || continue
-        count=$((count+1)); cmd="${rel##*/}"; got=0
-        use_run_capture 2 "$help" "$ROOT/$rel" --help
-        if [ "$RUN_TIMED_OUT" != "1" ] && [ -s "$help" ] && \
-           { [ "$(use_file_size "$help")" -gt 200 ] || \
-             ! grep -qiE 'unknown option|unrecognized option|invalid option|illegal option|no such option' "$help"; }; then
-            got=1
-        elif [ "$RUN_TIMED_OUT" != "1" ]; then
-            use_run_capture 2 "$help" "$ROOT/$rel" -h
+        count=$((count+1)); cmd="${rel##*/}"; got=0; helparg=""; verarg=""
+        for tryarg in --help -h; do
+            use_run_capture 2 "$help" "$ROOT/$rel" "$tryarg"
             if [ "$RUN_TIMED_OUT" != "1" ] && [ -s "$help" ] && \
-               { [ "$(use_file_size "$help")" -gt 200 ] || \
-                 ! grep -qiE 'unknown option|unrecognized option|invalid option|illegal option|no such option' "$help"; }; then
-                got=1
+               ! grep -qiE 'unknown option|unrecognized option|invalid option|illegal option|no such option' "$help"; then
+                got=1; helparg="$tryarg"; break
             fi
-        fi
-        printf 'bin\t%s\t%s\t%s\n' "$(use_clean "$cmd")" "$(use_clean "$rel")" "$got"
+            [ "$RUN_TIMED_OUT" = "1" ] && break
+        done
+        [ "$got" = "1" ] && verarg="$(use_ver_arg "$help" "$helparg")"
+        printf 'bin\t%s\t%s\t%s\t%s\t%s\n' "$(use_clean "$cmd")" "$(use_clean "$rel")" "$got" "$helparg" "$verarg"
         if [ "$got" = "1" ]; then
             head -c 20000 "$help" > "$help.trim" && mv "$help.trim" "$help"
             use_parse_subs "$cmd" "$help" >> "$subs"

@@ -3471,7 +3471,7 @@ function pkgUseParse(text){
     if(!line.trim())return;
     const f=line.split("\t");
     if(f[0]==="meta")d.meta={pkg:f[1]||"",ver:f[2]||"",svc:f[3]==="1",run:f[4]==="1",boot:f[5]==="1",compat:f[6]||"none",desc:f[7]||"",size:parseInt(f[8],10)||0,newver:f[9]||"",svcname:f[10]||"",managed:f[11]||"",compatDetail:f[12]||"",zh:f[13]||""};
-    else if(f[0]==="bin")d.bins.push({name:f[1]||"",path:f[2]||"",help:f[3]==="1"});
+    else if(f[0]==="bin")d.bins.push({name:f[1]||"",path:f[2]||"",help:f[3]==="1",helparg:f[4]||"",verarg:f[5]||""});
     else if(f[0]==="sub"){(d.subs[f[1]]=d.subs[f[1]]||[]).push({name:f[2]||"",desc:f.slice(3).join("\t")});}
     else if(f[0]==="conf")d.confs.push({path:f[1]||"",size:parseInt(f[2],10)||0,kind:f[3]||""});
     else if(f[0]==="web")d.webs.push({port:f[1]||"",src:f.slice(2).join("\t")});
@@ -3486,17 +3486,22 @@ function pkgUseParse(text){
 }
 function pkgUseActions(binName){
   const acts=[],seen=new Set();
+  const bin=(pkgUseData&&pkgUseData.bins||[]).find(b=>b.name===binName)||{};
   const push=a=>{const k=a.sub+"\n"+a.args;if(seen.has(k))return;seen.add(k);acts.push(a);};
-  (PKGUSE_PRESETS[binName]||[]).forEach(p=>push({label:pkgUseT(p.label),sub:p.sub,args:p.args||"",danger:!!p.danger,note:p.note?pkgUseT(p.note):""}));
+  (PKGUSE_PRESETS[binName]||[]).forEach(p=>push({label:pkgUseT(p.label),sub:p.sub,args:p.args||"",danger:!!p.danger,note:p.note?pkgUseT(p.note):"",isVer:p.label==="opkgActVersion"}));
   ((pkgUseData&&pkgUseData.subs[binName])||[]).forEach(s=>{
-    const key=PKGUSE_SUB_LABEL[String(s.name).toLowerCase().replace(/^-+/,"")];
+    const core=String(s.name).toLowerCase().replace(/^-+/,"");
+    if(core==="version"||core==="help")return; // 版本/帮助走探测参数，不当子命令拼（mosquitto version 报错教训）
+    const key=PKGUSE_SUB_LABEL[core];
     push({label:key?(pkgUseT(key)+"（"+s.name+"）"):(s.name+(s.desc?" — "+s.desc:"")),
       sub:s.name,args:"",danger:PKGUSE_DANGER_SUB.test(s.name),note:""});
   });
-  if(!acts.length){ // 没预设没子命令也不空着：直接运行/帮助/版本兜底
+  // 看版本：用 probe 按 help 解析出的实际参数，探不到就不露，不猜 --version
+  if(bin.verarg&&!acts.some(a=>a.isVer))
+    push({label:pkgUseT("opkgActVersion"),sub:"-",args:bin.verarg,danger:false,note:"",isVer:true});
+  if(!acts.length){ // 没预设没子命令也不空着：直接运行 + 探测到的帮助参数
     push({label:pkgUseT("opkgActRunBare"),sub:"-",args:"",danger:false,note:""});
-    push({label:pkgUseT("opkgActHelp"),sub:"-",args:"--help",danger:false,note:""});
-    push({label:pkgUseT("opkgActVersion"),sub:"-",args:"--version",danger:false,note:""});
+    if(bin.helparg)push({label:pkgUseT("opkgActHelp"),sub:"-",args:bin.helparg,danger:false,note:"",isVer:true});
   }
   return acts;
 }
@@ -3581,7 +3586,7 @@ function pkgUseRenderCmd(){
     +bins.map(b=>`<option value="${esc(b.name)}" title="${esc(b.path)}">${esc(b.name)}</option>`).join("")+"</select>";
   h+=`<label>${esc(pkgUseT("opkgUseActPick"))}</label><select id="pkguse-act" ${PKGUSE_SEL}></select>`
     +`<p class="muted" id="pkguse-act-note" style="margin:4px 0"></p>`
-    +`<label>${esc(pkgUseT("opkgUseArgs"))}</label>`
+    +`<label id="pkguse-args-lab">${esc(pkgUseT("opkgUseArgs"))}</label>`
     +`<input type="text" id="pkguse-args" style="max-width:100%" placeholder="${esc(pkgUseT("opkgUseArgsPh"))}">`
     +`<div><button class="act" id="pkguse-run">${esc(pkgUseT("opkgUseRunBtn"))}</button></div>`
     +`<pre id="pkguse-out" style="max-height:260px;overflow:auto">${esc(pkgUseT("opkgUseOutHint"))}</pre>`;
@@ -3590,17 +3595,26 @@ function pkgUseRenderCmd(){
   let acts=[];
   const fillActs=()=>{
     acts=pkgUseActions(binSel?binSel.value:bins[0].name);
-    const verOnly=acts.length&&acts.every(a=>(/--version|-version|--help|-h|-V/.test(a.args||"")&&a.sub==="-")||/^(version|help)$/i.test(a.sub||""));
+    const verOnly=acts.length&&acts.every(a=>a.isVer);
+    const argsLab=document.getElementById("pkguse-args-lab"),argsInp=document.getElementById("pkguse-args");
+    const rb=document.getElementById("pkguse-run");
     if(verOnly&&pkgUseData.meta&&pkgUseData.meta.svc){
       actSel.style.display="none";
       const lab=actSel.previousElementSibling;if(lab)lab.style.display="none";
       document.getElementById("pkguse-act-note").textContent=pkgUseT("opkgUseCmdSvcOnly");
-      const v=acts.find(a=>/version/.test(a.args)||/^version$/i.test(a.sub||""))||acts[0];
+      const v=acts.find(a=>a.isVer)||acts[0];
       acts=[v];actSel.innerHTML=`<option>${esc(v.label)}</option>`;
-      const rb=document.getElementById("pkguse-run");if(rb)rb.textContent=v.label;
+      if(rb){rb.style.display="";rb.textContent=v.label;}
+      if(argsLab)argsLab.style.display="none"; // 只有版本按钮时不露额外参数框
+      if(argsInp)argsInp.style.display="none";
       return;
     }
     actSel.style.display="";
+    const lab=actSel.previousElementSibling;if(lab)lab.style.display="";
+    if(rb){rb.style.display="";rb.textContent=pkgUseT("opkgUseRunBtn");}
+    const singleVer=acts.length===1&&acts[0].isVer;
+    if(argsLab)argsLab.style.display=singleVer?"none":"";
+    if(argsInp)argsInp.style.display=singleVer?"none":"";
     actSel.innerHTML=acts.map(a=>`<option>${esc(a.label)}</option>`).join("");
     document.getElementById("pkguse-act-note").textContent=acts.length?acts[0].note:"";
   };
@@ -3634,7 +3648,10 @@ function pkgUseUciParse(text){
 }
 function pkgUseRenderConf(){
   const el=document.getElementById("pkguse-sec-conf");if(!el||!pkgUseData)return;
-  const confs=pkgUseData.confs;
+  // UCI 优先、可编辑小文件次之、超限大文件最后，默认选中能编辑的（后端同口径排序，这里兜底）
+  const confs=pkgUseData.confs.map((c,i)=>({c,i}))
+    .sort((a,b)=>{const r=x=>x.c.kind==="uci"?0:(x.c.size<=6000?1:2);
+      return r(a)-r(b)||a.i-b.i;}).map(x=>x.c);
   if(!confs.length){el.innerHTML=pkgUseHead("opkgUseConfTitle")+`<p class="muted">${esc(pkgUseT("opkgUseNoConf"))}</p>`;return;}
   const optText=c=>`${c.path}（${c.size} B${c.kind?" · "+c.kind:""}）`;
   el.innerHTML=pkgUseHead("opkgUseConfTitle")

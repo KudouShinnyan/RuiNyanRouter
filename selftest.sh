@@ -3538,11 +3538,14 @@ rm -rf "$PU_T"
 
 # opkg 使用界面 mosquitto 样本:服务名≠包名/工具托管/兼容真判/中文用途/无服务包不误报
 MQ_T="$(mktemp -d)"; MQ_R="$MQ_T/cfg/extras/opkg/root"
-mkdir -p "$MQ_R/usr/sbin" "$MQ_R/etc/config" "$MQ_R/etc/init.d" "$MQ_R/usr/lib/opkg/info" "$MQ_T/cfg"
-printf '#!/bin/sh\ncase "$1" in -h|--help) echo "mosquitto version 2.0.23";; *) echo mq;; esac\n' > "$MQ_R/usr/sbin/mosquitto"; chmod +x "$MQ_R/usr/sbin/mosquitto"
+mkdir -p "$MQ_R/usr/sbin" "$MQ_R/etc/config" "$MQ_R/etc/init.d" "$MQ_R/etc/mosquitto" "$MQ_R/usr/lib/opkg/info" "$MQ_T/cfg"
+# 真 mosquitto 形态：--help/version 报错再打 usage，-h 干净且首行带版本号，-v 是 verbose
+printf '#!/bin/sh\ncase "$1" in -h) printf "mosquitto version 2.0.23\\n\\nmosquitto is an MQTT v5.0/v3.1.1/v3.1 broker.\\n\\nUsage: mosquitto [-c config_file] [-d] [-h] [-p port]\\n\\n -c : specify the broker config file.\\n -d : put the broker into the background after starting.\\n -h : display this help.\\n -p : start the broker listening on the specified port.\\n -v : verbose mode - enable all logging types.\\n";; --help|version) printf "Error: Unknown option %s.\\nmosquitto version 2.0.23\\n\\nUsage: mosquitto [-c config_file] [-d] [-h] [-p port]\\n" "$1";; *) echo mq;; esac\n' > "$MQ_R/usr/sbin/mosquitto"; chmod +x "$MQ_R/usr/sbin/mosquitto"
 printf "config owrt 'owrt'\n\toption use_uci '0'\n\nconfig mosquitto 'mosquitto'\n\toption password 'secretpw'\n" > "$MQ_R/etc/config/mosquitto"
+awk 'BEGIN{for(i=0;i<700;i++)print "# mosquitto.conf sample padding line"}' > "$MQ_R/etc/mosquitto/mosquitto.conf"
 printf '#!/bin/sh /etc/rc.common\nSTART=60\nUSE_PROCD=1\nstart_service(){ procd_open_instance; procd_set_param command /usr/sbin/mosquitto; procd_close_instance; }\n' > "$MQ_R/etc/init.d/mosquitto"
-printf '%s/usr/sbin/mosquitto\n%s/etc/config/mosquitto\n%s/etc/init.d/mosquitto\n' "$MQ_R" "$MQ_R" "$MQ_R" > "$MQ_R/usr/lib/opkg/info/mosquitto-nossl.list"
+# 清单里大 conf 排 UCI 前面，验 probe 排序把 UCI 顶到第一
+printf '%s/usr/sbin/mosquitto\n%s/etc/mosquitto/mosquitto.conf\n%s/etc/config/mosquitto\n%s/etc/init.d/mosquitto\n' "$MQ_R" "$MQ_R" "$MQ_R" "$MQ_R" > "$MQ_R/usr/lib/opkg/info/mosquitto-nossl.list"
 printf 'Package: mosquitto-nossl\nVersion: 2.0.23-r2\nStatus: install ok installed\nArchitecture: aarch64_cortex-a53\nDepends: libc, librt\nDescription: Mosquitto MQTT broker\n\nPackage: librt\nVersion: 1.2.5-r4\nStatus: install ok installed\nArchitecture: aarch64_cortex-a53\nDescription: POSIX real-time extension library\n\n' > "$MQ_R/usr/lib/opkg/status"
 printf '%s/usr/lib/librt.so\n' "$MQ_R" > "$MQ_R/usr/lib/opkg/info/librt.list"
 printf 'enabled=1\n' > "$MQ_T/cfg/mqtt.conf"; printf 'arch=aarch64_cortex-a53\n' > "$MQ_T/cfg/opkg.conf"
@@ -3551,6 +3554,12 @@ out="$(env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-probe mosquitto-nossl)"
 printf '%s' "$out" | grep -qP '^meta\tmosquitto-nossl\t2.0.23-r2\t1\t' \
   && printf '%s' "$out" | grep -qP '\tyes\t.*\tmosquitto\tmqtt\t.*依赖齐全.*MQTT 消息服务器' \
   && printf '%s' "$out" | grep -qP '^conf\tetc/config/mosquitto\t.*uci' \
+  && [ "$(printf '%s\n' "$out" | grep -P '^conf\t' | head -1 | cut -f2)" = "etc/config/mosquitto" ] \
+  && printf '%s' "$out" | grep -qP '^bin\tmosquitto\tusr/sbin/mosquitto\t1\t-h\t-h$' \
+  && ! printf '%s' "$out" | grep -qP '^sub\tmosquitto\tversion' \
+  && env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-run mosquitto-nossl mosquitto - "-h" | grep -q 'mosquitto version 2.0.23' \
+  && ! env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-run mosquitto-nossl mosquitto - "-h" | grep -q 'Error' \
+  && grep -q 'pkguse-args-lab' tools/web-ui/www/index.html \
   && ! env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-start mosquitto-nossl >/dev/null 2>&1 \
   && env $MQ_ENV sh "$ROOT/tools/opkg/opkg.sh" use-probe librt | grep -qP '^meta\tlibrt\t[^\t]*\t0\t.*基础运行库' \
   && grep -q 'opkgUseManaged' tools/web-ui/www/index.html \
